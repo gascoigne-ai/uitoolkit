@@ -94,7 +94,8 @@ func withoutEdit(edits []Edit, drop Edit) []Edit {
 
 // RestartsCaret reports whether this input shows a text caret again:
 // typing, editing keys and clicks do; a pointer moving over the window
-// does not.
+// does not. The text widgets restart the blink themselves, by what happens to
+// their caret; this is for an app's own caret.
 func (in Input) RestartsCaret() bool {
 	return len(in.Typed) > 0 || len(in.Keys) > 0 || len(in.Edits) > 0 || in.Click || in.Enter ||
 		in.Paste || in.Cut || in.Undo || in.Redo || in.SelectAll

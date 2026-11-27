@@ -48,6 +48,10 @@ type TextField struct {
 	// cut it, for secrets.
 	Masked bool
 	goal   int // goal column + 1 for vertical movement, 0 when unset
+	// caretSeen is the cursor + 1 when the last Update ended with the field
+	// focused, 0 otherwise (see settleCaret). The + 1 makes the zero value
+	// mean not shown, so a TextField literal the app focuses restarts the blink.
+	caretSeen int
 
 	undo, redo []snapshot
 	last       editKind
@@ -111,5 +115,7 @@ func (f *TextField) SetFocus(on bool) {
 	f.Focused = on
 	if on {
 		f.SelectAll()
+	} else {
+		f.caretSeen = 0 // a field that left the tree gets no Update to forget its caret
 	}
 }

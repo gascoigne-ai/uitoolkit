@@ -26,9 +26,6 @@ func (s *Showcase) Update(ctx *core.Ctx, width, height int) error {
 		return err
 	}
 	ctx.Cursor = core.CursorDefault
-	if ctx.In.RestartsCaret() {
-		ctx.RestartCaret()
-	}
 	s.syncCaret(ctx)
 	s.widgets.toasts.Prune(s.now())
 	if ctx.In.Pressed(render.KeyF3) {

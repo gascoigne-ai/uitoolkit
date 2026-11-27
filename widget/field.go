@@ -53,10 +53,15 @@ func (b *fieldB) KeepsTab() bool { return b.onTab != nil }
 func (b *fieldB) Update(element *El, ctx *core.Ctx) {
 	f, in, r := b.field, ctx.In, element.Rect()
 	at := func(posX int) int { return ctx.CursorAt(f.Display(), posX-(r.X+b.textInset(ctx.Sizes))+f.ScrollX) }
+	acted := false // this input used the caret, whether or not it moved
+	// Deferred: the cursor to remember is the one after the handlers and the
+	// clamp, and an unfocused field has to be recorded too.
+	defer func() { f.settleCaret(ctx, acted) }()
 	if in.Click {
 		f.Focused = r.Contains(in.X, in.Y)
 		if f.Focused {
 			f.PressN(at(in.X), in.Shift, max(in.Clicks, 1))
+			acted = true
 		}
 	}
 	if f.Dragging {
@@ -69,6 +74,7 @@ func (b *fieldB) Update(element *El, ctx *core.Ctx) {
 	if !f.Focused {
 		return
 	}
+	acted = acted || editInput(in)
 	if in.Escape {
 		f.HasSel = false // focus stays: the window's Escape steps decide what else closes
 	}
@@ -130,7 +136,8 @@ func (b *fieldB) DrawOver(element *El, ctx *core.Ctx, dst render.Canvas) {
 }
 
 // Field is a single-line text input bound to f (Vue's v-model: the
-// widget edits f in place).
+// widget edits f in place). While focused it restarts the caret blink on
+// typing, caret movement and focus.
 func Field(textField *TextField, opts ...Option) *El {
 	return Custom(&fieldB{field: textField}, With([]Item{Control("field")}, opts)...)
 }

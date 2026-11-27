@@ -64,3 +64,32 @@ func drawCaret(ctx *core.Ctx, dst render.Canvas, face render.Face, glyph string,
 		ctx.TextMid(dst, face, glyph, posX, row, ctx.Color(core.AccentText))
 	}
 }
+
+// editInput reports whether in types or edits in a focused text widget,
+// whether or not that changes anything: Backspace in an empty field shows the
+// caret too. Enter and Tab are the caller's: only an editor types them.
+func editInput(in core.Input) bool {
+	typed := !in.Ctrl && len(keepPrintable(in.Typed)) > 0 // Ctrl+letter is a shortcut, and Enter and Tab may be reported as typed
+	return typed || len(in.Edits) > 0 || in.Undo || in.Redo || in.Paste || in.Cut || in.SelectAll
+}
+
+// settleCaret restarts ctx's blink when the caret is shown now and was not,
+// moved, or acted is set, and records it for the next Update. Comparing with
+// the last Update also catches a cursor moved between two of them.
+//
+// The text widgets call it themselves, at the end of their Update, rather than
+// leaving the restart to the app: Input.RestartsCaret also answers for keys
+// that touch no caret (F-keys, shortcuts) and for clicks elsewhere, and cannot
+// see a cursor the app or a TextMenu moved. view cannot do it either, as it
+// does not know which of its focusable elements draws a caret. Revisit when a
+// third widget draws a caret, or two carets show at once: ctx holds one blink.
+func (f *TextField) settleCaret(ctx *core.Ctx, acted bool) {
+	seen := 0
+	if f.Focused {
+		seen = f.clamp(f.Cursor) + 1
+	}
+	if seen != 0 && (acted || seen != f.caretSeen) {
+		ctx.RestartCaret()
+	}
+	f.caretSeen = seen
+}

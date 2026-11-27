@@ -45,7 +45,8 @@ func TestCaretChoicesSetTheContext(t *testing.T) {
 	}
 }
 
-// The toolkit restarts no blink by itself, so the app does.
+// The toolkit's text widgets restart the blink; the app only does when it
+// turns the blink back on.
 func TestTypingRestartsTheCaret(t *testing.T) {
 	showcase, ctx, clock := newTestShowcase(t)
 	open(t, showcase, ctx, "text")
@@ -61,19 +62,27 @@ func TestTypingRestartsTheCaret(t *testing.T) {
 	if !ctx.CaretSince.Equal(clock.at) {
 		t.Errorf("turning the blink on: CaretSince = %v, want %v", ctx.CaretSince, clock.at)
 	}
-	turnedOn := clock.at
-	later(core.Input{X: 300, Y: 300}) // a pointer that only moves
-	if !ctx.CaretSince.Equal(turnedOn) {
-		t.Errorf("a moving pointer restarted the caret: CaretSince = %v", ctx.CaretSince)
+
+	name := windowRect(t, showcase, ctx, "fieldB") // the first field is Name
+	later(core.Input{X: name.X + name.W/2, Y: name.Y + name.H/2, Click: true, Held: true})
+	if !showcase.widgets.name.Focused || !ctx.CaretSince.Equal(clock.at) {
+		t.Fatalf("clicking the Name field: focused %v, CaretSince = %v, want %v", showcase.widgets.name.Focused, ctx.CaretSince, clock.at)
 	}
-	for name, in := range map[string]core.Input{
-		"typing":         {Typed: []rune("a")},
-		"an editing key": {Edits: []core.Edit{core.EditLeft}},
-		"a key":          {Keys: []render.Key{render.KeyArrowLeft}},
+	later(core.Input{Typed: []rune("a")})
+	if !ctx.CaretSince.Equal(clock.at) {
+		t.Errorf("typing: CaretSince = %v, want %v", ctx.CaretSince, clock.at)
+	}
+	typedAt := clock.at
+	for _, quiet := range []struct {
+		name string
+		in   core.Input
+	}{
+		{"a moving pointer", core.Input{X: 300, Y: 300}},
+		{"a key that touches no text", core.Input{Keys: []render.Key{render.KeyF5}}},
 	} {
-		later(in)
-		if !ctx.CaretSince.Equal(clock.at) {
-			t.Errorf("%s: CaretSince = %v, want %v", name, ctx.CaretSince, clock.at)
+		later(quiet.in)
+		if !ctx.CaretSince.Equal(typedAt) {
+			t.Errorf("%s restarted the caret: CaretSince = %v", quiet.name, ctx.CaretSince)
 		}
 	}
 }

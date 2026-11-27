@@ -104,9 +104,6 @@ func (a *app) Update() error {
 	ctx.Tick++
 	ctx.In = a.sampler.Sample(ebitenrender.ReadInput(), ctx.Feel()).Scaled(ctx.Scale)
 	ctx.Cursor = core.CursorDefault
-	if ctx.In.RestartsCaret() {
-		ctx.RestartCaret() // without this the caret never blinks
-	}
 	a.toasts.Prune(time.Now())
 	if ctx.In.Escape { // the toolkit leaves Escape to the app: top layer first
 		if MenuOpen(ctx) {
@@ -201,7 +198,7 @@ What each part is for:
 
 - **Frame loop.** `ebitenrender.Run` calls the `render.Host` methods: `Layout` on resize and scale change, `Update` once a tick (60 a second by default), `Draw` once a frame. Every `Update` and every `Draw` builds the tree again, lays it out and then updates or paints it. The tree is a pure function of the app state: there is no diffing and no retained widget object.
 - **Input.** `core.Sampler.Sample` turns the renderer's report into `core.Input` and counts double and triple clicks, by the theme's [feel](#feel) (`ctx.Feel()`). `Scaled` brings the pointer into logical pixels. Set `Sampler.Repeat` (a `core.Repeat`) from `desktop/keyrepeat` to repeat held keys at the desktop's speed, which then wins over the theme's.
-- **Caret.** The zero `ctx.Caret` is a blinking block, but it blinks only after the first `ctx.RestartCaret()`. Call it when `ctx.In.RestartsCaret()` is true, and again when you turn `Caret.Steady` off.
+- **Caret.** The zero `ctx.Caret` is a blinking block. `Field` and `Area` restart the blink when the user types, moves the caret or focuses them; call `ctx.RestartCaret()` only when you turn `Caret.Steady` off, or for a caret you draw yourself.
 - **Cursor.** Widgets ask for a cursor shape in `ctx.Cursor` during `Update`. Reset it to `core.CursorDefault` at the start of each tick; `Run` shows what `Host.Cursor` returns.
 - **Layers.** The root is a `Stack`: content first, then the dialog, the toasts, the popup menu and the tooltip layer last. See [Layers](#layers).
 - **Theme.** `theming.Catalog.Theme(prefs)` turns preferences into a `core.Theme`; `ctx.SetTheme` applies it.
@@ -216,7 +213,7 @@ The toolkit draws and lays out. These stay with the app:
 | State | state types (`TextField`, `ScrollState`, `SplitState`, `MoveState`, `ToastStack`, ...) | keeps them in its own structs, so they outlive the per-frame rebuild; saves what should persist |
 | Escape | nothing for menus or dialogs | closes the top layer: the popup menu first, then the dialog |
 | Focus | Tab order inside a `FocusScope`; one focus owner | sets `TextField.Focused` to move focus; wires any other keys |
-| Caret blink | `Ctx.CaretVisible`, `RestartCaret` | calls `RestartCaret` on `Input.RestartsCaret` |
+| Caret blink | `Field` and `Area` restart it; `Ctx.CaretVisible`, `RestartCaret` | calls `RestartCaret` when it turns `Caret.Steady` off, and for a caret it draws itself |
 | Shortcuts | `engine.Binding` (parse, match, print), `Input.Pressed` | owns the keymap and what each key does |
 | Window | `render.Host` | title, size, icon (`desktop.SetDockIcon` on macOS), quitting |
 | Scale | `Ctx.SetScale`, `desktop/displayscale` | picks the device factor times its own interface scale |
@@ -524,6 +521,7 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 - **What takes focus.** Only the text widgets: `Field`, `Area` and `Code`. Buttons, checkboxes, switches, sliders, tabs and table rows have no keyboard path in the toolkit.
 - **Moving focus.** A click in a field focuses it; a click elsewhere blurs it. The app moves focus by setting a state's `Focused`; the state that asked last wins, and only one state has focus (`ctx.FocusOwner`).
 - **Tab and Shift+Tab** move focus forward and back in tree order, wrapping, inside the topmost `FocusScope` (every dialog is one). Focus moved by Tab is scrolled into view in any enclosing `Scroll`. Ctrl+Tab does not move focus. An `Area` keeps Tab (indent, Shift+Tab dedent), and so does a `Field` with `OnTab`. There is no other focus order than tree order.
+- **Caret blink.** A focused `Field` or `Area` shows its caret and starts the blink over on typing and editing keys (those that change nothing too), a press in its text, and any move of its cursor, the app's and the `TextMenu`'s included. Focus does it too; when Tab moves the focus, one tick later. `Code` has no caret.
 - **Escape.** A `Field` or `Code` clears its selection and keeps focus; an `Area` gives up focus. Closing menus and dialogs is the app's.
 - **Enter** runs a field's `OnEnter` (not with Ctrl, which is left to app shortcuts) and picks the highlighted menu row through `PopupMenuKeys`. Up and Down move the menu highlight, skipping separators and disabled rows.
 - **Editing keys** follow each platform: Ctrl+arrows and Ctrl+Backspace act on words (Option on macOS), Command+arrows act on the line on macOS, Ctrl+Home and Ctrl+End go to the document's ends. Ctrl (Command on macOS) with A, C, X, V, Z, Y (or Shift+Z) is select all, copy, cut, paste, undo and redo.
@@ -636,7 +634,7 @@ What it does not give, and an app must not claim: no screen reader support and n
 3. **Inset and space.** Inset a pane by `gutter`, space its blocks by `looseGap`, controls in a row by `tightGap`, items that read as one by `nearGap`.
 4. **Size the rows.** Rows, buttons and fields `HOf(core.RowOf)`; icon buttons and toolbar controls `CompactOf`; one-line notes `Note`.
 5. **Choose widgets** from [the tables above](#widgets-when-to-use-which): one `PrimaryButton` per place, tooltips on icon buttons, `Note` for a refusal under its field.
-6. **Mount the layers** in the root `Stack` in the order of [Layers](#layers), and wire Escape, the caret and the menu keys in `Update`.
+6. **Mount the layers** in the root `Stack` in the order of [Layers](#layers), and wire Escape and the menu keys in `Update`.
 7. **Check it** in both built-in themes, with high contrast, at a large text size and at scale 2, in a narrow window.
 
 The same tree can be written as a template (`markup`): attributes are the Go option names in kebab-case (`pad-x`, `border-t`), sizes come from `{{rowH}}` and the other scope names, and a `<slot>` takes any Go node. Use whichever reads better; both build the same elements.

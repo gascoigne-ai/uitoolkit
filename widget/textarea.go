@@ -121,7 +121,8 @@ func (a *TextArea) keepTopLine(geometry areaGeometry, rect core.Rect) {
 	a.ScrollY = geometry.keepTop(a.ScrollY, before, geometry.layout)
 }
 
-// Update handles the pointer and, while focused, the keyboard inside r.
+// Update handles the pointer and, while focused, the keyboard inside r, and
+// restarts the caret blink on typing, caret movement and focus.
 // It reports whether the text changed. A drag follows ctx.PointerX and
 // PointerY, which a direct caller sets with ctx.In, as view.Update does.
 func (a *TextArea) Update(ctx *core.Ctx, rect core.Rect) (changed bool) {
@@ -131,8 +132,9 @@ func (a *TextArea) Update(ctx *core.Ctx, rect core.Rect) (changed bool) {
 	a.ViewLines = max(b.viewH/g.lineH, 1)
 	a.drag.update(ctx, b, g.contentW(core.Rect{W: b.viewW}), g.contentH(), &a.ScrollX, &a.ScrollY)
 
+	pressed := false
 	if !a.drag.active() {
-		a.updatePointer(ctx, rect, g, b)
+		pressed = a.updatePointer(ctx, rect, g, b)
 	}
 	if a.Focused {
 		changed = a.updateKeys(ctx, rect, g, b)
@@ -144,10 +146,14 @@ func (a *TextArea) Update(ctx *core.Ctx, rect core.Rect) (changed bool) {
 	row, offset := a.caretRow(g)
 	a.caretX, a.caretY, a.caretKnown = g.textX-a.ScrollX+g.colX(offset), rect.Y+(row+1)*g.lineH-a.ScrollY, true
 	a.ScrollX = clampScroll(a.ScrollX, g.contentW(core.Rect{W: b.viewW}), b.viewW)
+	// Last, after Escape and the clamps. An editor types Enter and Tab too.
+	a.settleCaret(ctx, pressed || editInput(ctx.In) || ctx.In.Enter || ctx.In.Tab)
 	return changed
 }
 
-func (a *TextArea) updatePointer(ctx *core.Ctx, rect core.Rect, geometry areaGeometry, sizes bars) {
+// updatePointer handles the click, the selection drag and the wheel. It
+// reports whether the pointer went down in the text.
+func (a *TextArea) updatePointer(ctx *core.Ctx, rect core.Rect, geometry areaGeometry, sizes bars) (pressed bool) {
 	in := ctx.In
 	over := in.Over(rect)
 	if in.Click {
@@ -156,6 +162,7 @@ func (a *TextArea) updatePointer(ctx *core.Ctx, rect core.Rect, geometry areaGeo
 		if over && !inBar {
 			a.PressN(a.posAtPixel(rect, geometry, in.X, in.Y), in.Shift, max(in.Clicks, 1))
 			a.revealed = a.Cursor
+			pressed = true
 		}
 	}
 	if a.Dragging {
@@ -173,6 +180,7 @@ func (a *TextArea) updatePointer(ctx *core.Ctx, rect core.Rect, geometry areaGeo
 		}
 		ctx.In.Wheel = 0 // consumed, so an enclosing scroller does not move too
 	}
+	return pressed
 }
 
 // updateKeys applies the keyboard to the text and scrolls the cursor into view.
@@ -357,4 +365,9 @@ func (a *TextArea) CaretAt() (x, y int, ok bool) { return a.caretX, a.caretY, a.
 func (a *TextArea) HasFocus() bool { return a.Focused }
 
 // SetFocus gives or takes the keyboard focus.
-func (a *TextArea) SetFocus(on bool) { a.Focused = on }
+func (a *TextArea) SetFocus(on bool) {
+	a.Focused = on
+	if !on {
+		a.caretSeen = 0 // as TextField.SetFocus does
+	}
+}

@@ -363,7 +363,18 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   underline, and `Steady`) is zero for a blinking block. A steady caret is always visible and
   `Ctx.CaretReads` does not move; it moves only while blinking. The blink follows the clock
   (`Ctx.CaretVisible`), not ticks, so its rate holds when the idle app drops from 60 to 30 updates,
-  and it starts over only when the app calls `RestartCaret`. `engine.MinFPS` (10) draws at least
+  and it starts over on `RestartCaret`. `Field` and `Area` call it themselves at the end of their
+  `Update` (`TextField.settleCaret`) when the caret is shown and was not at their last one, its
+  cursor differs from then (so a move by the app or a `TextMenu` counts), or the input pressed in
+  the text or typed or edited (`editInput`, plus Enter and Tab in an `Area`), even if nothing
+  changed. `TextField.caretSeen` holds the cursor + 1 of a focused last `Update`, else 0; the + 1
+  keeps the zero value meaning not shown, so a `TextField` literal restarts too. It is written on
+  every way out of `Update`, after the handlers and clamps (else an `OnChange` that rewrites the
+  text looks like a move a tick later), and `SetFocus(false)` zeroes it, since a field that left
+  the tree is blurred without an `Update`. Tab moves the focus after the fields had their input, so
+  the field it reaches restarts one tick later. The reasons not to do it in `view` or from
+  `Input.RestartsCaret` are in `widget/caret.go`; an app calls `RestartCaret` when it turns
+  `Steady` off or for its own caret. `engine.MinFPS` (10) draws at least
   every 100 ms, so a phase change shows. A shape that names none draws as the block, at the one
   lookup of the widget's shape table (`styleOf`).
 - **Width cache.** `Ctx.Width` remembers a measured string by face (font source and size) and text (up to
@@ -400,8 +411,9 @@ two packages.
   on a fake device. `Showcase` is the state: indexes into the tables `Sections`, `Forms` and
   `ScaleSteps`, the theming preferences, the live theme text, and one struct of named widget states
   that outlives a section switch, and the chosen `core.Caret` (controls in the text section),
-  which `Update` and `Draw` put on the context; `Update` restarts the blink on input
-  (`Input.RestartsCaret`) and when the blink is turned back on. Nothing is saved. `Select` closes the popup menu and the dialog,
+  which `Update` and `Draw` put on the context; the showcase restarts the blink only when it is
+  turned back on, the text widgets doing the rest. Nothing is saved. `Select` closes the popup
+  menu and the dialog,
   since the menu lives in `core.Ctx` and would cover the next section.
 - **Two forms.** Each `Sections` row builds its page in Go and from a markup template, and the Form
   control switches. `TestGoAndMarkupFormsDumpAlike` compares dump and painted ops, and

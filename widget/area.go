@@ -36,6 +36,7 @@ func (b *areaB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 
 // Area is a multi-line editor bound to a (v-model style). It keeps
 // Tab for indenting, so Escape is how focus leaves it with the keyboard.
+// It restarts the caret blink as Field does.
 func Area(textArea *TextArea, opts ...Option) *El {
 	return Custom(&areaB{area: textArea}, With(nil, opts)...)
 }

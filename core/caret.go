@@ -18,7 +18,8 @@ type Caret struct {
 	Shape CaretShape
 	// Steady keeps the caret shown. Otherwise it hides and shows every
 	// Feel.CaretHalfPeriod of the theme from the last RestartCaret; until the first
-	// RestartCaret it stays shown. Call RestartCaret when Input.RestartsCaret
-	// and when Steady is turned off.
+	// RestartCaret it stays shown. The text widgets restart the blink
+	// themselves; call RestartCaret when you turn Steady off, or for a caret
+	// you draw yourself.
 	Steady bool
 }

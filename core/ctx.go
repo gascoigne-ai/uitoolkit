@@ -116,7 +116,8 @@ type Ctx struct {
 	Tick               int
 
 	// Now is the clock the caret blinks by; nil is time.Now. CaretSince is
-	// when the blink last started over (RestartCaret).
+	// when the blink last started over (RestartCaret, which the text widgets and
+	// the app call).
 	Now        func() time.Time
 	CaretSince time.Time
 	// Caret is the shape of the text caret and whether it stays steady; the
@@ -253,7 +254,8 @@ func (c *Ctx) now() time.Time {
 func (c *Ctx) Feel() Feel { return c.Th.Feel.Resolved() }
 
 // RestartCaret makes a blinking caret visible now and starts its blink over,
-// as an edit or a click does.
+// as an edit or a caret movement does. The text widgets restart the blink
+// themselves; this is for an app's own caret.
 func (c *Ctx) RestartCaret() { c.CaretSince = c.now() }
 
 // CaretVisible reports whether the caret is shown now: always while it is
