@@ -190,7 +190,9 @@ func cycleFocus(ctx *core.Ctx, root Node) {
 // whose rect, grown by its draw reach, misses the image it would draw into
 // (the active clip or the screen) is skipped with its subtree: no Draw, no
 // DrawOver, no hover flag or tooltip. A long scrolled list so costs only
-// the rows in view. dst is the canvas drawn on.
+// the rows in view. While the pointer is outside a clipping element, its
+// children are drawn without it, as Update runs them: ctx.In.X and Y are off
+// the window, so nothing of them is hovered. dst is the canvas drawn on.
 func Draw(ctx *core.Ctx, root Node, dst render.Canvas) {
 	ctx.HoverOff = hasModal(root) // only the overlay's own elements react to the pointer
 	ctx.TipText = ""
@@ -214,6 +216,17 @@ func hasModal(element *El) bool {
 	return false
 }
 
+// hiddenPointer is the coordinate, on both axes, that a clipping element
+// hands its children in place of a pointer they must not see: far enough off
+// the window that no rect holds it.
+const hiddenPointer = -1 << 20
+
+// hidesPointer reports whether e hides the pointer from its children: it
+// clips and the pointer is outside it. Children may extend past its edge
+// (rows scrolled out of view), so a pointer there must not hit or hover
+// them. update and drawKids both ask here, so input and paint agree.
+func (e *El) hidesPointer(in core.Input) bool { return e.clip && !in.Over(e.rect) }
+
 // update reports whether a modal element swallowed the input.
 func (e *El) update(ctx *core.Ctx) bool {
 	if e.hidden {
@@ -223,13 +236,11 @@ func (e *El) update(ctx *core.Ctx) bool {
 		p.PreUpdate(e, ctx)
 	}
 	saved := ctx.In
-	masked := e.clip && !ctx.In.Over(e.rect)
+	masked := e.hidesPointer(ctx.In)
 	if masked {
-		// Children of a clipping element may extend past its edge (rows
-		// scrolled out of view): they must not be hit by a pointer that
-		// is outside it. The click itself still reaches them, so a text
-		// field there can see it was clicked away from and blur.
-		ctx.In.X, ctx.In.Y, ctx.In.Wheel, ctx.In.WheelX = -1<<20, -1<<20, 0, 0
+		// The click itself still reaches the children, so a text field
+		// there can see it was clicked away from and blur.
+		ctx.In.X, ctx.In.Y, ctx.In.Wheel, ctx.In.WheelX = hiddenPointer, hiddenPointer, 0, 0
 	}
 	swallowed := false
 	for i := len(e.kids) - 1; i >= 0; i-- {
@@ -362,6 +373,12 @@ func (e *El) drawKids(ctx *core.Ctx, kidsDst render.Canvas, kids []*El) {
 	bounds := kidsDst.Bounds()
 	if bounds.Empty() { // a clip off the canvas is empty, and an empty box "reaches" a child near the origin
 		return
+	}
+	if e.hidesPointer(ctx.In) {
+		// Only the position is hidden and given back: ctx.In.Click stays,
+		// since a tooltip layer reads it while drawing.
+		defer func(posX, posY int) { ctx.In.X, ctx.In.Y = posX, posY }(ctx.In.X, ctx.In.Y)
+		ctx.In.X, ctx.In.Y = hiddenPointer, hiddenPointer
 	}
 	reach := drawReach(ctx.Scale, ctx.Sizes.ShadowOffset)
 	for _, k := range kids {

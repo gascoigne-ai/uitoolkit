@@ -533,7 +533,7 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 ## Pointer
 
 - **Clicks.** A left click reaches every `OnClick` under the pointer, innermost first, then its ancestors. A right click reaches only the innermost `OnRightClick`, so one right click opens one menu. `OnDoubleClick` runs on the second click within 400 ms and 4 device px on each axis (the theme's `multiClickTime` and `multiClickDistance`); a third makes a triple click (a field selects its line).
-- **Clipping hides the pointer.** While the pointer is outside a `Clip` or `Scroll` element, its children are not hovered or clicked; the click still reaches fields inside so they can blur.
+- **Clipping hides the pointer.** While the pointer is outside a `Clip` or `Scroll` element, its children are not hovered, lit, tooltipped or clicked; the click still reaches fields inside so they can blur.
 - **Wheel.** The innermost scroller under the pointer whose content overflows takes the wheel; an enclosing one does not move too.
 - **Modal.** While a modal layer is visible, nothing under it gets clicks, wheel or hover.
 - **Cursor.** Split dividers and resizable edges show resize cursors; a drag shows `CursorMove` only from press to release; an idle drag handle shows the default cursor, so it reads as a label, not a control.

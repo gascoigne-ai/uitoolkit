@@ -213,7 +213,10 @@ state: no diffing and no reactive system. Elements and options are indexed in th
   first, up through its ancestors; a right click only the innermost `OnRightClick`; the wheel the
   innermost scroller that uses it.
 - **Clipping hides the pointer.** While the pointer is outside a clipping element (`Clip`,
-  `Scroll`), its children cannot be hit; the click flag still passes, so fields can blur. The
+  `Scroll`), its children cannot be hit or hovered; the click flag still passes, so fields can
+  blur. `Update` and `Draw` ask one helper (`El.hidesPointer`): `update` hides the position and
+  the wheel from the children, `drawKids` (also under `DrawBelow` and `DrawFrom`) the position,
+  so a `Draw` reads hover through `Ctx.Hovered` or `Ctx.In`. The
   owner of a drag follows `Ctx.PointerX`/`PointerY` while it runs; nothing else is hit through
   the clip, `OnDragOver` included.
 - **Modal owns the pointer.** While a `Modal` element is visible, nothing under it gets clicks,

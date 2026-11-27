@@ -21,7 +21,10 @@ type Behavior interface {
 	Update(element *El, ctx *core.Ctx)
 	// Draw paints the element; its children are drawn after it. Draw is
 	// skipped for an element that cannot reach the target image (see Draw),
-	// so it must not write state that the next Update reads.
+	// so it must not write state that the next Update reads. Inside a
+	// clipping parent the pointer is outside of, Draw gets the hidden
+	// pointer as Update does: read hover with ctx.Hovered or ctx.In, never
+	// with ctx.PointerX and PointerY, which are for drags.
 	Draw(element *El, ctx *core.Ctx, dst render.Canvas)
 }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: a widget partly cut off by a `Clip` or `Scroll` is no longer hovered while the pointer is outside the clip, over its hidden part: no tooltip, `HoverBg`, `Lighten` or hover look. A row lit only by `HoverBg` also goes unlit while a drag holds the pointer outside its clip; dragged slider and scrollbar thumbs stay lit. A `Custom` whose `Draw` shows hover reads `ctx.Hovered` or `ctx.In`: `ctx.PointerX`/`PointerY` are not hidden.
 - Fixed: copy and paste work on Windows. `core.SystemClipboard` found no clipboard tool there; it now uses the Win32 clipboard, with no new dependency. A paste turns CRLF into LF and a copy turns LF into CRLF. Text with a NUL character is not copied.
 - Fixed: a `Paragraph` (or other content that wraps) that grows or shrinks in a `Row`, has left or right margins in a `Col`, or sits in a padded `Stack` got too small a height and drew over what follows. Such content was measured wider than it was drawn; it is now measured at the width it is laid out at.
 - Fixed: a padded `Scroll` took its padding off twice when it measured its content, so wrapping content could get a scroll range past its end, or a scrollbar it did not need.
