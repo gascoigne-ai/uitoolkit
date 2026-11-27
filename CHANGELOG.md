@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: copy and paste work on Windows. `core.SystemClipboard` found no clipboard tool there; it now uses the Win32 clipboard, with no new dependency. A paste turns CRLF into LF and a copy turns LF into CRLF. Text with a NUL character is not copied.
 - Fixed: a `Paragraph` (or other content that wraps) that grows or shrinks in a `Row`, has left or right margins in a `Col`, or sits in a padded `Stack` got too small a height and drew over what follows. Such content was measured wider than it was drawn; it is now measured at the width it is laid out at.
 - Fixed: a padded `Scroll` took its padding off twice when it measured its content, so wrapping content could get a scroll range past its end, or a scrollbar it did not need.
 - Changed (behavior): a `Row` reports its width after it drops `Optional` children and applies `Shrink`, with each growing child counted at its width as measured at its share of the room. Before, it counted every child but those an earlier layout pass had dropped, ignored `Shrink` and measured a growing child at the whole room, so a `Row` sized to its content (under `AlignStart`, floating) that overflows or has a wrapping growing child can now be narrower. A `Col` also no longer leaves out of its measured size the `Optional` children that an earlier pass dropped.

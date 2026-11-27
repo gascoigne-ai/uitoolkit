@@ -50,6 +50,11 @@ jobs:
           cache-dependency-path: "**/go.sum"
       - name: build and vet
         run: go build ./... && go vet ./...
+      - name: core tests on Windows
+        if: runner.os == 'Windows'
+        env:
+          GOWORK: "off"
+        run: go test ./core/...
       - name: build and vet the renderer
         working-directory: renderer/ebiten
         run: go build ./... && go vet ./...

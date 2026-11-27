@@ -38,6 +38,7 @@ bench:
 # regression test: fix it, keep the file.
 FUZZTIME ?= 30s
 FUZZ_TARGETS = \
+	./core:FuzzDecodeClipboardText \
 	./markup:FuzzParse \
 	./widget:FuzzEdit \
 	./widget:FuzzFind \

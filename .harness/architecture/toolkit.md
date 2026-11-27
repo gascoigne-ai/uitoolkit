@@ -154,8 +154,13 @@ the draw calls are checked against `rendertest.Canvas`.
   presses, shortcuts and edit keys with their repeat; `modifiedEdit` is the per-platform table that
   turns modifiers into word and line edits. `Input.Keys` holds `render.Key`. Key repeat: the
   desktop's (`Sampler.Repeat`, both values above zero) wins, else the theme's pair, never a mix.
-- **Clipboard.** `SystemClipboard` runs the platform's clipboard tools: Ebitengine has no clipboard
-  API, and no dependency is added for it.
+- **Clipboard.** Ebitengine has no clipboard API, and no dependency is added for it.
+  `SystemClipboard` calls the Win32 API through stdlib `syscall` on Windows and runs the platform's
+  clipboard tools elsewhere. The choice is one branch on the OS in `pickClipboard`, as only one has a
+  native API; revisit, with a typed table, when a second one does. Only the calls are behind
+  `//go:build windows` (`clipboard_windows.go`). The retries, the open and close pairing and the
+  UTF-16 codec build everywhere behind the `win32API` port and are tested with a fake. What another
+  program put on the clipboard is untrusted (`FuzzDecodeClipboardText`).
 - **Text editors live in `widget`** (`doc.go`): `TextField` (one line, undo), `TextArea` (a
   `TextField` in multiline mode plus view state) and `CodeView` (read-only spans, folds, selection).
   They share the word rule (`isWordRune`), the scrollbar math and drag (`widget/scrollbar.go`,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -24,7 +25,8 @@ type clipboardTool struct {
 
 // clipboardTools are tried in order; the first whose programs are both
 // installed wins. Ebitengine has no clipboard API, so the toolkit uses
-// the platform's own tools instead of a dependency.
+// the platform's own tools or API instead of a dependency. Windows has no
+// row: its clipboard is the Win32 API (win32Clipboard).
 var clipboardTools = []clipboardTool{
 	{read: []string{"wl-paste", "--no-newline"}, write: []string{"wl-copy"}},
 	{read: []string{"xclip", "-selection", "clipboard", "-o"}, write: []string{"xclip", "-selection", "clipboard", "-i"}},
@@ -39,14 +41,23 @@ const clipboardTimeout = 2 * time.Second
 // the glyph, so more would freeze the window.
 const MaxPasteBytes = 1 << 20
 
-// SystemClipboard returns the clipboard backed by the first available
-// tool. When none is installed, every call fails with an error that
-// says what to install.
+var errPasteTooLarge = errors.New("the clipboard holds more than the 1 MiB a paste takes")
+
+// SystemClipboard returns the clipboard of the platform's own tools or API:
+// the Win32 API on Windows, elsewhere the first installed tool. When there
+// is no tool, every call fails with an error that says what to install.
 func SystemClipboard() Clipboard {
-	return pickClipboard(exec.LookPath)
+	return pickClipboard(runtime.GOOS, systemWin32(), exec.LookPath)
 }
 
-func pickClipboard(lookPath func(string) (string, error)) Clipboard {
+// pickClipboard chooses by one branch, as one system has a native API. A map
+// from GOOS to constructor was rejected for that: its string keys are all
+// known at compile time. Revisit, with a typed table, when a second system
+// gets a native clipboard.
+func pickClipboard(goos string, win win32API, lookPath func(string) (string, error)) Clipboard {
+	if goos == "windows" {
+		return win32Clipboard{api: win, sleep: time.Sleep}
+	}
 	for _, t := range clipboardTools {
 		if _, err := lookPath(t.read[0]); err != nil {
 			continue
@@ -76,7 +87,7 @@ func (c cmdClipboard) Read() (string, error) {
 	if len(out) > MaxPasteBytes { // stop the tool instead of waiting for the rest
 		cancel()
 		_ = cmd.Wait()
-		return "", fmt.Errorf("the clipboard holds more than the 1 MiB a paste takes")
+		return "", errPasteTooLarge
 	}
 	if err := errors.Join(readErr, cmd.Wait()); err != nil {
 		return "", fmt.Errorf("read clipboard with %s: %w", c.tool.read[0], err)

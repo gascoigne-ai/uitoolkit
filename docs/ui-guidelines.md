@@ -222,7 +222,7 @@ The toolkit draws and lays out. These stay with the app:
 | Scale | `Ctx.SetScale`, `desktop/displayscale` | picks the device factor times its own interface scale |
 | Theme choice | `theming.Catalog`, `Prefs`, user theme files | stores the preferences, offers the choices |
 | Files | `desktop/filedialog` runs the system's dialog program | runs it off the frame loop; has a fallback when `Available` is false |
-| Clipboard | `core.SystemClipboard` (wl-copy, xclip, xsel or pbcopy) | swaps `ctx.Clipboard` for its own on a platform without those tools |
+| Clipboard | `core.SystemClipboard` (wl-copy, xclip, xsel or pbcopy, and the Win32 clipboard on Windows) | swaps `ctx.Clipboard` for its own on a platform with neither |
 | Accessibility | contrast, text size, high contrast, steady caret | everything else (see [Accessibility](#accessibility)) |
 
 ## Rules
@@ -646,5 +646,4 @@ The same tree can be written as a template (`markup`): attributes are the Go opt
 - A child of a `Row` is measured at the row's whole inner width, and a `Col` child's side margins are not taken off its measured width, so a `Paragraph` with `Grow(1)` in a row, or with `MarginX`, can be too short and draw over what follows.
 - A table's header and its last row (when selected, hovered or zebra-filled) are square fills inside the table's rounded outline.
 - The tooltip delay, key repeat and held arrows count ticks, converted at the rate the window reports for the current tick. They run late while updates are slower than that rate, and a wait during which the app changes its rate is off by the difference.
-- `core.SystemClipboard` knows no tool on Windows: copy and paste fail there unless the app sets its own `ctx.Clipboard`.
 - Menu hint lines are `menuHintH` (16 by default) high each. That size follows the theme's `unit` or its own pin, not the small text size.
