@@ -55,8 +55,8 @@ func MaxH(pixels int) Option {
 	return func(element *El) { element.maxH = pixels; element.literal(slotMaxH) }
 }
 
-// Margin is space around an element, inside its parent's layout. Around a
-// floating element it is the room kept free between it and its Stack.
+// Margin is space around an element, inside its parent's layout. In a Stack it
+// is the room kept free between any child, floating or not, and the Stack.
 func Margin(pixels int) Option {
 	return func(element *El) {
 		element.mL, element.mT, element.mR, element.mB = pixels, pixels, pixels, pixels

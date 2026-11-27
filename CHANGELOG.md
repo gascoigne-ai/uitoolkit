@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changed (behavior): a `Stack` keeps the margins of the children that do not float. Each fills the `Stack` less its margins and is measured at that width, and the `Stack` measures with them. Before, such a child filled the whole `Stack` and its margins were ignored. Children without margins lay out as before.
 - Changed (behavior): `Field` and `Area` restart the caret blink on typing, caret movement and focus; an app's `RestartsCaret` call still works and can go. An app that never called `RestartCaret` had a caret that never blinked; it now blinks after the first focus or edit; set `Caret.Steady` to keep it shown.
 - Fixed: a widget partly cut off by a `Clip` or `Scroll` is no longer hovered while the pointer is outside the clip, over its hidden part: no tooltip, `HoverBg`, `Lighten` or hover look. A row lit only by `HoverBg` also goes unlit while a drag holds the pointer outside its clip; dragged slider and scrollbar thumbs stay lit. A `Custom` whose `Draw` shows hover reads `ctx.Hovered` or `ctx.In`: `ctx.PointerX`/`PointerY` are not hidden.
 - Fixed: copy and paste work on Windows. `core.SystemClipboard` found no clipboard tool there; it now uses the Win32 clipboard, with no new dependency. A paste turns CRLF into LF and a copy turns LF into CRLF. Text with a NUL character is not copied.

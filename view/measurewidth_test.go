@@ -133,6 +133,20 @@ func TestAPaddedStackMeasuresItsChildrenAtItsInnerWidth(t *testing.T) {
 	wantRect(t, "next", next, core.Rect{Y: 120, W: 400, H: 10})
 }
 
+// A Stack child with margins is measured between them, and the Stack makes
+// room for them.
+func TestAStackMeasuresAMarginedChildAtItsLaidOutWidth(t *testing.T) {
+	leaf := &flowing{}
+	child := view.Custom(leaf, view.Margin(50))
+	box := view.Stack(child)
+	next := view.Col(view.H(10))
+	view.Layout(newCtx(t), view.Col(box, next), 400, 400)
+	wantMeasuredAt(t, "child", leaf, 300)
+	wantRect(t, "child", child, core.Rect{X: 50, Y: 50, W: 300, H: 20})
+	wantRect(t, "stack", box, core.Rect{W: 400, H: 120})
+	wantRect(t, "next", next, core.Rect{Y: 120, W: 400, H: 10})
+}
+
 // Nested growing rows pass each share down: the leaf is asked once, at the
 // width it ends up with, however deep it is.
 func TestADeeplyNestedGrowingChildIsMeasuredOnceAtItsFinalWidth(t *testing.T) {

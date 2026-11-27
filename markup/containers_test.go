@@ -326,6 +326,12 @@ func TestDialogElementsMatchTheGoDialogs(t *testing.T) {
 	sameLayout(t, testCtx(t), template, goView, 600, 400)
 }
 
+func TestStackChildMarginsMatchTheGoStack(t *testing.T) {
+	template := build(t, `<stack><row margin="8" h="20"/></stack>`, nil)
+	goView := view.Stack(view.Row(view.Margin(8), view.H(20)))
+	sameLayout(t, testCtx(t), template, goView, 100, 80)
+}
+
 func TestMessageDialogElementMatchesTheGoMessageDialog(t *testing.T) {
 	state := &widget.DialogState{Title: "Delete?", Body: "It cannot be undone.", Buttons: []widget.DialogButton{
 		{Label: "Cancel", Run: func() {}}, {Label: "Delete", Primary: true, Run: func() {}},

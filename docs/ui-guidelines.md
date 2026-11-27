@@ -551,7 +551,7 @@ The window's root is a `Stack`; children later in it are drawn over earlier ones
 - At most one popup menu is open; it lives in `ctx.Menu`, so any element can open one. `OpenMenu` replaces an open one.
 - A `Modal` element swallows every click; a click outside runs its `OnDismiss` unless it has `KeepOnOutsideClick` (dialogs do). `DismissMargin(px)` counts clicks near its edge as inside (`DismissMarginOf` takes a size role).
 - `FloatAt(x, y)` places a floating element and keeps it inside its `Stack`; `FloatCenter()` centers it; `FloatTR(top, right)` pins it to the top right.
-- A floating element's margins are kept free between it and its `Stack`: any floating element with a margin is inset. It is centered, pinned, placed at a point and dragged (`Moved`) within the `Stack` less those margins (a point is measured from that room's top left corner), and is never larger than it.
+- The margins of every child of a `Stack` are kept free between that child and the `Stack`. A child that does not float fills the `Stack` less its margins, whatever its own size, bounds or alignment; float one that should keep its size or position. A floating element with a margin is inset: it is centered, pinned, placed at a point and dragged (`Moved`) within the `Stack` less those margins (a point is measured from that room's top left corner), and is never larger than it.
 - An app that skips drawing while idle keeps drawing while `TooltipState.Waiting()` is true, and when `ctx.CaretReads` moved during the last draw (the caret blinks). `view.ModalLayer`, `DrawBelow` and `DrawFrom` let it keep the part under a modal in an image and redraw only the layers.
 
 ## Scaling

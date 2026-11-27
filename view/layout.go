@@ -463,8 +463,11 @@ func (l Linear) minMain(element *El) int {
 	return element.minH
 }
 
-// stack layers its children over each other, each filling the element
-// unless it floats.
+// stack layers its children over each other. A child that does not float
+// fills the inner rect less its margins: it is stretched on both axes, and its
+// AlignSelf, the stack's AlignItems and its own W, H, MinW, MaxW, MinH and
+// MaxH do not apply in layout (Measure counts its own size). A child that
+// should keep its size or position floats (FloatCenter, FloatTR, FloatAt).
 type stack struct{ Base }
 
 func (stack) Measure(element *El, ctx *core.Ctx, maxW int) (int, int) {
@@ -474,8 +477,8 @@ func (stack) Measure(element *El, ctx *core.Ctx, maxW int) (int, int) {
 		if k.fl.on {
 			continue
 		}
-		kw, kh := k.size(ctx, inW) // a Stack ignores the margins of a child that does not float
-		w, h = max(w, kw), max(h, kh)
+		kw, kh := k.size(ctx, offer(k, inW))
+		w, h = max(w, kw+k.mL+k.mR), max(h, kh+k.mT+k.mB)
 	}
 	return w + element.padL + element.padR, h + element.padT + element.padB
 }
@@ -484,19 +487,20 @@ func (stack) Layout(element *El, ctx *core.Ctx) {
 	in := element.inner()
 	for _, k := range element.kids {
 		if !k.fl.on {
-			k.place(ctx, in)
+			k.place(ctx, marginRoom(k, in))
 			continue
 		}
-		room := floatRoom(k, in)
+		room := marginRoom(k, in)
 		w, h := k.size(ctx, room.W)
 		w, h = min(w, room.W), min(h, room.H)
 		k.place(ctx, floatRect(k, room, w, h))
 	}
 }
 
-// floatRoom is where a floating child may be: the stack's inner rect less the
-// child's margins, never of a negative size.
-func floatRoom(element *El, in core.Rect) core.Rect {
+// marginRoom is the stack's inner rect less a child's margins, never of a
+// negative size: what a child that does not float fills, and where a floating
+// one may be.
+func marginRoom(element *El, in core.Rect) core.Rect {
 	return core.Rect{
 		X: in.X + element.mL, Y: in.Y + element.mT,
 		W: max(in.W-element.mL-element.mR, 0), H: max(in.H-element.mT-element.mB, 0),
@@ -510,7 +514,9 @@ func Row(items ...Item) *El { return newEl(flow{Linear{Horizontal: true}}, items
 func Col(items ...Item) *El { return newEl(flow{}, items) }
 
 // Stack layers its children; use Float on the ones that should hover
-// over the rest, such as a menu.
+// over the rest, such as a menu. Every other child fills the Stack less its
+// margins, whatever its own size, bounds or alignment; float one that should
+// keep its size or position (FloatCenter, FloatTR, FloatAt).
 func Stack(items ...Item) *El { return newEl(stack{}, items) }
 
 // Spacer is an empty element that takes all the free space, pushing its

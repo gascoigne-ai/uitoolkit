@@ -229,9 +229,10 @@ state: no diffing and no reactive system. Elements and options are indexed in th
   "reach" a child near the origin). `Behavior.Draw`, `OverDrawer.DrawOver` and the text behavior
   take the same (clipped) canvas, so a behavior draws on a canvas of any renderer and text records
   `DrawText`. No file of `view` imports Ebitengine (`TestViewImportsNoEbiten`).
-- **A floating child keeps its margins.** Its room is the `Stack`'s inner rect less its margins,
-  never negative: it is measured at the room's width, clamped to the room, and center, corner,
-  point and the `Moved` clamp are all measured in it (`floatRoom`).
+- **Every `Stack` child keeps its margins.** Its room is the `Stack`'s inner rect less its
+  margins, never negative (`marginRoom`). A child that does not float fills the room. A floating
+  child is measured at the room's width and clamped to the room, and center, corner, point and the
+  `Moved` clamp are all measured in it.
 - **Dialog limits.** `widget.Dialog`'s panel has `MarginOf(core.DialogMarginOf)`,
   `MaxHOf(core.DialogMaxHOf)` and `Clip`; they are plain options, so the app's later
   ones replace them. A drag that leaves the panel goes on, as under any clip (see Clipping hides
@@ -251,8 +252,8 @@ state: no diffing and no reactive system. Elements and options are indexed in th
   parent's inner width less the child's own left and right margins. A child that a `Row` grows or
   shrinks is measured at its final width by `Linear.arrange`, which `Measure` and `Layout` share.
   A `Row` reports its width after the `Optional` drop and `Shrink` (growing children at their
-  natural width; see `Linear.Measure`). A `Stack` measures the children that do not float at its
-  inner width, ignoring their margins.
+  natural width; see `Linear.Measure`). A `Stack` measures each child that does not float at its
+  inner width less the child's margins, and adds them.
 - **Cursor.** Widgets ask for a shape in `Ctx.Cursor`, reset every frame and applied by the app.
   `Component.showGrab` asks for `core.CursorMove` while a row, tab or tree row is dragged, unless a
   resize shape was asked for.
