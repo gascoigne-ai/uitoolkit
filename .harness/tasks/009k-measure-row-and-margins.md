@@ -13,6 +13,9 @@ Goal: Two cases `009b` left. A child of a `Row` is measured at the row's whole i
 - A padded `Stack` that measures its non-floating children too wide is fixed here.
 - Margins of non-floating `Stack` children stay ignored here; they have their own task.
 - `CHANGELOG.md` is added to the scope.
+- A Row that overflows or has a wrapping grower reports its width after Optional drop and Shrink, growers counted at their natural width as measured at their share.
+- `widget.Scroll` taking its padding off twice when measuring its content is fixed here.
+- With two or more wrapping growers in a Row laid out at its own width, the Row reports the sum of naturals; the leftover case is noted in the doc comment.
 
 ## Model
 Model: unchanged
