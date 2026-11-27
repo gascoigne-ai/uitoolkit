@@ -187,9 +187,10 @@ func (e *El) Rect() core.Rect { return e.rect }
 // code that looks at a laid-out tree, such as tests of widgets.
 func (e *El) Children() []*El { return e.kids }
 
-// memoSlots is how many widths one element remembers: a parent measures a
-// child at its own width and lays it out at the inner one, so two or three
-// differ at most.
+// memoSlots is how many widths one element remembers. A pass asks for the
+// width a child is offered, for the final width of a child a Row grows or
+// shrinks, and again where a parent is laid out at another width than it was
+// measured at, so two or three differ at most.
 const memoSlots = 3
 
 // measureMemo holds the sizes a behavior measured for some maxW during the

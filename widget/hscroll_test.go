@@ -289,3 +289,20 @@ func layoutAndSettle(ctx *core.Ctx, root Node, width, height int) {
 	ctx.In = core.Input{}
 	Update(ctx, root)
 }
+
+// An HScroll measures its row with practically endless room: a Spacer in it
+// must not count its share of that room as content.
+func TestASpacerInAnOverflowingHScrollTakesNoRoom(t *testing.T) {
+	ctx := testCtx(t)
+	state := &ScrollState{}
+	first, second := Text("a"), Text("b")
+	root := HScroll(state, first, Spacer(), second)
+	Layout(ctx, root, 10, 20)
+	Update(ctx, root)
+	if !state.Overflowing {
+		t.Fatal("two texts in 10 pixels must overflow")
+	}
+	if got, want := second.Rect().X-first.Rect().X, ctx.Width(ctx.F.UI, "a"); got != want {
+		t.Errorf("the second text starts %d after the first, want %d", got, want)
+	}
+}

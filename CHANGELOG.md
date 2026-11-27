@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: a `Paragraph` (or other content that wraps) that grows or shrinks in a `Row`, has left or right margins in a `Col`, or sits in a padded `Stack` got too small a height and drew over what follows. Such content was measured wider than it was drawn; it is now measured at the width it is laid out at.
+- Fixed: a padded `Scroll` took its padding off twice when it measured its content, so wrapping content could get a scroll range past its end, or a scrollbar it did not need.
+- Changed (behavior): a `Row` reports its width after it drops `Optional` children and applies `Shrink`, with each growing child counted at its width as measured at its share of the room. Before, it counted every child but those an earlier layout pass had dropped, ignored `Shrink` and measured a growing child at the whole room, so a `Row` sized to its content (under `AlignStart`, floating) that overflows or has a wrapping growing child can now be narrower. A `Col` also no longer leaves out of its measured size the `Optional` children that an earlier pass dropped.
 - Added: theme files set timings and input feel. The optional `feel` block has `caretHalfPeriod`, `keyRepeatDelay`, `keyRepeatInterval`, `holdDelay`, `holdInterval`, `multiClickTime`, `multiClickDistance`, `tooltipDelay`, `toastTime`, `panSlop`, `wheelStep`, `wheelLines` and `wheelColumns`, each with bounds; 0, negative and out-of-range values are errors. In Go they are `core.Theme.Feel` (`core.Feel`, `Feel.Resolved`, `Feel.Set`), read through `Ctx.Feel()`; `core` also gains `Repeat.Due`, `Input.TPS` and `Input.Ticks`. A desktop key repeat in `Sampler.Repeat` wins over the theme's. At 60 ticks a second the built-in themes behave as before.
 - Breaking: `core.Sampler.Sample` and `core.Sampler.Click` take the theme's `Feel` as a last argument: pass `ctx.Feel()` (`core.Feel{}` is the built-in).
 - Breaking: `(*widget.ToastStack).Show` takes the theme's `Feel` as a last argument: pass `ctx.Feel()`.

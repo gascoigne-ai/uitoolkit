@@ -1,9 +1,11 @@
 package widget
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/gascoigne-ai/uitoolkit/core"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 )
 
@@ -65,5 +67,26 @@ func TestATallMessageDialogReachesTheEndOfAWrappingParagraph(t *testing.T) {
 	last := scroll.Children()[1].Rect()
 	if !inside(last, scroll.Rect()) {
 		t.Errorf("scrolled to the end, the last line %+v is not in view %+v", last, scroll.Rect())
+	}
+}
+
+// widthLog is a leaf that records every width it is measured at.
+type widthLog struct {
+	Base
+	measuredAt []int
+}
+
+func (w *widthLog) Measure(_ *El, _ *core.Ctx, maxW int) (int, int) {
+	w.measuredAt = append(w.measuredAt, maxW)
+	return maxW, 20
+}
+
+// Regression: a Scroll took its padding off twice when it measured its
+// content, so wrapping content was also measured narrower than it was drawn.
+func TestAPaddedScrollMeasuresItsContentAtItsInnerWidth(t *testing.T) {
+	leaf := &widthLog{}
+	Layout(testCtx(t), Col(Scroll(&ScrollState{}, Pad(10), Custom(leaf))), 200, 400)
+	if !slices.Equal(leaf.measuredAt, []int{180}) {
+		t.Errorf("measured at %v, want only 180", leaf.measuredAt)
 	}
 }

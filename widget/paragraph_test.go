@@ -53,6 +53,43 @@ func TestAParagraphWithMaxWIsAsTallAsItsLines(t *testing.T) {
 	}
 }
 
+// A paragraph that grows in a row, or has side margins in a column, was
+// measured at a wider width than it wrapped at, so its last lines drew over
+// the element below.
+func TestAParagraphNarrowerThanItsParentIsAsTallAsItsLines(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		width int // the width the paragraph wraps at in a 300 wide window
+		build func() (root, paragraph, next *El)
+	}{
+		{name: "growing in a row", width: 260, build: func() (*El, *El, *El) {
+			paragraph, next := Paragraph(paragraphText, Grow(1)), Text("next")
+			return Col(AlignItems(AlignStart), Row(Col(W(40)), paragraph), next), paragraph, next
+		}},
+		{name: "side margins in a column", width: 180, build: func() (*El, *El, *El) {
+			paragraph, next := Paragraph(paragraphText, MarginX(60)), Text("next")
+			return Col(paragraph, next), paragraph, next
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := testCtx(t)
+			root, paragraph, next := test.build()
+			Layout(ctx, root, 300, 400)
+			lines := len(wrapParagraph(ctx, ctx.F.Small, paragraphText, test.width))
+			if lines < 2 {
+				t.Fatalf("%d lines at %d: the text must wrap", lines, test.width)
+			}
+			want := lines*ctx.LineH(ctx.F.Small) + (lines-1)*ctx.Sizes.Leading
+			if got := paragraph.Rect().H; got != want {
+				t.Errorf("height %d, want %d (%d lines)", got, want, lines)
+			}
+			if bottom := paragraph.Rect().Y + want; next.Rect().Y < bottom {
+				t.Errorf("next starts at %d, above the paragraph's end at %d", next.Rect().Y, bottom)
+			}
+		})
+	}
+}
+
 func TestAParagraphHoldsAllItsWords(t *testing.T) {
 	c := testCtx(t)
 	paragraph := Paragraph(paragraphText)

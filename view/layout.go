@@ -1,6 +1,8 @@
 package view
 
 import (
+	"slices"
+
 	"github.com/gascoigne-ai/uitoolkit/core"
 )
 
@@ -102,29 +104,39 @@ func (l Linear) baseline(element *El, ctx *core.Ctx, hugCross int) int {
 }
 
 // Measure is the size of the children stacked along the axis, laid out
-// within maxW.
+// within maxW. A Row is arranged as Layout arranges it, so its height is
+// that of its children at the widths they end up with. The width it reports
+// is what is left after the Optional drop and Shrink, each growing child
+// counted at its natural width as measured at its share, not at the share:
+// a Row at its own width is as wide as its content. With two or more
+// wrapping growing children, a Row laid out at that sum shares it by their
+// weights, not as measured; the sum is reported anyway, since fitting it
+// would take a search. Revisit on a report of a grower drawing past its
+// height.
 func (l Linear) Measure(element *El, ctx *core.Ctx, maxW int) (int, int) {
 	inW := max(maxW-element.padL-element.padR, 0)
-	var main, cross, n, above, below int
-	for _, k := range element.kids {
-		if k.hidden || k.fl.on {
+	var arranged line
+	if l.Horizontal {
+		arranged = l.arrange(element, ctx, inW, inW)
+	} else {
+		arranged = line{slots: l.naturals(element, ctx, inW)}
+	}
+	var main, cross int
+	for i, k := range element.kids {
+		if arranged.leftOut(k) {
 			continue
 		}
-		w, h := k.size(ctx, inW)
-		main += l.main(w, h) + l.marginMain(k)
-		cross = max(cross, l.cross(w, h)+l.marginCross(k))
-		if element.alignItems == AlignBaseline && l.Horizontal {
-			base := l.baseline(k, ctx, h)
-			above, below = max(above, base), max(below, h-base)
+		child := arranged.slots[i]
+		if l.growing(k) {
+			main += child.natural
+		} else {
+			main += child.outer
 		}
-		n++
+		cross = max(cross, child.cross+l.marginCross(k))
 	}
-	if above+below > cross {
-		cross = above + below // a baseline-aligned row is as tall as its lines stacked on one baseline
-	}
-	if n > 1 {
-		main += (n - 1) * element.gap
-	}
+	above, below := l.baselines(element, ctx, arranged)
+	cross = max(cross, above+below) // a baseline-aligned row is as tall as its lines stacked on one baseline
+	main += max(arranged.count(element)-1, 0) * element.gap
 	if l.Horizontal {
 		return main + element.padL + element.padR, cross + element.padT + element.padB
 	}
@@ -136,72 +148,189 @@ func (l Linear) Measure(element *El, ctx *core.Ctx, maxW int) (int, int) {
 func (l Linear) Layout(element *El, ctx *core.Ctx) {
 	in := element.inner()
 	avail, crossAvail := l.main(in.W, in.H), l.cross(in.W, in.H)
-
-	// Fixed and content-sized children take their size first (margins
-	// included); the rest is shared by the growing ones.
-	sizes, hug := make([]int, len(element.kids)), make([]int, len(element.kids))
-	for i, k := range element.kids {
-		w, h := k.size(ctx, in.W)
-		sizes[i], hug[i] = l.main(w, h)+l.marginMain(k), l.cross(w, h)
+	arranged := l.arrange(element, ctx, in.W, avail)
+	for _, k := range element.kids {
+		k.hidden = arranged.dropped && k.optional
 	}
-	element.dropOptional(sizes, avail)
-	element.shrinkToFit(l, sizes, avail)
-
-	used, growSum, n := 0, 0.0, 0
-	for i, k := range element.kids {
-		if k.hidden || k.fl.on {
-			continue
-		}
-		n++
-		if l.growing(k) {
-			growSum += k.grow
-			used += l.marginMain(k)
-			continue
-		}
-		used += sizes[i]
-	}
-	free := max(avail-used-max(n-1, 0)*element.gap, 0)
 
 	pos, extra := l.main(in.X, in.Y), 0
-	if growSum == 0 {
-		pos, extra = l.justified(element, pos, free, n)
+	if !arranged.grows {
+		pos, extra = l.justified(element, pos, arranged.free, arranged.count(element))
 	}
-	baseMax, baseBelow := 0, 0 // the line of baseline-aligned children: above and below the baseline
-	if element.alignItems == AlignBaseline && l.Horizontal {
-		for i, k := range element.kids {
-			if !k.hidden && !k.fl.on {
-				base := l.baseline(k, ctx, hug[i])
-				baseMax, baseBelow = max(baseMax, base), max(baseBelow, hug[i]-base)
-			}
-		}
-	}
-	lineTop := max((crossAvail-baseMax-baseBelow)/2, 0) // the line is centered in the row
+	baseMax, baseBelow := l.baselines(element, ctx, arranged) // the line of baseline-aligned children
+	lineTop := max((crossAvail-baseMax-baseBelow)/2, 0)       // the line is centered in the row
 
-	lastGrow, given := -1, 0
 	for i, k := range element.kids {
-		if !k.hidden && !k.fl.on && l.growing(k) {
-			lastGrow = i
-		}
-	}
-	for i, k := range element.kids {
-		if k.hidden || k.fl.on {
+		if arranged.leftOut(k) {
 			k.rect = core.Rect{}
 			continue
 		}
-		outer := sizes[i]
-		size := outer - l.marginMain(k)
-		if l.growing(k) {
-			size = int(float64(free) * k.grow / growSum)
-			given += size
-			if i == lastGrow {
-				size += free - given // rounding remainder
-			}
-			size = l.clampMain(k, size)
-			outer = size + l.marginMain(k)
+		child := arranged.slots[i]
+		crossSize, crossOff := l.crossPlacement(element, k, ctx, crossAvail, child.cross, baseMax, lineTop)
+		k.place(ctx, l.rect(in, pos+l.marginLead(k), crossOff, child.outer-l.marginMain(k), crossSize))
+		pos += child.outer + element.gap + extra
+	}
+}
+
+// baselines is how far a Row's baseline-aligned line reaches above and below
+// the baseline, 0 and 0 for any other element.
+func (l Linear) baselines(element *El, ctx *core.Ctx, arranged line) (above, below int) {
+	if element.alignItems != AlignBaseline || !l.Horizontal {
+		return 0, 0
+	}
+	for i, k := range element.kids {
+		if arranged.leftOut(k) {
+			continue
 		}
-		crossSize, crossOff := l.crossPlacement(element, k, ctx, crossAvail, hug[i], baseMax, lineTop)
-		k.place(ctx, l.rect(in, pos+l.marginLead(k), crossOff, size, crossSize))
-		pos += outer + element.gap + extra
+		height := arranged.slots[i].cross
+		base := l.baseline(k, ctx, height)
+		above, below = max(above, base), max(below, height-base)
+	}
+	return above, below
+}
+
+// slot is one child's room in a line. A floating or dropped child's slot is
+// zero; any other's outer is at least its margins along the axis.
+type slot struct {
+	natural int // size along the axis as measured, margins included
+	outer   int // size along the axis after the Optional drop, Shrink and Grow, margins included
+	cross   int // size across the axis at the final size along it
+}
+
+// line is the children of a Row or Col arranged along its axis. It lives for
+// one Measure or Layout call.
+type line struct {
+	slots   []slot // one per child, indexed like El.kids
+	dropped bool   // the Optional children are left out
+	grows   bool   // a child takes the free space
+	free    int    // room along the axis left by the children that do not grow
+}
+
+// leftOut reports whether a child takes no room in the line. It does not read
+// El.hidden, which holds what the last Layout dropped.
+func (arranged line) leftOut(child *El) bool {
+	return child.fl.on || arranged.dropped && child.optional
+}
+
+// count is how many of the element's children are in the line.
+func (arranged line) count(element *El) int {
+	n := 0
+	for _, k := range element.kids {
+		if !arranged.leftOut(k) {
+			n++
+		}
+	}
+	return n
+}
+
+// arrange sizes the children along the axis for an inner width of inW with
+// avail room along the axis. Measure and Layout share it, so a Row's child is
+// measured at the width it is laid out at. It writes no element state.
+func (l Linear) arrange(element *El, ctx *core.Ctx, inW, avail int) line {
+	arranged := line{slots: l.naturals(element, ctx, inW)}
+	l.dropOptional(element, &arranged, avail)
+	l.shrinkToFit(element, arranged, avail)
+	l.shareFree(element, &arranged, avail)
+	if l.Horizontal {
+		l.measureFinalWidths(element, ctx, arranged)
+	}
+	return arranged
+}
+
+// offer is the width a child is offered in a parent of inner width inW: what
+// its left and right margins leave.
+func offer(child *El, inW int) int { return max(inW-child.mL-child.mR, 0) }
+
+// naturals measures each child that does not float at the width it is
+// offered. A Row's growing children are left for arrange to measure at their
+// share, so each is measured at one width. The exception is a Row with an
+// Optional child: the drop counts a growing child's natural width, so it is
+// measured at the offer too. Should Optional ever count a growing child by its
+// margins alone, as Shrink does, that measure can go.
+func (l Linear) naturals(element *El, ctx *core.Ctx, inW int) []slot {
+	atShare := l.Horizontal && !slices.ContainsFunc(element.kids, func(child *El) bool {
+		return child.optional && !child.fl.on
+	})
+	slots := make([]slot, len(element.kids))
+	for i, k := range element.kids {
+		switch {
+		case k.fl.on:
+		case atShare && l.growing(k):
+			slots[i].outer = l.marginMain(k)
+		default:
+			w, h := k.size(ctx, offer(k, inW))
+			natural := l.main(w, h) + l.marginMain(k)
+			slots[i] = slot{natural: natural, outer: natural, cross: l.cross(w, h)}
+		}
+	}
+	return slots
+}
+
+// dropOptional leaves the Optional children out of the line when everything
+// does not fit.
+func (l Linear) dropOptional(element *El, arranged *line, avail int) {
+	total := max(arranged.count(element)-1, 0) * element.gap
+	for _, child := range arranged.slots {
+		total += child.outer
+	}
+	if total <= avail {
+		return
+	}
+	arranged.dropped = true
+	for i, k := range element.kids {
+		if k.optional {
+			arranged.slots[i] = slot{}
+		}
+	}
+}
+
+// shareFree gives the room the other children leave to the growing ones, by
+// their weights, the rounding remainder to the last.
+func (l Linear) shareFree(element *El, arranged *line, avail int) {
+	used, growSum, lastGrow := 0, 0.0, -1
+	for i, k := range element.kids {
+		switch {
+		case arranged.leftOut(k):
+		case l.growing(k):
+			growSum += k.grow
+			used += l.marginMain(k)
+			lastGrow = i
+		default:
+			used += arranged.slots[i].outer
+		}
+	}
+	arranged.grows = growSum > 0
+	arranged.free = max(avail-used-max(arranged.count(element)-1, 0)*element.gap, 0)
+
+	given := 0
+	for i, k := range element.kids {
+		if arranged.leftOut(k) || !l.growing(k) {
+			continue
+		}
+		share := int(float64(arranged.free) * k.grow / growSum)
+		given += share
+		if i == lastGrow {
+			share += arranged.free - given // rounding remainder
+		}
+		arranged.slots[i].outer = l.clampMain(k, share) + l.marginMain(k)
+	}
+}
+
+// measureFinalWidths measures again each child of a Row whose width is not the
+// one measured at the offer, a growing or a shrunk one, so that wrapping
+// content gets the height it is drawn at.
+func (l Linear) measureFinalWidths(element *El, ctx *core.Ctx, arranged line) {
+	for i, k := range element.kids {
+		child := &arranged.slots[i]
+		grows := l.growing(k)
+		if arranged.leftOut(k) || !grows && child.outer == child.natural {
+			continue
+		}
+		w, h := k.size(ctx, child.outer-l.marginMain(k))
+		child.cross = h
+		if grows {
+			child.natural = w + l.marginMain(k)
+		}
 	}
 }
 
@@ -296,55 +425,31 @@ func (l Linear) rect(in core.Rect, mainPos, crossOff, mainSize, crossSize int) c
 	return core.Rect{X: in.X + crossOff, Y: mainPos, W: crossSize, H: mainSize}
 }
 
-// dropOptional hides optional children when everything does not fit.
-func (e *El) dropOptional(sizes []int, avail int) {
-	total, n := 0, 0
-	for i, k := range e.kids {
-		k.hidden = false
-		if k.fl.on {
-			continue
-		}
-		total += sizes[i]
-		n++
-	}
-	total += max(n-1, 0) * e.gap
-	if total <= avail {
-		return
-	}
-	for _, k := range e.kids {
-		if k.optional {
-			k.hidden = true
-		}
-	}
-}
-
 // shrinkToFit takes what the children overflow the row by from its Shrink
 // children, first to last, each down to its minimum size along the axis.
 // A row that fits is left as it is.
-func (e *El) shrinkToFit(axis Linear, sizes []int, avail int) {
-	used, n := 0, 0
-	for i, k := range e.kids {
-		if k.hidden || k.fl.on {
-			continue
+func (l Linear) shrinkToFit(element *El, arranged line, avail int) {
+	used := max(arranged.count(element)-1, 0) * element.gap
+	for i, k := range element.kids {
+		switch {
+		case arranged.leftOut(k):
+		case l.growing(k):
+			used += l.marginMain(k)
+		default:
+			used += arranged.slots[i].outer
 		}
-		n++
-		if axis.growing(k) {
-			used += axis.marginMain(k)
-			continue
-		}
-		used += sizes[i]
 	}
-	over := used + max(n-1, 0)*e.gap - avail
-	for i, k := range e.kids {
+	over := used - avail
+	for i, k := range element.kids {
 		if over <= 0 {
 			return
 		}
-		if !k.shrink || k.hidden || k.fl.on || axis.growing(k) {
+		if !k.shrink || arranged.leftOut(k) || l.growing(k) {
 			continue
 		}
-		give := min(sizes[i]-axis.marginMain(k)-axis.minMain(k), over)
+		give := min(arranged.slots[i].outer-l.marginMain(k)-l.minMain(k), over)
 		if give > 0 {
-			sizes[i] -= give
+			arranged.slots[i].outer -= give
 			over -= give
 		}
 	}
@@ -363,12 +468,13 @@ func (l Linear) minMain(element *El) int {
 type stack struct{ Base }
 
 func (stack) Measure(element *El, ctx *core.Ctx, maxW int) (int, int) {
+	inW := max(maxW-element.padL-element.padR, 0)
 	var w, h int
 	for _, k := range element.kids {
 		if k.fl.on {
 			continue
 		}
-		kw, kh := k.size(ctx, maxW)
+		kw, kh := k.size(ctx, inW) // a Stack ignores the margins of a child that does not float
 		w, h = max(w, kw), max(h, kh)
 	}
 	return w + element.padL + element.padR, h + element.padT + element.padB

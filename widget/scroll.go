@@ -45,16 +45,15 @@ type scrollB struct {
 // scroll position the state holds, clamped to the content.
 func (s *scrollB) Layout(element *El, ctx *core.Ctx) {
 	r := element.Rect()
-	_, s.content = s.Linear.Measure(element, ctx, element.Inner().W)
+	_, s.content = s.Linear.Measure(element, ctx, r.W) // Measure takes the padding off the width itself
 
 	s.barW = ctx.Sizes.ScrollbarW
 	width := r.W
 	if s.content > r.H {
 		width = max(width-s.barW, 0)
 		// Beside the bar a wrapping child can be taller than it measured
-		// above, and the scroll must still reach its end. Measure takes the
-		// padding off the width itself. The content never gets shorter here,
-		// so a bar that is shown stays needed.
+		// above, and the scroll must still reach its end. The content never
+		// gets shorter here, so a bar that is shown stays needed.
 		_, beside := s.Linear.Measure(element, ctx, width)
 		s.content = max(s.content, beside)
 	}
