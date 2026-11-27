@@ -216,7 +216,7 @@ flow grow=1 rect=0,0,844,683
       textB text="Drag the divider to resize the panes, or a column edge in the table." fg=muted small=true ellipsis=true rect=273,82,559,15
       flow bg=sunken control=table rect=273,109,559,145
         stack h=29 rect=273,109,559,29
-          flow h=29 bg=panel borderB=border rect=273,109,559,29
+          flow h=29 bg=panel borderB=border roundCtl=table roundCorners=3 rect=273,109,559,29
             flow padL=8 padR=8 grow=2 rect=273,109,159,29
               textB text="PROPERTY" grow=1 fg=muted small=true bold=true rect=281,109,143,29
             flow padL=8 padR=8 borderInset=7 grow=3 borderL=border-soft rect=432,109,239,29
@@ -245,7 +245,7 @@ flow grow=1 rect=0,0,844,683
             textB text="3 KB" grow=1 fg=text ellipsis=true rect=440,196,223,29
           flow padL=8 padR=8 grow=2 borderL=border-soft clip=true rect=671,196,161,29
             textB text="today" grow=1 fg=text ellipsis=true rect=679,196,145,29
-        flow h=29 bg=alt hoverBg=hover rect=273,225,559,29
+        flow h=29 bg=alt hoverBg=hover roundCtl=table roundCorners=12 rect=273,225,559,29
           flow padL=8 padR=8 grow=2 clip=true rect=273,225,159,29
             textB text="Shared" grow=1 fg=muted ellipsis=true rect=281,225,143,29
           flow padL=8 padR=8 grow=3 borderL=border-soft clip=true rect=432,225,239,29

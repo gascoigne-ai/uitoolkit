@@ -354,7 +354,8 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   fills and outlines (`FillStyled`, `OutlineStyled`) snap the same way and are one canvas call,
   which `ebitenrender` draws from cached corner masks. `Ctx.Stats` counts those calls
   (`MaskFills`, `RingFills`) and the real measurements; `BenchmarkDrawStats` in
-  `internal/ui/window` reports them.
+  `internal/ui/window` reports them. `RoundT`, `RoundB` and `RoundBL` shape both the element's
+  background and its hover fill (`HoverBg`).
 - **Caret blink** is on by default: `Ctx.Caret` (`core.Caret`: a shape, block, bar or
   underline, and `Steady`) is zero for a blinking block. A steady caret is always visible and
   `Ctx.CaretReads` does not move; it moves only while blinking. The blink follows the clock

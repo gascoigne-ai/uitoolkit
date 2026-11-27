@@ -52,11 +52,11 @@ func Moved(state *MoveState) Option {
 // this one while it exists, as a dialog needs.
 func FocusScope() Option { return func(element *El) { element.focusScope = true } }
 
-// RoundT rounds the top corners of the element's background to the corner
-// radius of the named control (the panel it sits at the top of, such as
-// "menu"), with anti-aliased edges, so a bar across the top of a rounded
-// panel does not poke out past the panel's corners. It follows the user's
-// corner setting like the panel does.
+// RoundT rounds the top corners of the element's background and hover fill
+// (HoverBg) to the corner radius of the named control (the panel it sits at
+// the top of, such as "menu"), with anti-aliased edges, so a bar across the
+// top of a rounded panel does not poke out past the panel's corners. It
+// follows the user's corner setting like the panel does.
 //
 // The Round family is not the per-side family of rule 1: it holds only the
 // corner masks some panel needed (top, bottom, bottom left), and a new mask

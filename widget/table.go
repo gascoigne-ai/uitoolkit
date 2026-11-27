@@ -121,17 +121,24 @@ func cellFieldPadOf(sizes core.Sizes) int { return sizes.CellPad - cellFieldInse
 // the small caption: half of what a row has above and below it.
 func headerSeparatorInset(sizes core.Sizes) int { return (sizes.Row - sizes.SmallLine) / 2 }
 
+// tableControl is the control style of a Table: its outline, and the radius
+// the fills at its corners take.
+const tableControl = "table"
+
 // Table is a grid of rows on Sunken, a soft hairline between rows and the
 // row under the pointer lit, under an uppercase header on Panel with a
-// Border line below it.
+// Border line below it. The header's fill and the last row's (zebra,
+// selected or hover) round to the radius of the "table" control, so they stay
+// inside the outline and follow the user's corner setting. A Pad on the Table
+// moves them off its corners; they are still rounded.
 func Table(spec TableSpec, opts ...Option) *El {
 	rows := spec.Rows
 	if spec.Editable {
 		rows = append(append([]TableRow{}, rows...), TableRow{Cells: spec.Placeholder, Muted: true})
 	}
 	return Col(With([]Item{
-		Bg(core.Sunken), Control("table"),
-		tableHeader(spec),
+		Bg(core.Sunken), Control(tableControl),
+		tableHeader(spec, len(rows) == 0),
 		For(rows, func(index int, row TableRow) Node {
 			return tableRow(spec, index, row, spec.Editable && index == len(spec.Rows), index == len(rows)-1)
 		}),
@@ -139,9 +146,10 @@ func Table(spec TableSpec, opts ...Option) *El {
 }
 
 // tableHeader is the caption row; with a State it carries the
-// draggable column dividers on top.
-func tableHeader(tableSpec TableSpec) Node {
-	header := Row(HOf(core.RowOf), Bg(core.Panel), BorderB(core.Border),
+// draggable column dividers on top. alone means no row is under it, so it
+// rounds the table's bottom corners too.
+func tableHeader(tableSpec TableSpec, alone bool) Node {
+	header := Row(HOf(core.RowOf), Bg(core.Panel), BorderB(core.Border), RoundT(tableControl), When(alone, RoundB(tableControl)),
 		If(tableSpec.hasGrip(), Row(WOf(core.TableGripWOf))),
 		If(tableSpec.Editable, headerCheck(tableSpec)),
 		If(tableSpec.RowLead != nil, Row(WOf(core.TableActionWOf))),
@@ -212,11 +220,14 @@ func tableRow(spec TableSpec, index int, tableRow TableRow, placeholder, last bo
 	if !placeholder {
 		row = append(row, HoverBg(core.Hover)) // the row under the pointer
 	}
-	line := Row(row...)
-	if spec.RowDetail == nil {
-		return line
+	var detail Node
+	if spec.RowDetail != nil {
+		detail = spec.RowDetail(index)
 	}
-	detail := spec.RowDetail(index)
+	if last && detail == nil { // the line is at the table's bottom corners
+		row = append(row, RoundB(tableControl))
+	}
+	line := Row(row...)
 	if detail == nil {
 		return line
 	}

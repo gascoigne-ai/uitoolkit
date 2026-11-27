@@ -327,7 +327,11 @@ func (e *El) drawSelf(ctx *core.Ctx, canvas render.Canvas) {
 	}
 	if e.hoverBg != "" && over {
 		hv := ctx.Color(e.hoverBg)
-		ctx.FillStyled(canvas, r, hv, hv, style.Radius)
+		if e.roundCorners != 0 {
+			ctx.FillStyledCorners(canvas, r, hv, hv, ctx.Radius(e.roundCtl), e.roundCorners)
+		} else {
+			ctx.FillStyled(canvas, r, hv, hv, style.Radius)
+		}
 	}
 	if e.borderT != "" {
 		ctx.HLine(canvas, r.X, r.Y, r.W, ctx.Color(e.borderT))

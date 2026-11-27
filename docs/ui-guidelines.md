@@ -403,7 +403,7 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 | `tooltip` | 4 | `border-strong` | the tooltip box |
 | `row` | 4 | none | `ListRow`, menu rows, a dialog's close button |
 | `slider` | 4 | none | the slider thumb |
-| `table` | 6 | `border-soft` | `Table` |
+| `table` | 6 | `border-soft` | `Table`, whose header and last row round to it |
 | `menu` | 8 | `border-strong` | `Menu`, `Dialog` |
 | `scrollbar` | 5 | none | scrollbar thumbs |
 | `checkbox` | 3 | none | `Checkbox` |
@@ -643,7 +643,5 @@ The same tree can be written as a template (`markup`): attributes are the Go opt
 
 ## Known limitations
 
-- A child of a `Row` is measured at the row's whole inner width, and a `Col` child's side margins are not taken off its measured width, so a `Paragraph` with `Grow(1)` in a row, or with `MarginX`, can be too short and draw over what follows.
-- A table's header and its last row (when selected, hovered or zebra-filled) are square fills inside the table's rounded outline.
 - The tooltip delay, key repeat and held arrows count ticks, converted at the rate the window reports for the current tick. They run late while updates are slower than that rate, and a wait during which the app changes its rate is off by the difference.
 - Menu hint lines are `menuHintH` (16 by default) high each. That size follows the theme's `unit` or its own pin, not the small text size.
