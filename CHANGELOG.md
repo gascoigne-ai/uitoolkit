@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: the Ebitengine renderer applied the alpha of a translucent color twice in `FillRectGradient`, `FillRoundRect` with rounded corners and `StrokeRoundRect`, so gradients, rounded fills and rounded outlines came out darker than `FillRect` paints the same color: `{120, 40, 10, 160}` showed as `{75, 25, 6, 160}`. Opaque colors and black are unchanged. A theme color picked by eye to make up for this now looks lighter.
 - Changed (behavior): a `Stack` keeps the margins of the children that do not float. Each fills the `Stack` less its margins and is measured at that width, and the `Stack` measures with them. Before, such a child filled the whole `Stack` and its margins were ignored. Children without margins lay out as before.
 - Changed (behavior): `Field` and `Area` restart the caret blink on typing, caret movement and focus; an app's `RestartsCaret` call still works and can go. An app that never called `RestartCaret` had a caret that never blinked; it now blinks after the first focus or edit; set `Caret.Steady` to keep it shown.
 - Fixed: a widget partly cut off by a `Clip` or `Scroll` is no longer hovered while the pointer is outside the clip, over its hidden part: no tooltip, `HoverBg`, `Lighten` or hover look. A row lit only by `HoverBg` also goes unlit while a drag holds the pointer outside its clip; dragged slider and scrollbar thumbs stay lit. A `Custom` whose `Draw` shows hover reads `ctx.Hovered` or `ctx.In`: `ctx.PointerX`/`PointerY` are not hidden.

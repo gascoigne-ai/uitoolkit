@@ -38,6 +38,11 @@ var (
 	}
 )
 
+// vertexColors is how DrawTriangles reads the colors the canvas puts on its
+// vertices: premultiplied, as render's colors are. Ebitengine's default reads
+// them as straight and would apply the alpha a second time.
+const vertexColors = ebiten.ColorScaleModePremultipliedAlpha
+
 // Bounds implements render.Canvas.
 func (c *Canvas) Bounds() image.Rectangle { return c.dst.Bounds() }
 
@@ -74,7 +79,7 @@ func (c *Canvas) FillRectGradient(box render.Box, top, bottom color.RGBA) {
 		verts[i].ColorR, verts[i].ColorG, verts[i].ColorB, verts[i].ColorA = gradientAt(top, bottom, box.Y0, box.Y1, verts[i].DstY)
 		verts[i].SrcX, verts[i].SrcY = 0.5, 0.5
 	}
-	c.dst.DrawTriangles(verts, idx, gradientSrc, &ebiten.DrawTrianglesOptions{AntiAlias: !whole(box)})
+	c.dst.DrawTriangles(verts, idx, gradientSrc, &ebiten.DrawTrianglesOptions{AntiAlias: !whole(box), ColorScaleMode: vertexColors})
 }
 
 // maskRadius is the radius in whole pixels of the corner mask a rounded shape
@@ -131,7 +136,7 @@ func (c *Canvas) drawQuads(quads []quad, mask *ebiten.Image, tint func(height fl
 		}
 		idx = append(idx, base, base+1, base+2, base, base+2, base+3)
 	}
-	c.dst.DrawTriangles(verts, idx, mask, &ebiten.DrawTrianglesOptions{})
+	c.dst.DrawTriangles(verts, idx, mask, &ebiten.DrawTrianglesOptions{ColorScaleMode: vertexColors})
 }
 
 // StrokeRect implements render.Canvas.

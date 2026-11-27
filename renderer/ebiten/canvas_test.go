@@ -144,6 +144,42 @@ func TestFillPathAndStrokePathMatchVector(t *testing.T) {
 	}
 }
 
+// The calls that color their own vertices handed premultiplied colors to
+// DrawTriangles, which read them as straight alpha and applied the alpha twice:
+// {120, 40, 10, 160} came out as {75, 25, 6, 160}.
+func TestTranslucentFillsApplyAlphaOnce(t *testing.T) {
+	box := render.Box{X0: 4, Y0: 4, X1: 28, Y1: 28}
+	// On the top edge, inside the line of the outline and past its corners.
+	inside := image.Pt(16, 5)
+	off := ebitenrender.NewDevice().NewOffscreen(surface, surface)
+	defer off.Release()
+	calls := []struct {
+		name string
+		draw func(clr color.RGBA)
+	}{
+		{"FillRectGradient", func(clr color.RGBA) { off.FillRectGradient(box, clr, clr) }},
+		{"FillRoundRect", func(clr color.RGBA) { off.FillRoundRect(box, 6, render.CornersAll, clr, clr) }},
+		{"StrokeRoundRect", func(clr color.RGBA) { off.StrokeRoundRect(box, 6, 4, clr) }},
+	}
+	for _, clr := range []color.RGBA{glass, deepGlass} {
+		off.Clear()
+		off.FillRect(box, clr)
+		want := off.ReadPixels().RGBAAt(inside.X, inside.Y)
+		if want != clr {
+			t.Fatalf("FillRect of %v painted %v", clr, want)
+		}
+		for _, call := range calls {
+			t.Run(fmt.Sprintf("%s %v", call.name, clr), func(t *testing.T) {
+				off.Clear()
+				call.draw(clr)
+				if got := off.ReadPixels().RGBAAt(inside.X, inside.Y); got != want {
+					t.Errorf("pixel = %v, want %v as FillRect paints it", got, want)
+				}
+			})
+		}
+	}
+}
+
 // checker is a small picture whose scaled pixels differ between the filters.
 func checker() *image.RGBA {
 	picture := image.NewRGBA(image.Rect(0, 0, 4, 4))
