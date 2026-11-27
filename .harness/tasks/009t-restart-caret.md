@@ -11,6 +11,7 @@ Goal: A blinking caret is solid and starts its cycle again on typing, caret move
 
 ## Decisions (user, 2026-11-27)
 - The toolkit calls it. Apps that already call it are unaffected.
+- Any move of a focused field's cursor restarts the blink, including a TextMenu action and a move by the app.
 
 ## Model
 The designer writes it.
