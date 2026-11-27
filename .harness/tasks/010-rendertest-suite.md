@@ -1,7 +1,7 @@
 status: todo
 kind: feature
 commit: test(render): add the cross-renderer golden suite
-scope: render/rendertest/**,renderer/ebiten/suite_test.go,.harness/architecture/toolkit.md,.harness/overview.md,examples/showcase/renderers.go,examples/showcase/golden_test.go
+scope: render/rendertest/**,renderer/ebiten/suite_test.go,.harness/architecture/toolkit.md,.harness/overview.md,examples/showcase/renderers.go,examples/showcase/golden_test.go,renderer/ebiten/canvas.go,renderer/ebiten/canvas_test.go,CHANGELOG.md
 not_before: 2026-11-25
 depends_on: 009-showcase
 
@@ -12,6 +12,7 @@ Goal: Scenes for every `Canvas` op (fills, gradients, rounded corners, rings, AA
 ## Decisions (user, 2026-11-27)
 - Scope is widened for the ebiten suite test and the docs. Only if goldens turn out to depend on atlas placement: also a separate test package (`renderer/ebiten/internal/suitetest`) or an off-atlas offscreen in `renderer/ebiten/device.go`.
 - The showcase switches to `rendertest.Tolerance` and `rendertest.Compare` now.
+- The Ebitengine renderer applies a translucent colour's alpha twice in gradient fills, rounded fills and rounded outlines; it is fixed here (test first) before the goldens are committed.
 - No platform skip: as for the showcase, goldens and the check run on Linux amd64.
 
 ## Model
