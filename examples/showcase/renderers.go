@@ -8,6 +8,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
+	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
 )
 
@@ -26,14 +27,7 @@ type backend struct {
 	Device    render.Device
 	ReadInput func() render.InputState
 	Run       func(host render.Host) error
-	Tolerance tolerance
-}
-
-// tolerance is what a golden comparison forgives: at most MaxPixels pixels
-// may differ, each channel by at most MaxDelta.
-type tolerance struct {
-	MaxDelta  uint8
-	MaxPixels int
+	Tolerance rendertest.Tolerance
 }
 
 // rendererRow is one choice of the -renderer flag.

@@ -36,6 +36,43 @@ Invariants:
   bounds it was drawn in. Its `Offscreen` panics on use after `Release`, but still answers
   `Bounds` and `Ops` so a test can read what was drawn. It holds no pixels.
 
+## render/rendertest: the golden suite
+
+`RunSuite(t, device, tolerance, opts...)` is the picture half of the contract: every renderer draws
+the same scenes and compares them with the same goldens. The other half of what a renderer is held
+to, whole widgets, is the section goldens of `examples/showcase`, which share `Tolerance` and
+`Compare` with the suite.
+
+- **Scenes.** An ordered list in `scenes.go`, each a name and a draw func over a 128x96 surface that
+  is cleared and filled with an opaque backdrop first. Together they draw every `Canvas` method and
+  `Offscreen.Clear` (`TestScenesCoverEveryCanvasOp`, on fakes). A scene draws the same every time,
+  builds its images in code and releases its offscreens.
+- **Stages.** Apart from the backdrop and `Clear`, a scene uses the ops of one stage: geometry
+  (rectangles, rounded shapes, lines), pictures and paths, or text; its doc comment names it. A
+  renderer needs `NewFontSource`, `NewOffscreen`, `Clear`, `ReadPixels` and `FillRect` before any
+  scene runs, and `Only` picks the scenes it is ready for.
+- **Passing.** A renderer declares a `Tolerance`: at most `MaxPixels` pixels may differ, each channel
+  by at most `MaxDelta`. A failing scene writes `<scene>.got.png` and `<scene>.diff.png` to its
+  artifact directory; `go test -artifacts` keeps it.
+- **Goldens.** `testdata/golden/<scene>.png`, one for each scene and no other, embedded with the font
+  (Liberation Sans, licence beside it), so a renderer in any module runs the suite. They are what
+  Ebitengine, the reference, draws at tolerance zero (`renderer/ebiten/suite_test.go`) on Linux amd64
+  in CI's image under Xvfb and Mesa; other machines, macOS included, do not match, and no test skips.
+  A golden is opaque, so it reads back from its PNG byte for byte.
+- **Regeneration.** In that environment, from the root: `xvfb-run -a go test -race
+  ./renderer/ebiten/... -update`, then look at every changed PNG. The goldens are embedded when the
+  test binary is built, so the next run sees them. `WriteGoldens` refuses a tolerance, a picture that
+  is not opaque and one that shows only the backdrop.
+- **Atlas placement.** One run of the suite is exact, alone, with the package's other tests and in a
+  shuffled order. Repeated runs in one process are not: from about the twelfth of `-count=20`,
+  `draw-image` differs in 12 pixels by 1, because Ebitengine has by then moved the source picture on
+  its atlas, which changes how linear sampling rounds. Keeping the offscreen off the atlas does not
+  help; only images from `NewImage` kept off it did, which costs draw batching in every program, so
+  the renderer keeps them on it.
+- **Where the reference breaks the contract.** `StrokeRoundRect` with a width that is not whole draws
+  its corners with the width cut to a whole pixel and its sides in full (the toolkit itself passes
+  whole widths, `Ctx.LineWidth`). The goldens pin this, so fixing it changes `stroke-round-rect`.
+
 ## render/text: measuring without a GPU
 
 `render/text` implements `render.FontSource` over go-text/typesetting, so layout (wrap, ellipsis,
@@ -437,7 +474,7 @@ two packages.
   `theming.ParseTheme`, which has its fuzz target. Trailing data and `null` are errors, and an
   edit keeps the corner choice.
 - **Renderers.** `main` holds the `renderers` table: a name and how to open a backend (device,
-  input, window loop, golden tolerance). `wgpu` says it is not built. `host` is the `render.Host`:
+  input, window loop, golden tolerance as a `rendertest.Tolerance`). `wgpu` says it is not built. `host` is the `render.Host`:
   the canvas is the window in device pixels and the context's scale is the display factor times the
   chosen step.
 - **Pinned output.** `sections/testdata/dump` holds a `view.Dump` per section and

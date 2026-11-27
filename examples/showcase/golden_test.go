@@ -4,7 +4,6 @@ import (
 	"errors"
 	"flag"
 	"image"
-	"image/color"
 	"image/draw"
 	"image/png"
 	"io/fs"
@@ -16,6 +15,7 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/core"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/sections"
 	"github.com/gascoigne-ai/uitoolkit/render"
+	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden screenshots")
@@ -116,67 +116,6 @@ func (taken shot) render(t *testing.T, opened backend) *image.RGBA {
 	return screen.ReadPixels()
 }
 
-// difference is how two pictures of one size differ.
-type difference struct {
-	pixels int
-	worst  uint8
-	first  image.Point
-	diff   *image.RGBA // the differing pixels in red on black
-}
-
-func compare(got, want *image.RGBA) difference {
-	found := difference{diff: image.NewRGBA(got.Bounds())}
-	for y := got.Bounds().Min.Y; y < got.Bounds().Max.Y; y++ {
-		for x := got.Bounds().Min.X; x < got.Bounds().Max.X; x++ {
-			a, b := got.RGBAAt(x, y), want.RGBAAt(x, y)
-			delta := max(gap(a.R, b.R), gap(a.G, b.G), gap(a.B, b.B), gap(a.A, b.A))
-			found.diff.SetRGBA(x, y, color.RGBA{A: 255})
-			if delta == 0 {
-				continue
-			}
-			if found.pixels == 0 {
-				found.first = image.Pt(x, y)
-			}
-			found.pixels++
-			found.worst = max(found.worst, delta)
-			found.diff.SetRGBA(x, y, color.RGBA{R: 255, A: 255})
-		}
-	}
-	return found
-}
-
-func gap(a, b uint8) uint8 { return max(a, b) - min(a, b) }
-
-func (d difference) within(allowed tolerance) bool {
-	return d.pixels == 0 || (d.pixels <= allowed.MaxPixels && d.worst <= allowed.MaxDelta)
-}
-
-func TestCompareImages(t *testing.T) {
-	want := image.NewRGBA(image.Rect(0, 0, 3, 2))
-	got := image.NewRGBA(want.Bounds())
-	got.SetRGBA(2, 0, color.RGBA{G: 3, A: 0})
-	got.SetRGBA(1, 1, color.RGBA{B: 9})
-	found := compare(got, want)
-	if found.pixels != 2 || found.worst != 9 || found.first != image.Pt(2, 0) {
-		t.Fatalf("difference = %d pixels, worst %d, first %v", found.pixels, found.worst, found.first)
-	}
-	tests := []struct {
-		name    string
-		allowed tolerance
-		want    bool
-	}{
-		{"exact", tolerance{}, false},
-		{"enough of both", tolerance{MaxDelta: 9, MaxPixels: 2}, true},
-		{"too small a delta", tolerance{MaxDelta: 8, MaxPixels: 2}, false},
-		{"too few pixels", tolerance{MaxDelta: 9, MaxPixels: 1}, false},
-	}
-	for _, test := range tests {
-		if got := found.within(test.allowed); got != test.want {
-			t.Errorf("%s: within = %v, want %v", test.name, got, test.want)
-		}
-	}
-}
-
 func readPNG(path string) (*image.RGBA, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -226,19 +165,19 @@ func TestGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.Bounds() != want.Bounds() {
-				t.Fatalf("size %v, golden %v", got.Bounds(), want.Bounds())
+			found, err := rendertest.Compare(got, want)
+			if err != nil {
+				t.Fatal(err)
 			}
-			found := compare(got, want)
-			if found.within(opened.Tolerance) {
+			if found.Within(opened.Tolerance) {
 				return
 			}
 			gotPath := filepath.Join("testdata", "failed", taken.name+".got.png")
 			diffPath := filepath.Join("testdata", "failed", taken.name+".diff.png")
 			writePNG(t, gotPath, got)
-			writePNG(t, diffPath, found.diff)
+			writePNG(t, diffPath, found.Diff)
 			t.Errorf("%d pixels differ, worst channel delta %d, first at %v; see %s and %s",
-				found.pixels, found.worst, found.first, gotPath, diffPath)
+				found.Pixels, found.Worst, found.First, gotPath, diffPath)
 		})
 	}
 }

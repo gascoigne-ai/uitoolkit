@@ -11,7 +11,7 @@
 | `theming` | JSON themes, palettes, high-contrast |
 | `engine` | frame pacing, key bindings |
 | `desktop/*` | OS probes: display scale, key repeat, file chooser, system info, fonts |
-| `render`, `render/text`, `render/rendertest` | the renderer contract, a GPU-free font measurer, a recording fake |
+| `render`, `render/text`, `render/rendertest` | the renderer contract, a GPU-free font measurer, a recording fake and the golden suite every renderer passes |
 | `renderer/ebiten` | the Ebitengine renderer, its own module (package `ebitenrender`) |
 | `examples` | the widget `showcase`, its own module |
 
