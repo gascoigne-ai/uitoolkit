@@ -11,6 +11,12 @@ Goal: Textured quads, `Image` upload, `Offscreen` with `ReadPixels`. Paths: all 
 
 Decision (user, 2026-11-26): the stroker is decided when this task is reached: compare open-source options and propose three, then wait for the pick.
 
+## Decisions (user, 2026-11-28)
+- Stroker: our own, written in `renderer/wgpu`, rasterized with `golang.org/x/image/vector` (already approved; no ported code, no other new dependency). Path scenes will differ from the goldens at edges: their limits are measured and brought to the user before they are declared, and tests against an analytic model carry correctness.
+- Drawing an offscreen on the main target and then drawing into it again in the same frame shows what it held when it was drawn: the renderer snapshots it.
+- The path cache is built: 256 entries or 8 Mi texels, dropped whole when full.
+- If the linear-filtered scenes cannot reach noise floor 2, their measured limits are brought to the user as a new class.
+
 ## Model
 Model: texture cache keyed by device; dropped on device loss.
 
