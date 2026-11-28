@@ -1,0 +1,7 @@
+name: wgpu test dependencies
+description: Installs Mesa's software Vulkan driver and the Vulkan loader, which the native wgpu tests run on under Linux.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libvulkan1

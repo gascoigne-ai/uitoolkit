@@ -1,0 +1,98 @@
+//go:build (darwin || linux) && (amd64 || arm64)
+
+package webgpu
+
+import "unsafe"
+
+// functions holds the C functions the package calls, one field each, filled by
+// Load. The set is fixed at compile time, so it is a struct and not a map by
+// name; symbols lists which symbol fills which field.
+//
+// No signature has a Go func parameter: purego would use up one of its callback
+// slots on every call.
+type functions struct {
+	getVersion func() uint32
+
+	createInstance         func(*instanceDescriptor) Instance
+	instanceProcessEvents  func(Instance)
+	instanceRequestAdapter func(Instance, *requestAdapterOptions, callbackInfo) uint64
+	instanceRelease        func(Instance)
+
+	adapterGetInfo         func(Adapter, *adapterInfo) uint32
+	adapterInfoFreeMembers func(adapterInfo)
+	adapterRequestDevice   func(Adapter, *deviceDescriptor, callbackInfo) uint64
+	adapterRelease         func(Adapter)
+
+	deviceGetQueue func(Device) Queue
+	devicePoll     func(Device, uint32, *uint64) uint32
+	deviceRelease  func(Device)
+	queueRelease   func(Queue)
+
+	deviceCreateTexture        func(Device, *textureDescriptor) Texture
+	textureCreateView          func(Texture, unsafe.Pointer) TextureView
+	deviceCreateBuffer         func(Device, *bufferDescriptor) Buffer
+	deviceCreateCommandEncoder func(Device, unsafe.Pointer) CommandEncoder
+	textureRelease             func(Texture)
+	textureViewRelease         func(TextureView)
+	bufferRelease              func(Buffer)
+	commandEncoderRelease      func(CommandEncoder)
+	commandBufferRelease       func(CommandBuffer)
+	renderPassEncoderRelease   func(RenderPassEncoder)
+	surfaceRelease             func(Surface)
+
+	commandEncoderBeginRenderPass     func(CommandEncoder, *renderPassDescriptor) RenderPassEncoder
+	renderPassEncoderSetViewport      func(pass RenderPassEncoder, x, y, width, height, minDepth, maxDepth float32)
+	renderPassEncoderEnd              func(RenderPassEncoder)
+	commandEncoderCopyTextureToBuffer func(CommandEncoder, *texelCopyTextureInfo, *texelCopyBufferInfo, *extent3D)
+	commandEncoderFinish              func(CommandEncoder, unsafe.Pointer) CommandBuffer
+	queueSubmit                       func(Queue, uintptr, *CommandBuffer)
+	queueOnSubmittedWorkDone          func(Queue, callbackInfo) uint64
+
+	bufferMapAsync            func(buffer Buffer, mode uint64, offset, size uintptr, callback callbackInfo) uint64
+	bufferGetConstMappedRange func(buffer Buffer, offset, size uintptr) unsafe.Pointer
+	bufferUnmap               func(Buffer)
+}
+
+type symbol struct {
+	name   string
+	target any
+}
+
+func (table *functions) symbols() []symbol {
+	return []symbol{
+		{"wgpuGetVersion", &table.getVersion},
+		{"wgpuCreateInstance", &table.createInstance},
+		{"wgpuInstanceProcessEvents", &table.instanceProcessEvents},
+		{"wgpuInstanceRequestAdapter", &table.instanceRequestAdapter},
+		{"wgpuInstanceRelease", &table.instanceRelease},
+		{"wgpuAdapterGetInfo", &table.adapterGetInfo},
+		{"wgpuAdapterInfoFreeMembers", &table.adapterInfoFreeMembers},
+		{"wgpuAdapterRequestDevice", &table.adapterRequestDevice},
+		{"wgpuAdapterRelease", &table.adapterRelease},
+		{"wgpuDeviceGetQueue", &table.deviceGetQueue},
+		{"wgpuDevicePoll", &table.devicePoll},
+		{"wgpuDeviceRelease", &table.deviceRelease},
+		{"wgpuQueueRelease", &table.queueRelease},
+		{"wgpuDeviceCreateTexture", &table.deviceCreateTexture},
+		{"wgpuTextureCreateView", &table.textureCreateView},
+		{"wgpuDeviceCreateBuffer", &table.deviceCreateBuffer},
+		{"wgpuDeviceCreateCommandEncoder", &table.deviceCreateCommandEncoder},
+		{"wgpuTextureRelease", &table.textureRelease},
+		{"wgpuTextureViewRelease", &table.textureViewRelease},
+		{"wgpuBufferRelease", &table.bufferRelease},
+		{"wgpuCommandEncoderRelease", &table.commandEncoderRelease},
+		{"wgpuCommandBufferRelease", &table.commandBufferRelease},
+		{"wgpuRenderPassEncoderRelease", &table.renderPassEncoderRelease},
+		{"wgpuSurfaceRelease", &table.surfaceRelease},
+		{"wgpuCommandEncoderBeginRenderPass", &table.commandEncoderBeginRenderPass},
+		{"wgpuRenderPassEncoderSetViewport", &table.renderPassEncoderSetViewport},
+		{"wgpuRenderPassEncoderEnd", &table.renderPassEncoderEnd},
+		{"wgpuCommandEncoderCopyTextureToBuffer", &table.commandEncoderCopyTextureToBuffer},
+		{"wgpuCommandEncoderFinish", &table.commandEncoderFinish},
+		{"wgpuQueueSubmit", &table.queueSubmit},
+		{"wgpuQueueOnSubmittedWorkDone", &table.queueOnSubmittedWorkDone},
+		{"wgpuBufferMapAsync", &table.bufferMapAsync},
+		{"wgpuBufferGetConstMappedRange", &table.bufferGetConstMappedRange},
+		{"wgpuBufferUnmap", &table.bufferUnmap},
+	}
+}

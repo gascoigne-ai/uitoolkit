@@ -1,0 +1,30 @@
+package webgpu
+
+// A handle is the address of an object that wgpu-native owns. Go never
+// dereferences it. Zero means none. A handle is valid only with the Library that
+// returned it, until that library releases it; releasing it twice is a bug of
+// the caller.
+type (
+	// Instance is a WGPUInstance.
+	Instance uintptr
+	// Adapter is a WGPUAdapter.
+	Adapter uintptr
+	// Device is a WGPUDevice.
+	Device uintptr
+	// Queue is a WGPUQueue.
+	Queue uintptr
+	// Texture is a WGPUTexture.
+	Texture uintptr
+	// TextureView is a WGPUTextureView.
+	TextureView uintptr
+	// Buffer is a WGPUBuffer.
+	Buffer uintptr
+	// CommandEncoder is a WGPUCommandEncoder.
+	CommandEncoder uintptr
+	// CommandBuffer is a WGPUCommandBuffer.
+	CommandBuffer uintptr
+	// RenderPassEncoder is a WGPURenderPassEncoder.
+	RenderPassEncoder uintptr
+	// Surface is a WGPUSurface.
+	Surface uintptr
+)

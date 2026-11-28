@@ -32,8 +32,30 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: "**/go.sum"
       - uses: ./.github/actions/ebitengine-deps
+      - uses: ./.github/actions/wgpu-deps
+      - name: fetch the pinned wgpu-native
+        run: make wgpu-native
+      - name: the layout table matches the pinned headers
+        run: make wgpu-layout && git diff --exit-code renderer/wgpu/internal/webgpu/testdata/layout.txt
       - name: make check
         run: xvfb-run -a make check
+  wgpu-macos:
+    name: native wgpu tests (macOS, Metal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: fetch the pinned wgpu-native
+        run: make wgpu-native
+      - name: the layout table matches the pinned headers
+        run: make wgpu-layout && git diff --exit-code renderer/wgpu/internal/webgpu/testdata/layout.txt
+      - name: native wgpu tests
+        run: make wgpu-test
   build:
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -57,4 +79,9 @@ jobs:
         run: go test ./core/...
       - name: build and vet the renderer
         working-directory: renderer/ebiten
+        run: go build ./... && go vet ./...
+      - name: build and vet the wgpu renderer without cgo
+        working-directory: renderer/wgpu
+        env:
+          CGO_ENABLED: "0"
         run: go build ./... && go vet ./...

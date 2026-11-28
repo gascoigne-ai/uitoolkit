@@ -128,6 +128,55 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
   `String()` names of `ebiten.Key` and `render.Key`, because users store shortcuts by name.
   `TestKeyNamesRoundTripEveryEbitenKey` fails when either side gains a name the other lacks.
 
+## renderer/wgpu: wgpu-native without cgo (own module)
+
+`renderer/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/renderer/wgpu`. So far it holds only
+`internal/webgpu`, the bindings of wgpu-native through purego; it draws nothing of the toolkit yet.
+It imports the standard library and purego, nothing of this module
+(`TestModuleImportsOnlyStandardLibraryAndPurego`), and builds with `CGO_ENABLED=0`. Code that calls
+the library builds on darwin and linux, amd64 and arm64; elsewhere `Load` returns
+`errors.ErrUnsupported`.
+
+- **Pin.** `internal/webgpu/testdata/wgpu-native.pin` names the release, the webgpu-headers commit and
+  the sha256 of each archive; the Makefile and the tests read it. `make wgpu-native`
+  (`fetch-wgpu-native.sh`) downloads the host's archive, refuses another hash and unpacks the headers
+  and the shared library into `.cache/wgpu-native/<version>/<os>-<arch>/`. Nothing is vendored.
+- **Layout.** `mirrors.go` repeats the C structs by hand. `testdata/layout.c` prints their sizes,
+  alignments, offsets and the copied constants from the pinned headers; `make wgpu-layout` writes
+  `testdata/layout.txt`, one table for all 64-bit targets, and CI fails when it changes.
+  `layout_test.go` compares it with the Go types in both directions. A new struct or constant is a
+  line in `layout.c`, a Go declaration and a row in the test. To move the pin: edit the pin file,
+  `make wgpu-native wgpu-layout`, then the tests.
+- **Handles** are `uintptr` newtypes, C addresses never dereferenced, zero meaning none. They are valid
+  only with the `Library` that returned them and are released by its `Release<Kind>` methods; releasing
+  twice is the caller's bug. `Library` is never unloaded.
+- **No Go pointer is kept by C** after a call returns. A descriptor is a Go struct with real pointer
+  fields, used for one call; a `callFrame` pins it and everything it points to. Userdata carries an
+  ID, never a pointer. Memory C hands out (string views, mapped ranges) is typed `unsafe.Pointer`
+  where it crosses purego and copied into Go inside the call or callback, strings up to 64 KiB. No
+  `uintptr` becomes an `unsafe.Pointer`.
+- **Callbacks.** purego has 2000 callback slots and frees none, so each kind of callback has one
+  trampoline per process; no function signature has a Go `func` parameter. A `registry` per kind
+  matches a callback with its call by an ID that never repeats. The error and lost callbacks of a
+  device fire any number of times and go to a bounded log per device (`DeviceErrors`). Each
+  trampoline recovers a panic and makes it an error. That state is global because the trampolines are.
+- **Waiting.** Asynchronous calls use the mode `AllowProcessEvents` and `await` drives
+  `wgpuInstanceProcessEvents` and a non-blocking `wgpuDevicePoll` until the callback or the end of
+  the context, so a timeout is an error and nothing hangs. The pinned release runs the callbacks on
+  the calling thread (`TestCallbacksFireOnTheCallingThread`); a callback on a thread that Go did not
+  make works too (`TestCallbackRunsOnAThreadGoDidNotMake`).
+- **What the pinned release does not do.** It was not seen to call the device-lost callback, after
+  a release or after `wgpuDeviceDestroy` and a poll. It aborts the process on a submit of commands
+  that failed to encode, or to a destroyed device, so errors are read before `Submit`.
+- **Surface statuses** map to what a frame does through one table (`surface.go`). Only the table is
+  tested; there is no window yet.
+- **Tests.** `make wgpu-test` (part of `make check`) runs them with `CGO_ENABLED=0`, so without the
+  race detector, which needs cgo on Linux. Without the library the native tests skip; once
+  `make wgpu-native` has run, the Makefile sets `UITOOLKIT_WGPU_LIB` and `UITOOLKIT_WGPU_REQUIRED=1`,
+  and they fail instead. Required mode also fails on a cgo build and, on Linux, on any adapter that
+  is not a software one (Mesa's lavapipe, from `mesa-vulkan-drivers` and `libvulkan1`). On macOS
+  they run on Metal.
+
 ## core: the toolkit
 
 `core` holds the primitives (`rules.md`, Toolkit API rule 11). It is tested without reading pixels:
@@ -486,12 +535,13 @@ two packages.
 
 ## Modules and releases
 
-The repo holds three modules; `go.work` (committed, for development only: consumers ignore it) joins them.
+The repo holds four modules; `go.work` (committed, for development only: consumers ignore it) joins them.
 
 | Module | Path | Tag |
 |---|---|---|
 | toolkit (root) | `github.com/gascoigne-ai/uitoolkit` | `vX.Y.Z` |
 | Ebitengine renderer | `github.com/gascoigne-ai/uitoolkit/renderer/ebiten` | `renderer/ebiten/vX.Y.Z` |
+| wgpu renderer | `github.com/gascoigne-ai/uitoolkit/renderer/wgpu` | `renderer/wgpu/vX.Y.Z` |
 | examples | `github.com/gascoigne-ai/uitoolkit/examples` | none |
 
 - **Root stands alone.** It never requires a renderer or a GPU library; `make deps-check` and the CI job `deps`

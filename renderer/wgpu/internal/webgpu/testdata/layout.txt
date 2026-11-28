@@ -1,0 +1,203 @@
+enum WGPUAdapterType_CPU 3
+enum WGPUAdapterType_DiscreteGPU 1
+enum WGPUAdapterType_IntegratedGPU 2
+enum WGPUAdapterType_Unknown 4
+enum WGPUBackendType_Metal 5
+enum WGPUBackendType_Undefined 0
+enum WGPUBackendType_Vulkan 6
+enum WGPUBufferUsage_CopyDst 8
+enum WGPUBufferUsage_MapRead 1
+enum WGPUCallbackMode_AllowProcessEvents 2
+enum WGPUErrorType_Validation 2
+enum WGPUFeatureLevel_Core 2
+enum WGPUInstanceBackend_All 0
+enum WGPUInstanceBackend_Metal 4
+enum WGPUInstanceBackend_Vulkan 1
+enum WGPULoadOp_Clear 2
+enum WGPUMapAsyncStatus_Success 1
+enum WGPUMapMode_Read 1
+enum WGPUQueueWorkDoneStatus_Success 1
+enum WGPURequestAdapterStatus_Success 1
+enum WGPURequestDeviceStatus_Success 1
+enum WGPUSType_InstanceExtras 196612
+enum WGPUStatus_Success 1
+enum WGPUStoreOp_Store 1
+enum WGPUSurfaceGetCurrentTextureStatus_Error 6
+enum WGPUSurfaceGetCurrentTextureStatus_Lost 5
+enum WGPUSurfaceGetCurrentTextureStatus_Occluded 196609
+enum WGPUSurfaceGetCurrentTextureStatus_Outdated 4
+enum WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal 1
+enum WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal 2
+enum WGPUSurfaceGetCurrentTextureStatus_Timeout 3
+enum WGPUTextureAspect_All 1
+enum WGPUTextureDimension_2D 2
+enum WGPUTextureFormat_RGBA8Unorm 22
+enum WGPUTextureUsage_CopySrc 1
+enum WGPUTextureUsage_RenderAttachment 16
+enum WGPU_DEPTH_SLICE_UNDEFINED 4294967295
+field WGPUAdapterInfo adapterType 76 4
+field WGPUAdapterInfo architecture 24 16
+field WGPUAdapterInfo backendType 72 4
+field WGPUAdapterInfo description 56 16
+field WGPUAdapterInfo device 40 16
+field WGPUAdapterInfo deviceID 84 4
+field WGPUAdapterInfo nextInChain 0 8
+field WGPUAdapterInfo subgroupMaxSize 92 4
+field WGPUAdapterInfo subgroupMinSize 88 4
+field WGPUAdapterInfo vendor 8 16
+field WGPUAdapterInfo vendorID 80 4
+field WGPUBufferDescriptor label 8 16
+field WGPUBufferDescriptor mappedAtCreation 40 4
+field WGPUBufferDescriptor nextInChain 0 8
+field WGPUBufferDescriptor size 32 8
+field WGPUBufferDescriptor usage 24 8
+field WGPUBufferMapCallbackInfo callback 16 8
+field WGPUBufferMapCallbackInfo mode 8 4
+field WGPUBufferMapCallbackInfo nextInChain 0 8
+field WGPUBufferMapCallbackInfo userdata1 24 8
+field WGPUBufferMapCallbackInfo userdata2 32 8
+field WGPUChainedStruct next 0 8
+field WGPUChainedStruct sType 8 4
+field WGPUColor a 24 8
+field WGPUColor b 16 8
+field WGPUColor g 8 8
+field WGPUColor r 0 8
+field WGPUDeviceDescriptor defaultQueue 48 24
+field WGPUDeviceDescriptor deviceLostCallbackInfo 72 40
+field WGPUDeviceDescriptor label 8 16
+field WGPUDeviceDescriptor nextInChain 0 8
+field WGPUDeviceDescriptor requiredFeatureCount 24 8
+field WGPUDeviceDescriptor requiredFeatures 32 8
+field WGPUDeviceDescriptor requiredLimits 40 8
+field WGPUDeviceDescriptor uncapturedErrorCallbackInfo 112 32
+field WGPUDeviceLostCallbackInfo callback 16 8
+field WGPUDeviceLostCallbackInfo mode 8 4
+field WGPUDeviceLostCallbackInfo nextInChain 0 8
+field WGPUDeviceLostCallbackInfo userdata1 24 8
+field WGPUDeviceLostCallbackInfo userdata2 32 8
+field WGPUExtent3D depthOrArrayLayers 8 4
+field WGPUExtent3D height 4 4
+field WGPUExtent3D width 0 4
+field WGPUInstanceDescriptor nextInChain 0 8
+field WGPUInstanceDescriptor requiredFeatureCount 8 8
+field WGPUInstanceDescriptor requiredFeatures 16 8
+field WGPUInstanceDescriptor requiredLimits 24 8
+field WGPUInstanceExtras backends 16 8
+field WGPUInstanceExtras budgetForDeviceCreation 72 8
+field WGPUInstanceExtras budgetForDeviceLoss 80 8
+field WGPUInstanceExtras chain 0 16
+field WGPUInstanceExtras displayHandle 88 24
+field WGPUInstanceExtras dx12PresentationSystem 68 4
+field WGPUInstanceExtras dx12ShaderCompiler 32 4
+field WGPUInstanceExtras dxcMaxShaderModel 64 4
+field WGPUInstanceExtras dxcPath 48 16
+field WGPUInstanceExtras flags 24 8
+field WGPUInstanceExtras glFenceBehaviour 40 4
+field WGPUInstanceExtras gles3MinorVersion 36 4
+field WGPUNativeDisplayHandle data 8 16
+field WGPUNativeDisplayHandle type 0 4
+field WGPUOrigin3D x 0 4
+field WGPUOrigin3D y 4 4
+field WGPUOrigin3D z 8 4
+field WGPUQueueDescriptor label 8 16
+field WGPUQueueDescriptor nextInChain 0 8
+field WGPUQueueWorkDoneCallbackInfo callback 16 8
+field WGPUQueueWorkDoneCallbackInfo mode 8 4
+field WGPUQueueWorkDoneCallbackInfo nextInChain 0 8
+field WGPUQueueWorkDoneCallbackInfo userdata1 24 8
+field WGPUQueueWorkDoneCallbackInfo userdata2 32 8
+field WGPURenderPassColorAttachment clearValue 40 32
+field WGPURenderPassColorAttachment depthSlice 16 4
+field WGPURenderPassColorAttachment loadOp 32 4
+field WGPURenderPassColorAttachment nextInChain 0 8
+field WGPURenderPassColorAttachment resolveTarget 24 8
+field WGPURenderPassColorAttachment storeOp 36 4
+field WGPURenderPassColorAttachment view 8 8
+field WGPURenderPassDescriptor colorAttachmentCount 24 8
+field WGPURenderPassDescriptor colorAttachments 32 8
+field WGPURenderPassDescriptor depthStencilAttachment 40 8
+field WGPURenderPassDescriptor label 8 16
+field WGPURenderPassDescriptor nextInChain 0 8
+field WGPURenderPassDescriptor occlusionQuerySet 48 8
+field WGPURenderPassDescriptor timestampWrites 56 8
+field WGPURequestAdapterCallbackInfo callback 16 8
+field WGPURequestAdapterCallbackInfo mode 8 4
+field WGPURequestAdapterCallbackInfo nextInChain 0 8
+field WGPURequestAdapterCallbackInfo userdata1 24 8
+field WGPURequestAdapterCallbackInfo userdata2 32 8
+field WGPURequestAdapterOptions backendType 20 4
+field WGPURequestAdapterOptions compatibleSurface 24 8
+field WGPURequestAdapterOptions featureLevel 8 4
+field WGPURequestAdapterOptions forceFallbackAdapter 16 4
+field WGPURequestAdapterOptions nextInChain 0 8
+field WGPURequestAdapterOptions powerPreference 12 4
+field WGPURequestDeviceCallbackInfo callback 16 8
+field WGPURequestDeviceCallbackInfo mode 8 4
+field WGPURequestDeviceCallbackInfo nextInChain 0 8
+field WGPURequestDeviceCallbackInfo userdata1 24 8
+field WGPURequestDeviceCallbackInfo userdata2 32 8
+field WGPUStringView data 0 8
+field WGPUStringView length 8 8
+field WGPUTexelCopyBufferInfo buffer 16 8
+field WGPUTexelCopyBufferInfo layout 0 16
+field WGPUTexelCopyBufferLayout bytesPerRow 8 4
+field WGPUTexelCopyBufferLayout offset 0 8
+field WGPUTexelCopyBufferLayout rowsPerImage 12 4
+field WGPUTexelCopyTextureInfo aspect 24 4
+field WGPUTexelCopyTextureInfo mipLevel 8 4
+field WGPUTexelCopyTextureInfo origin 12 12
+field WGPUTexelCopyTextureInfo texture 0 8
+field WGPUTextureDescriptor dimension 32 4
+field WGPUTextureDescriptor format 48 4
+field WGPUTextureDescriptor label 8 16
+field WGPUTextureDescriptor mipLevelCount 52 4
+field WGPUTextureDescriptor nextInChain 0 8
+field WGPUTextureDescriptor sampleCount 56 4
+field WGPUTextureDescriptor size 36 12
+field WGPUTextureDescriptor usage 24 8
+field WGPUTextureDescriptor viewFormatCount 64 8
+field WGPUTextureDescriptor viewFormats 72 8
+field WGPUUncapturedErrorCallbackInfo callback 8 8
+field WGPUUncapturedErrorCallbackInfo nextInChain 0 8
+field WGPUUncapturedErrorCallbackInfo userdata1 16 8
+field WGPUUncapturedErrorCallbackInfo userdata2 24 8
+struct WGPUAdapterInfo 96 8
+struct WGPUBufferDescriptor 48 8
+struct WGPUBufferMapCallbackInfo 40 8
+struct WGPUChainedStruct 16 8
+struct WGPUColor 32 8
+struct WGPUDeviceDescriptor 144 8
+struct WGPUDeviceLostCallbackInfo 40 8
+struct WGPUExtent3D 12 4
+struct WGPUInstanceDescriptor 32 8
+struct WGPUInstanceExtras 112 8
+struct WGPUNativeDisplayHandle 24 8
+struct WGPUOrigin3D 12 4
+struct WGPUQueueDescriptor 24 8
+struct WGPUQueueWorkDoneCallbackInfo 40 8
+struct WGPURenderPassColorAttachment 72 8
+struct WGPURenderPassDescriptor 64 8
+struct WGPURequestAdapterCallbackInfo 40 8
+struct WGPURequestAdapterOptions 32 8
+struct WGPURequestDeviceCallbackInfo 40 8
+struct WGPUStringView 16 8
+struct WGPUTexelCopyBufferInfo 24 8
+struct WGPUTexelCopyBufferLayout 16 8
+struct WGPUTexelCopyTextureInfo 32 8
+struct WGPUTextureDescriptor 80 8
+struct WGPUUncapturedErrorCallbackInfo 32 8
+type WGPUAdapter 8 8
+type WGPUBool 4 4
+type WGPUBuffer 8 8
+type WGPUCommandBuffer 8 8
+type WGPUCommandEncoder 8 8
+type WGPUDevice 8 8
+type WGPUFlags 8 8
+type WGPUFuture 8 8
+type WGPUInstance 8 8
+type WGPUQueue 8 8
+type WGPURenderPassEncoder 8 8
+type WGPUSurface 8 8
+type WGPUTexture 8 8
+type WGPUTextureView 8 8
+version v29.0.1.1

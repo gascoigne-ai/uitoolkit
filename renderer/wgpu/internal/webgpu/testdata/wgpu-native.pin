@@ -1,0 +1,8 @@
+# The one pin of wgpu-native: the Makefile, fetch-wgpu-native.sh and the tests
+# read it. The hashes are of the downloaded bytes and equal the digests the
+# GitHub release publishes for its assets.
+version v29.0.1.1
+webgpu-headers 673658bc2bd70ec39fc55ebe6bb0173cf6d0a603
+sha256 wgpu-linux-x86_64-release.zip 95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a
+sha256 wgpu-linux-aarch64-release.zip 015fcdf1dbae82e614a783cc38017e5399ae0927a889fe9b69c9b664bc61b47a
+sha256 wgpu-macos-aarch64-release.zip a5797a37b1adf720bcd5dcffb291edbbd5b7b14be0a3874c28e6393a655a7a3e

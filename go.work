@@ -4,6 +4,7 @@ use (
 	.
 	./examples
 	./renderer/ebiten
+	./renderer/wgpu
 )
 
 // The renderer and the examples require the toolkit and the renderer at the

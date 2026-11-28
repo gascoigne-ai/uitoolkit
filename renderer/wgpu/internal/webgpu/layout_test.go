@@ -1,0 +1,236 @@
+//go:build amd64 || arm64
+
+package webgpu
+
+import (
+	"os"
+	"reflect"
+	"strconv"
+	"strings"
+	"testing"
+	"unicode"
+)
+
+// layoutPath is the table `make wgpu-layout` writes from the pinned headers.
+const layoutPath = "testdata/layout.txt"
+
+// mirrors maps each struct and type of the table to its Go type.
+var mirrors = map[string]reflect.Type{
+	"WGPUBool":                        reflect.TypeFor[uint32](),
+	"WGPUFlags":                       reflect.TypeFor[uint64](),
+	"WGPUFuture":                      reflect.TypeFor[uint64](),
+	"WGPUInstance":                    reflect.TypeFor[Instance](),
+	"WGPUAdapter":                     reflect.TypeFor[Adapter](),
+	"WGPUDevice":                      reflect.TypeFor[Device](),
+	"WGPUQueue":                       reflect.TypeFor[Queue](),
+	"WGPUTexture":                     reflect.TypeFor[Texture](),
+	"WGPUTextureView":                 reflect.TypeFor[TextureView](),
+	"WGPUBuffer":                      reflect.TypeFor[Buffer](),
+	"WGPUCommandEncoder":              reflect.TypeFor[CommandEncoder](),
+	"WGPUCommandBuffer":               reflect.TypeFor[CommandBuffer](),
+	"WGPURenderPassEncoder":           reflect.TypeFor[RenderPassEncoder](),
+	"WGPUSurface":                     reflect.TypeFor[Surface](),
+	"WGPUStringView":                  reflect.TypeFor[stringView](),
+	"WGPUChainedStruct":               reflect.TypeFor[chainedStruct](),
+	"WGPUNativeDisplayHandle":         reflect.TypeFor[nativeDisplayHandle](),
+	"WGPUInstanceExtras":              reflect.TypeFor[instanceExtras](),
+	"WGPUInstanceDescriptor":          reflect.TypeFor[instanceDescriptor](),
+	"WGPURequestAdapterOptions":       reflect.TypeFor[requestAdapterOptions](),
+	"WGPURequestAdapterCallbackInfo":  reflect.TypeFor[callbackInfo](),
+	"WGPURequestDeviceCallbackInfo":   reflect.TypeFor[callbackInfo](),
+	"WGPUDeviceLostCallbackInfo":      reflect.TypeFor[callbackInfo](),
+	"WGPUBufferMapCallbackInfo":       reflect.TypeFor[callbackInfo](),
+	"WGPUQueueWorkDoneCallbackInfo":   reflect.TypeFor[callbackInfo](),
+	"WGPUUncapturedErrorCallbackInfo": reflect.TypeFor[uncapturedErrorCallbackInfo](),
+	"WGPUQueueDescriptor":             reflect.TypeFor[queueDescriptor](),
+	"WGPUDeviceDescriptor":            reflect.TypeFor[deviceDescriptor](),
+	"WGPUAdapterInfo":                 reflect.TypeFor[adapterInfo](),
+	"WGPUExtent3D":                    reflect.TypeFor[extent3D](),
+	"WGPUOrigin3D":                    reflect.TypeFor[origin3D](),
+	"WGPUColor":                       reflect.TypeFor[Color](),
+	"WGPUTextureDescriptor":           reflect.TypeFor[textureDescriptor](),
+	"WGPUBufferDescriptor":            reflect.TypeFor[bufferDescriptor](),
+	"WGPURenderPassColorAttachment":   reflect.TypeFor[renderPassColorAttachment](),
+	"WGPURenderPassDescriptor":        reflect.TypeFor[renderPassDescriptor](),
+	"WGPUTexelCopyBufferLayout":       reflect.TypeFor[texelCopyBufferLayout](),
+	"WGPUTexelCopyBufferInfo":         reflect.TypeFor[texelCopyBufferInfo](),
+	"WGPUTexelCopyTextureInfo":        reflect.TypeFor[texelCopyTextureInfo](),
+}
+
+// constants maps each constant of the table to its Go value.
+var constants = map[string]uint64{
+	"WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal":    uint64(surfaceSuccessOptimal),
+	"WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal": uint64(surfaceSuccessSuboptimal),
+	"WGPUSurfaceGetCurrentTextureStatus_Timeout":           uint64(surfaceTimeout),
+	"WGPUSurfaceGetCurrentTextureStatus_Outdated":          uint64(surfaceOutdated),
+	"WGPUSurfaceGetCurrentTextureStatus_Lost":              uint64(surfaceLost),
+	"WGPUSurfaceGetCurrentTextureStatus_Error":             uint64(surfaceError),
+	"WGPUSurfaceGetCurrentTextureStatus_Occluded":          uint64(surfaceOccluded),
+	"WGPU_DEPTH_SLICE_UNDEFINED":                           uint64(depthSliceUndefined),
+	"WGPUAdapterType_CPU":                                  uint64(AdapterTypeCPU),
+	"WGPUAdapterType_DiscreteGPU":                          uint64(AdapterTypeDiscreteGPU),
+	"WGPUAdapterType_IntegratedGPU":                        uint64(AdapterTypeIntegratedGPU),
+	"WGPUAdapterType_Unknown":                              uint64(AdapterTypeUnknown),
+	"WGPUBackendType_Metal":                                uint64(BackendTypeMetal),
+	"WGPUBackendType_Undefined":                            uint64(BackendTypeUndefined),
+	"WGPUBackendType_Vulkan":                               uint64(BackendTypeVulkan),
+	"WGPUBufferUsage_CopyDst":                              uint64(BufferUsageCopyDst),
+	"WGPUBufferUsage_MapRead":                              uint64(BufferUsageMapRead),
+	"WGPUCallbackMode_AllowProcessEvents":                  uint64(callbackModeAllowProcessEvents),
+	"WGPUErrorType_Validation":                             uint64(errorTypeValidation),
+	"WGPUFeatureLevel_Core":                                uint64(featureLevelCore),
+	"WGPUInstanceBackend_All":                              uint64(InstanceBackendAll),
+	"WGPUInstanceBackend_Metal":                            uint64(InstanceBackendMetal),
+	"WGPUInstanceBackend_Vulkan":                           uint64(InstanceBackendVulkan),
+	"WGPULoadOp_Clear":                                     uint64(loadOpClear),
+	"WGPUMapAsyncStatus_Success":                           uint64(mapAsyncSuccess),
+	"WGPUMapMode_Read":                                     uint64(mapModeRead),
+	"WGPUQueueWorkDoneStatus_Success":                      uint64(queueWorkDoneSuccess),
+	"WGPURequestAdapterStatus_Success":                     uint64(requestAdapterSuccess),
+	"WGPURequestDeviceStatus_Success":                      uint64(requestDeviceSuccess),
+	"WGPUSType_InstanceExtras":                             uint64(sTypeInstanceExtras),
+	"WGPUStatus_Success":                                   uint64(statusSuccess),
+	"WGPUStoreOp_Store":                                    uint64(storeOpStore),
+	"WGPUTextureAspect_All":                                uint64(textureAspectAll),
+	"WGPUTextureDimension_2D":                              uint64(textureDimension2D),
+	"WGPUTextureFormat_RGBA8Unorm":                         uint64(TextureFormatRGBA8Unorm),
+	"WGPUTextureUsage_CopySrc":                             uint64(TextureUsageCopySrc),
+	"WGPUTextureUsage_RenderAttachment":                    uint64(TextureUsageRenderAttachment),
+}
+
+type extent struct{ size, align uintptr }
+
+type member struct{ offset, size uintptr }
+
+type layoutTable struct {
+	version string
+	types   map[string]extent
+	structs map[string]extent
+	fields  map[string]map[string]member
+	values  map[string]uint64
+}
+
+func readLayout(t *testing.T) layoutTable {
+	t.Helper()
+	data, err := os.ReadFile(layoutPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := layoutTable{
+		types:   map[string]extent{},
+		structs: map[string]extent{},
+		fields:  map[string]map[string]member{},
+		values:  map[string]uint64{},
+	}
+	number := func(text string) uint64 {
+		value, err := strconv.ParseUint(text, 10, 64)
+		if err != nil {
+			t.Fatalf("%s: %v", layoutPath, err)
+		}
+		return value
+	}
+	size := func(text string) uintptr { return uintptr(number(text)) }
+	for line := range strings.Lines(string(data)) {
+		words := strings.Fields(line)
+		switch {
+		case len(words) == 2 && words[0] == "version":
+			table.version = words[1]
+		case len(words) == 3 && words[0] == "enum":
+			table.values[words[1]] = number(words[2])
+		case len(words) == 4 && words[0] == "type":
+			table.types[words[1]] = extent{size(words[2]), size(words[3])}
+		case len(words) == 4 && words[0] == "struct":
+			table.structs[words[1]] = extent{size(words[2]), size(words[3])}
+		case len(words) == 5 && words[0] == "field":
+			if table.fields[words[1]] == nil {
+				table.fields[words[1]] = map[string]member{}
+			}
+			table.fields[words[1]][words[2]] = member{size(words[3]), size(words[4])}
+		default:
+			t.Fatalf("%s: unknown line %q", layoutPath, line)
+		}
+	}
+	return table
+}
+
+// cName is the C spelling of a mirrored field: the Go name with a small first
+// letter.
+func cName(name string) string {
+	runes := []rune(name)
+	runes[0] = unicode.ToLower(runes[0])
+	return string(runes)
+}
+
+func TestLayoutMatchesTheHeader(t *testing.T) {
+	table := readLayout(t)
+	all := map[string]extent{}
+	for name, want := range table.types {
+		all[name] = want
+	}
+	for name, want := range table.structs {
+		all[name] = want
+	}
+	for name := range mirrors {
+		if _, ok := all[name]; !ok {
+			t.Errorf("the Go mirror of %s is not in the header table", name)
+		}
+	}
+	for name, want := range all {
+		mirror, ok := mirrors[name]
+		if !ok {
+			t.Errorf("%s in the header has no Go mirror", name)
+			continue
+		}
+		if got := (extent{mirror.Size(), uintptr(mirror.Align())}); got != want {
+			t.Errorf("%s: Go has size and align %v, the header %v", name, got, want)
+		}
+		if _, isStruct := table.structs[name]; isStruct {
+			compareFields(t, name, mirror, table.fields[name])
+		}
+	}
+}
+
+func compareFields(t *testing.T, name string, mirror reflect.Type, want map[string]member) {
+	t.Helper()
+	got := map[string]member{}
+	for i := range mirror.NumField() {
+		field := mirror.Field(i)
+		if field.Name != "_" {
+			got[cName(field.Name)] = member{field.Offset, field.Type.Size()}
+		}
+	}
+	for field := range got {
+		if _, ok := want[field]; !ok {
+			t.Errorf("%s.%s of Go is not in the header table", name, field)
+		}
+	}
+	for field, expected := range want {
+		if actual, ok := got[field]; !ok {
+			t.Errorf("%s.%s in the header has no Go field", name, field)
+		} else if actual != expected {
+			t.Errorf("%s.%s: Go has offset and size %v, the header %v", name, field, actual, expected)
+		}
+	}
+}
+
+func TestConstantsMatchTheHeader(t *testing.T) {
+	table := readLayout(t)
+	for name := range constants {
+		if _, ok := table.values[name]; !ok {
+			t.Errorf("the Go constant for %s is not in the header table", name)
+		}
+	}
+	for name, want := range table.values {
+		if got, ok := constants[name]; !ok {
+			t.Errorf("%s in the header has no Go constant", name)
+		} else if got != want {
+			t.Errorf("%s: Go has %d, the header %d", name, got, want)
+		}
+	}
+}
+
+func TestLayoutTableIsForThePinnedVersion(t *testing.T) {
+	if table, pin := readLayout(t).version, pinnedVersion(t); table != pin {
+		t.Errorf("%s is for %q, the pin is %q: run make wgpu-native wgpu-layout", layoutPath, table, pin)
+	}
+}

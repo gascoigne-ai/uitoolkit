@@ -1,4 +1,16 @@
-.PHONY: check bench fuzz fmt-check vet test deps-check
+.PHONY: check bench fuzz fmt-check vet test deps-check wgpu-native wgpu-layout wgpu-test
+
+# The pinned wgpu-native release (renderer/wgpu). `make wgpu-native` fetches it
+# into .cache, which git ignores.
+WGPU_PIN := renderer/wgpu/internal/webgpu/testdata/wgpu-native.pin
+WGPU_VERSION := $(shell awk '$$1 == "version" { print $$2 }' $(WGPU_PIN))
+WGPU_OS := $(shell go env GOHOSTOS)
+WGPU_ARCH := $(shell go env GOHOSTARCH)
+WGPU_CACHE := $(CURDIR)/.cache/wgpu-native
+WGPU_DIR := $(WGPU_CACHE)/$(WGPU_VERSION)/$(WGPU_OS)-$(WGPU_ARCH)
+WGPU_LIBRARY := $(WGPU_DIR)/lib/libwgpu_native.$(if $(filter darwin,$(WGPU_OS)),dylib,so)
+# Once the pinned library is there the native tests use it and may not skip.
+WGPU_ENV = $(if $(wildcard $(WGPU_LIBRARY)),UITOOLKIT_WGPU_LIB=$(WGPU_LIBRARY) UITOOLKIT_WGPU_REQUIRED=1)
 
 check: fmt-check vet test deps-check
 
@@ -7,16 +19,23 @@ fmt-check:
 
 # The root module is checked with GOWORK=off to prove it stands alone; go.work
 # is for local development only. `./...` in workspace mode would not reach the
-# nested modules, so they are named: the renderer and the examples.
+# nested modules, so they are named: the renderers and the examples. The wgpu
+# renderer is always built without cgo.
 vet:
 	GOWORK=off go vet ./...
 	go vet ./renderer/ebiten/... ./examples/...
+	CGO_ENABLED=0 go vet ./renderer/wgpu/...
 
-test:
+test: wgpu-test
 	GOWORK=off go test -race ./...
 	go test -race ./renderer/ebiten/... ./examples/...
 # Allocation counts hold only without the race detector (alloc_test.go).
 	go test -run '^TestTextCallsAllocate' ./renderer/ebiten
+
+# Without cgo and so without the race detector, which needs it on Linux. Not
+# cached: the test cache does not see the shared library the tests load.
+wgpu-test:
+	CGO_ENABLED=0 $(WGPU_ENV) go test -count=1 ./renderer/wgpu/...
 
 # The root module must not depend on a GPU library, tests included, must be
 # tidy and must build without cgo.
@@ -26,6 +45,8 @@ deps-check:
 	fi
 	GOWORK=off go mod tidy -diff
 	CGO_ENABLED=0 GOWORK=off go build ./...
+	CGO_ENABLED=0 go build ./renderer/wgpu/...
+	cd renderer/wgpu && GOWORK=off go mod tidy -diff
 
 # Frame-cost benchmarks (CPU side); not part of check. Compare two runs with
 # benchstat when installed.
@@ -58,3 +79,17 @@ fuzz:
 		echo "fuzz $$name ($$package)"; \
 		go test $$package -run '^$$' -fuzz "^$$name$$" -fuzztime $(FUZZTIME) || exit 1; \
 	done
+
+wgpu-native:
+	sh renderer/wgpu/fetch-wgpu-native.sh $(WGPU_PIN) $(WGPU_CACHE) $(WGPU_OS) $(WGPU_ARCH)
+
+# Regenerates the layout table the Go mirrors are tested against from the
+# headers of the fetched release, with the C compiler. The table must come out
+# the same on every 64-bit target; CI fails when it differs from the file.
+WGPU_TESTDATA := renderer/wgpu/internal/webgpu/testdata
+wgpu-layout:
+	$(CC) -I$(WGPU_DIR)/include/webgpu \
+		-DWGPU_PIN="\"$$(cat $(WGPU_DIR)/wgpu-native-meta/wgpu-native-git-tag)\"" \
+		-o $(WGPU_DIR)/layout $(WGPU_TESTDATA)/layout.c
+	$(WGPU_DIR)/layout > $(WGPU_DIR)/layout.unsorted
+	LC_ALL=C sort $(WGPU_DIR)/layout.unsorted > $(WGPU_TESTDATA)/layout.txt
