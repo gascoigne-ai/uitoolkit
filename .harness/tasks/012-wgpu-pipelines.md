@@ -1,13 +1,18 @@
 status: todo
 kind: feature
 commit: feat(wgpu): fills, gradients, scissor and rounded SDF
-scope: renderer/wgpu/**
+scope: renderer/wgpu/**,CLAUDE.md,.harness/architecture/toolkit.md,.harness/overview.md
 not_before: 2026-11-25
 depends_on: 011-wgpu-ffi-spike
 
 # wgpu renderer stage b and c: geometry
 
 Goal: Implements `render.Canvas` for solid and gradient rects, `Sub` as a clamped scissor (a scissor outside the target is a validation error; consider a per-vertex clip rect so two clips per widget do not flush the batch), rounded fill and ring outline as SDF in the fragment shader with per-corner radii, AA lines. Non-sRGB target view required (ebiten blends in gamma space; an sRGB view would change antialiasing); pipelines are keyed by format, sample count and depth format. One dynamic vertex buffer per frame. Offscreen is encoded as separate passes first, the main pass last.
+
+## Decisions (user, 2026-11-28)
+- `renderer/wgpu` may import `render` and `render/text` (tests also `render/rendertest`); the docs that state the layers change with it.
+- Anti-aliasing reproduces the Ebitengine reference's sampling, so its goldens stay the contract.
+- If one `{MaxDelta, MaxPixels}` tolerance cannot bound the measured differences tightly, a small separate task gives `rendertest.Tolerance` a noise floor before this one closes. A tolerance is never loosened just to pass.
 
 ## Model
 Model: a frame records a CPU command list; `End` encodes offscreen passes, then the main pass.
