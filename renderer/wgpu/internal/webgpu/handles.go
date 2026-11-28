@@ -27,4 +27,8 @@ type (
 	RenderPassEncoder uintptr
 	// Surface is a WGPUSurface.
 	Surface uintptr
+	// ShaderModule is a WGPUShaderModule.
+	ShaderModule uintptr
+	// RenderPipeline is a WGPURenderPipeline.
+	RenderPipeline uintptr
 )

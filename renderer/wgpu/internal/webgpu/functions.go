@@ -40,6 +40,15 @@ type functions struct {
 	renderPassEncoderRelease   func(RenderPassEncoder)
 	surfaceRelease             func(Surface)
 
+	deviceCreateShaderModule         func(Device, *shaderModuleDescriptor) ShaderModule
+	shaderModuleRelease              func(ShaderModule)
+	deviceCreateRenderPipeline       func(Device, *renderPipelineDescriptor) RenderPipeline
+	renderPipelineRelease            func(RenderPipeline)
+	renderPassEncoderSetPipeline     func(RenderPassEncoder, RenderPipeline)
+	renderPassEncoderSetVertexBuffer func(pass RenderPassEncoder, slot uint32, buffer Buffer, offset, size uint64)
+	renderPassEncoderDraw            func(pass RenderPassEncoder, vertexCount, instanceCount, firstVertex, firstInstance uint32)
+	queueWriteBuffer                 func(queue Queue, buffer Buffer, offset uint64, data unsafe.Pointer, size uintptr)
+
 	commandEncoderBeginRenderPass     func(CommandEncoder, *renderPassDescriptor) RenderPassEncoder
 	renderPassEncoderSetViewport      func(pass RenderPassEncoder, x, y, width, height, minDepth, maxDepth float32)
 	renderPassEncoderEnd              func(RenderPassEncoder)
@@ -94,5 +103,13 @@ func (table *functions) symbols() []symbol {
 		{"wgpuBufferMapAsync", &table.bufferMapAsync},
 		{"wgpuBufferGetConstMappedRange", &table.bufferGetConstMappedRange},
 		{"wgpuBufferUnmap", &table.bufferUnmap},
+		{"wgpuDeviceCreateShaderModule", &table.deviceCreateShaderModule},
+		{"wgpuShaderModuleRelease", &table.shaderModuleRelease},
+		{"wgpuDeviceCreateRenderPipeline", &table.deviceCreateRenderPipeline},
+		{"wgpuRenderPipelineRelease", &table.renderPipelineRelease},
+		{"wgpuRenderPassEncoderSetPipeline", &table.renderPassEncoderSetPipeline},
+		{"wgpuRenderPassEncoderSetVertexBuffer", &table.renderPassEncoderSetVertexBuffer},
+		{"wgpuRenderPassEncoderDraw", &table.renderPassEncoderDraw},
+		{"wgpuQueueWriteBuffer", &table.queueWriteBuffer},
 	}
 }

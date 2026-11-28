@@ -197,3 +197,120 @@ type texelCopyTextureInfo struct {
 	Aspect   uint32
 	_        [4]byte
 }
+
+type shaderModuleDescriptor struct {
+	NextInChain *chainedStruct
+	Label       stringView
+}
+
+type shaderSourceWGSL struct {
+	Chain chainedStruct
+	Code  stringView
+}
+
+type renderPipelineDescriptor struct {
+	NextInChain  *chainedStruct
+	Label        stringView
+	Layout       uintptr
+	Vertex       vertexState
+	Primitive    primitiveState
+	DepthStencil *depthStencilState
+	Multisample  multisampleState
+	Fragment     *fragmentState
+}
+
+type vertexState struct {
+	NextInChain   *chainedStruct
+	Module        ShaderModule
+	EntryPoint    stringView
+	ConstantCount uintptr
+	Constants     unsafe.Pointer
+	BufferCount   uintptr
+	Buffers       *vertexBufferLayout
+}
+
+type vertexBufferLayout struct {
+	NextInChain    *chainedStruct
+	StepMode       uint32
+	_              [4]byte
+	ArrayStride    uint64
+	AttributeCount uintptr
+	Attributes     *vertexAttribute
+}
+
+type vertexAttribute struct {
+	NextInChain    *chainedStruct
+	Format         VertexFormat
+	_              [4]byte
+	Offset         uint64
+	ShaderLocation uint32
+	_              [4]byte
+}
+
+type primitiveState struct {
+	NextInChain      *chainedStruct
+	Topology         uint32
+	StripIndexFormat uint32
+	FrontFace        uint32
+	CullMode         uint32
+	UnclippedDepth   uint32
+	_                [4]byte
+}
+
+type multisampleState struct {
+	NextInChain            *chainedStruct
+	Count                  uint32
+	Mask                   uint32
+	AlphaToCoverageEnabled uint32
+	_                      [4]byte
+}
+
+type depthStencilState struct {
+	NextInChain         *chainedStruct
+	Format              TextureFormat
+	DepthWriteEnabled   uint32
+	DepthCompare        uint32
+	StencilFront        stencilFaceState
+	StencilBack         stencilFaceState
+	StencilReadMask     uint32
+	StencilWriteMask    uint32
+	DepthBias           int32
+	DepthBiasSlopeScale float32
+	DepthBiasClamp      float32
+}
+
+type stencilFaceState struct {
+	Compare     uint32
+	FailOp      uint32
+	DepthFailOp uint32
+	PassOp      uint32
+}
+
+type fragmentState struct {
+	NextInChain   *chainedStruct
+	Module        ShaderModule
+	EntryPoint    stringView
+	ConstantCount uintptr
+	Constants     unsafe.Pointer
+	TargetCount   uintptr
+	Targets       *colorTargetState
+}
+
+type colorTargetState struct {
+	NextInChain *chainedStruct
+	Format      TextureFormat
+	_           [4]byte
+	Blend       *blendState
+	WriteMask   uint64
+}
+
+type blendState struct {
+	Color blendComponent
+	Alpha blendComponent
+}
+
+type blendComponent struct {
+	Operation uint32
+	SrcFactor uint32
+	DstFactor uint32
+}

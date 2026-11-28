@@ -47,6 +47,7 @@ var scenes = []scene{
 	{"stroke-round-rect", drawStrokeRoundRect},
 	{"stroke-line", drawStrokeLine},
 	{"sub-shapes", drawSubShapes},
+	{"sub-round-shapes", drawSubRoundShapes},
 	{"fill-path", drawFillPath},
 	{"stroke-path-caps", drawStrokePathCaps},
 	{"stroke-path-joins", drawStrokePathJoins},

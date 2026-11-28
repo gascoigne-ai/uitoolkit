@@ -59,6 +59,9 @@ func (library *Library) BeginRenderPass(encoder CommandEncoder, options RenderPa
 		StoreOp:    storeOpStore,
 		ClearValue: options.Clear,
 	}
+	if options.Load {
+		attachment.LoadOp = loadOpLoad
+	}
 	frame.pin(attachment)
 	descriptor := &renderPassDescriptor{
 		Label:                frame.stringView(options.Label),

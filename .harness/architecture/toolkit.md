@@ -50,7 +50,9 @@ to, whole widgets, is the section goldens of `examples/showcase`, which share `T
 - **Stages.** Apart from the backdrop and `Clear`, a scene uses the ops of one stage: geometry
   (rectangles, rounded shapes, lines), pictures and paths, or text; its doc comment names it. A
   renderer needs `NewFontSource`, `NewOffscreen`, `Clear`, `ReadPixels` and `FillRect` before any
-  scene runs, and `Only` picks the scenes it is ready for.
+  scene runs, and `Only` picks the scenes it is ready for. Rounded shapes through a `Sub` have a
+  scene of their own, `sub-round-shapes`, apart from `sub-shapes`, so that a renderer can hold its
+  rounded scenes to a tolerance of their own.
 - **Passing.** A renderer declares a `Tolerance`: pixels whose channels differ by at most
   `NoiseFloor` are not counted; of the rest at most `MaxPixels` may differ, each channel by at most
   `MaxDelta`. A failing scene writes `<scene>.got.png` and `<scene>.diff.png` to its
@@ -73,6 +75,7 @@ to, whole widgets, is the section goldens of `examples/showcase`, which share `T
 - **Where the reference breaks the contract.** `StrokeRoundRect` with a width that is not whole draws
   its corners with the width cut to a whole pixel and its sides in full (the toolkit itself passes
   whole widths, `Ctx.LineWidth`). The goldens pin this, so fixing it changes `stroke-round-rect`.
+  The wgpu renderer keeps the width.
 
 ## render/text: measuring without a GPU
 
@@ -106,8 +109,9 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
   device pixels, so a change of scale or theme leaves it valid and drops nothing.
 - **Faces.** A `FontSource` keeps the `text/v2` face of each size (16, then dropped whole), so
   measuring and drawing text allocate no face a call (`alloc_test.go`).
-- **Shapes.** A rounded shape with a radius below one device pixel is square. A box whose edges are
-  between pixels is anti-aliased.
+- **Shapes.** A rounded shape with a radius below one device pixel is square. A square box whose
+  edges are between pixels is anti-aliased. A rounded one is not along its straight edges: a pixel
+  is in it when its centre is; only its corner masks are anti-aliased.
 - **Foreign images.** A bare `*ebiten.Image` satisfies `render.Image` by its `Bounds`, so it compiles
   where an image is wanted, but `DrawImage` and `DrawMask` panic with `render: image from another
   renderer`; `Device.NewImage` makes the image.
@@ -131,11 +135,99 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
 
 ## renderer/wgpu: wgpu-native without cgo (own module)
 
-`renderer/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/renderer/wgpu`. So far it holds only
-`internal/webgpu`, the bindings of wgpu-native through purego; it draws nothing of the toolkit yet.
-It imports the standard library and purego, nothing of this module
-(`TestModuleImportsOnlyStandardLibraryAndPurego`), and builds with `CGO_ENABLED=0`. Code that calls
-the library builds on darwin and linux, amd64 and arm64; elsewhere `Load` returns
+`renderer/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/renderer/wgpu` (package
+`wgpurender`) and builds with `CGO_ENABLED=0`. It draws solid and gradient rects, rounded fills,
+rect and rounded outlines, lines and clips on offscreens. `FillPath`, `StrokePath`, `DrawImage`,
+`DrawMask`, `NewImage` and `DrawText` panic, naming the task that brings them, and nothing exported
+makes a `Device` yet. What each directory may import beside the standard library is a table,
+`TestModuleImportsFollowThePerDirectoryTable`: the root package `internal/webgpu`, `render` and
+`render/text` (its tests also `render/rendertest` and `internal/webgputest`), `internal/webgpu`
+purego, `internal/webgputest` `internal/webgpu`. Until the toolkit has a tag, `go.mod` replaces its
+zero pseudo-version with `../..`.
+
+### The renderer
+
+- **Frame.** A canvas records instances in a command list on the CPU. A submit encodes the offscreen
+  passes in record order and then at most one main pass (on the view a frame ends on), whatever
+  order the calls came in. Consecutive calls on one offscreen share a pass; another offscreen or
+  `Clear` starts one. `beginFrame` and `endFrame` are unexported until the embedding API;
+  `ReadPixels` submits the offscreen passes alone and leaves the main pass pending.
+- **Buffer.** One instance buffer, written once a submit. In an open frame each write is appended;
+  outside one it starts at zero. When it is too small a new one of the next power of two takes its
+  place. It never shrinks.
+- **Release.** What `Release` lets go, and a replaced buffer, are released after a submit made with
+  no frame open, or the one that ends the frame: a recorded pass never names a view that is gone.
+  Using a released offscreen, or the canvas of an ended frame, panics.
+- **Errors.** The device's errors are read before every `Submit`, since wgpu-native aborts on commands
+  that failed to encode. `ReadPixels` panics with them; ending a frame returns them.
+- **Targets.** No target is sRGB (`beginFrame` refuses one; offscreens are `RGBA8Unorm`), because
+  the reference blends in gamma space. Pipelines are keyed by color format, sample count and depth
+  format. Each instance is a quad; blending is premultiplied source-over.
+- **Clipping.** There is no scissor: each quad is a rectangle of whole pixels cut to the canvas's
+  clip on the CPU, so a `Sub` never ends a batch.
+- **Boundary.** `gpu` (`gpu.go`) is the port to wgpu-native; `gpu_webgpu.go` is its adapter. The
+  tests have two more implementations: a recording fake for the frame, and `model_test.go`, which
+  shades the instances in Go.
+
+| collection | access | chosen | rejected | revisit when |
+|---|---|---|---|---|
+| offscreen passes | appended in record order, scanned once a submit | slice | map by target: loses the order | over about 100 passes a frame |
+| instances | appended per call, uploaded whole | a slice of offscreen ones and one of main ones | a slice per pass; one mixed list (the main range would not be contiguous) | over 1M instances, or an upload over 1 ms |
+| pipelines | looked up per pass; a few keys | map, no eviction | slice scan | a host that keeps changing formats |
+| deferred releases | appended, drained after a submit | slice | releasing at once | it grows past a frame's releases |
+
+### Coverage: the reference's sampling, and a distance for rounded shapes
+
+The goldens hold what Ebitengine samples, not ideal coverage, so for square shapes and lines
+`shaders/geometry.wgsl` tests at Ebitengine's sample points with its 8-bit steps. Rounded fills and
+outlines are instead a signed distance field in the shader. `model_test.go` says both in Go.
+
+| call | coverage |
+|---|---|
+| `FillRect` and `FillRectGradient` on whole pixels, `StrokeRect` also with a whole width | the pixel centre |
+| other `FillRect` and `StrokeRect`, every `StrokeLine` | D3D11's eight samples; color times covered eighths |
+| other `FillRectGradient` | four samples a quarter pixel off the centre, each color stored in 8 bits, then averaged |
+| `FillRoundRect`, `StrokeRoundRect` | half a pixel less the distance of the pixel centre from the outline, from 0 to 1; times the color at the centre's height, with no 8-bit step before the blend |
+
+- **Lines** reach the shader as the four corners of Ebitengine's stroke, computed in float32 and
+  snapped to 1/256 pixel, and are tested edge by edge with integers, top and left edges inside.
+- **Rounded shapes** keep the reference's branches: a radius below 1 or not a number, no corner, or a
+  box too small to round is a square call. Else the radius is rounded to whole pixels, at least 1 and
+  at most half the shorter side cut to whole pixels. A pixel takes the radius of the corner of its
+  quarter of the box, zero for a square corner. An outline is the coverage of the box less that of
+  the box inset by the width, whose radius is the outer one less the width, at least zero; with no
+  inside left it is the fill. The coverages are subtracted: taking the larger of the two distances
+  (outer, and inner negated) is the same from a width of 1 and covers too much below it. An inside
+  thinner than a pixel is itself covered too much.
+- **Cost.** One instance of 64 bytes a call, rounded or not, and no state on the CPU: nothing is
+  built or cached per radius, and the radius has no limit but the box. The fragment shader runs for
+  every pixel of the box grown by one, the empty inside of an outline included.
+- **Differences from the reference**, all deliberate, in rounded shapes only:
+  - Corners are covered by distance; the reference samples a flattened outline into a mask of whole
+    radius, laid on whole pixels.
+  - A straight edge between pixels is anti-aliased; the reference decides it by the pixel centre.
+  - An outline has one width all round, cut only to half the shorter side. The reference cuts it to
+    the radius, and in the corners to whole pixels, which leaves them empty below a width of 1.
+- **Tolerance** (`suite_test.go`, whose doc comment has the numbers by scene and platform), always
+  with a noise floor of 2 for how blends round. The square scenes (`fill-rect`,
+  `fill-rect-gradient`, `stroke-rect`, `stroke-line`, `sub-shapes`) have no pixel beyond it. Each
+  rounded scene allows the most measured for it on Metal and lavapipe, with no margin, as the user
+  approved:
+
+  | scene | pixels beyond the floor | worst step |
+  |---|---|---|
+  | `fill-round-rect` | 499 | 85 |
+  | `stroke-round-rect` | 1054 | 200 |
+  | `sub-round-shapes` | 104 | 23 |
+
+  All of them lie on rounded corners or straight edges between pixels. That is loose, so
+  `round_test.go` holds rounded shapes to an analytic model pixel by pixel and by area.
+  `go test -v -run SuiteDifferences` logs each scene; with `-artifacts` it keeps the pictures and
+  their differences.
+
+### The bindings: `internal/webgpu`
+
+Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhere `Load` returns
 `errors.ErrUnsupported`.
 
 - **Pin.** `internal/webgpu/testdata/wgpu-native.pin` names the release, the webgpu-headers commit and

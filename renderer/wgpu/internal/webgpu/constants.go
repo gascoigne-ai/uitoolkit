@@ -51,13 +51,33 @@ type BufferUsage uint64
 const (
 	BufferUsageMapRead BufferUsage = 1 << 0
 	BufferUsageCopyDst BufferUsage = 1 << 3
+	BufferUsageVertex  BufferUsage = 1 << 5
 )
 
 // TextureFormat is the pixel format of a texture.
 type TextureFormat uint32
 
-// TextureFormatRGBA8Unorm is four bytes a pixel, red first.
-const TextureFormatRGBA8Unorm TextureFormat = 22
+// The texture formats. The 8-bit color ones are four bytes a pixel.
+const (
+	// TextureFormatRGBA8Unorm has red first.
+	TextureFormatRGBA8Unorm     TextureFormat = 22
+	TextureFormatRGBA8UnormSrgb TextureFormat = 23
+	// TextureFormatBGRA8Unorm has blue first.
+	TextureFormatBGRA8Unorm     TextureFormat = 27
+	TextureFormatBGRA8UnormSrgb TextureFormat = 28
+	TextureFormatDepth24Plus    TextureFormat = 46
+	TextureFormatDepth32Float   TextureFormat = 48
+)
+
+// VertexFormat is the type of one attribute of a vertex buffer.
+type VertexFormat uint32
+
+// The vertex formats.
+const (
+	VertexFormatUnorm8x4  VertexFormat = 9
+	VertexFormatFloat32x4 VertexFormat = 31
+	VertexFormatUint32    VertexFormat = 32
+)
 
 const (
 	callbackModeAllowProcessEvents uint32 = 2
@@ -65,7 +85,19 @@ const (
 	sTypeInstanceExtras            uint32 = 0x00030004
 	textureDimension2D             uint32 = 2
 	textureAspectAll               uint32 = 1
+	loadOpLoad                     uint32 = 1
 	loadOpClear                    uint32 = 2
+	sTypeShaderSourceWGSL          uint32 = 2
+	vertexStepModeInstance         uint32 = 2
+	primitiveTopologyTriangleList  uint32 = 4
+	frontFaceCCW                   uint32 = 1
+	cullModeNone                   uint32 = 1
+	blendFactorOne                 uint32 = 2
+	blendFactorOneMinusSrcAlpha    uint32 = 6
+	blendOperationAdd              uint32 = 1
+	colorWriteMaskAll              uint64 = 15
+	compareFunctionAlways          uint32 = 8
+	optionalBoolFalse              uint32 = 0
 	storeOpStore                   uint32 = 1
 	depthSliceUndefined            uint32 = 1<<32 - 1
 	mapModeRead                    uint64 = 1

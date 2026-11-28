@@ -5,23 +5,58 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 )
 
-// allowedModule is the one dependency of this module.
-const allowedModule = "github.com/ebitengine/purego"
+const (
+	puregoModule = "github.com/ebitengine/purego"
+	ownModule    = "github.com/gascoigne-ai/uitoolkit/renderer/wgpu"
+	bindings     = ownModule + "/internal/webgpu"
+	testHelpers  = ownModule + "/internal/webgputest"
+	renderModule = "github.com/gascoigne-ai/uitoolkit/render"
+)
+
+// importRule is what the files of one directory may import beside the standard
+// library: code lists every file's imports, tests what a _test.go file may add.
+type importRule struct {
+	code  []string
+	tests []string
+}
+
+// importRules has one row for each directory of the module that holds Go files,
+// by its path from the module root.
+var importRules = map[string]importRule{
+	".": {
+		code:  []string{bindings, renderModule, renderModule + "/text"},
+		tests: []string{testHelpers, renderModule + "/rendertest"},
+	},
+	"internal/webgpu":     {code: []string{puregoModule}},
+	"internal/webgputest": {code: []string{bindings}},
+}
 
 // Every file of the module counts, whatever its build tags, so the files are
 // parsed and not listed by the go command.
-func TestModuleImportsOnlyStandardLibraryAndPurego(t *testing.T) {
-	files := 0
-	err := filepath.WalkDir("../..", func(path string, entry fs.DirEntry, err error) error {
+func TestModuleImportsFollowThePerDirectoryTable(t *testing.T) {
+	const root = "../.."
+	seen := map[string]bool{}
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err
 		}
-		files++
+		dir, err := filepath.Rel(root, filepath.Dir(path))
+		if err != nil {
+			return err
+		}
+		dir = filepath.ToSlash(dir)
+		rule, ok := importRules[dir]
+		if !ok {
+			t.Errorf("%s: the directory %s has no row in the import table", path, dir)
+			return nil
+		}
+		seen[dir] = true
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 		if err != nil {
 			return err
@@ -33,7 +68,9 @@ func TestModuleImportsOnlyStandardLibraryAndPurego(t *testing.T) {
 			}
 			first, _, _ := strings.Cut(imported, "/")
 			standard := !strings.Contains(first, ".") && imported != "C"
-			if !standard && imported != allowedModule {
+			allowed := standard || slices.Contains(rule.code, imported) ||
+				strings.HasSuffix(path, "_test.go") && slices.Contains(rule.tests, imported)
+			if !allowed {
 				t.Errorf("%s imports %s", path, imported)
 			}
 		}
@@ -42,7 +79,9 @@ func TestModuleImportsOnlyStandardLibraryAndPurego(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if files == 0 {
-		t.Fatal("found no Go files")
+	for dir := range importRules {
+		if !seen[dir] {
+			t.Errorf("the table has a row for %s, which holds no Go file", dir)
+		}
 	}
 }

@@ -36,6 +36,8 @@ int main(void) {
     TYPE(WGPUCommandBuffer);
     TYPE(WGPURenderPassEncoder);
     TYPE(WGPUSurface);
+    TYPE(WGPUShaderModule);
+    TYPE(WGPURenderPipeline);
 
     STRUCT(WGPUStringView);
     FIELD(WGPUStringView, data);
@@ -213,6 +215,103 @@ int main(void) {
     FIELD(WGPUTexelCopyTextureInfo, origin);
     FIELD(WGPUTexelCopyTextureInfo, aspect);
 
+    STRUCT(WGPUShaderModuleDescriptor);
+    FIELD(WGPUShaderModuleDescriptor, nextInChain);
+    FIELD(WGPUShaderModuleDescriptor, label);
+
+    STRUCT(WGPUShaderSourceWGSL);
+    FIELD(WGPUShaderSourceWGSL, chain);
+    FIELD(WGPUShaderSourceWGSL, code);
+
+    STRUCT(WGPURenderPipelineDescriptor);
+    FIELD(WGPURenderPipelineDescriptor, nextInChain);
+    FIELD(WGPURenderPipelineDescriptor, label);
+    FIELD(WGPURenderPipelineDescriptor, layout);
+    FIELD(WGPURenderPipelineDescriptor, vertex);
+    FIELD(WGPURenderPipelineDescriptor, primitive);
+    FIELD(WGPURenderPipelineDescriptor, depthStencil);
+    FIELD(WGPURenderPipelineDescriptor, multisample);
+    FIELD(WGPURenderPipelineDescriptor, fragment);
+
+    STRUCT(WGPUVertexState);
+    FIELD(WGPUVertexState, nextInChain);
+    FIELD(WGPUVertexState, module);
+    FIELD(WGPUVertexState, entryPoint);
+    FIELD(WGPUVertexState, constantCount);
+    FIELD(WGPUVertexState, constants);
+    FIELD(WGPUVertexState, bufferCount);
+    FIELD(WGPUVertexState, buffers);
+
+    STRUCT(WGPUVertexBufferLayout);
+    FIELD(WGPUVertexBufferLayout, nextInChain);
+    FIELD(WGPUVertexBufferLayout, stepMode);
+    FIELD(WGPUVertexBufferLayout, arrayStride);
+    FIELD(WGPUVertexBufferLayout, attributeCount);
+    FIELD(WGPUVertexBufferLayout, attributes);
+
+    STRUCT(WGPUVertexAttribute);
+    FIELD(WGPUVertexAttribute, nextInChain);
+    FIELD(WGPUVertexAttribute, format);
+    FIELD(WGPUVertexAttribute, offset);
+    FIELD(WGPUVertexAttribute, shaderLocation);
+
+    STRUCT(WGPUPrimitiveState);
+    FIELD(WGPUPrimitiveState, nextInChain);
+    FIELD(WGPUPrimitiveState, topology);
+    FIELD(WGPUPrimitiveState, stripIndexFormat);
+    FIELD(WGPUPrimitiveState, frontFace);
+    FIELD(WGPUPrimitiveState, cullMode);
+    FIELD(WGPUPrimitiveState, unclippedDepth);
+
+    STRUCT(WGPUMultisampleState);
+    FIELD(WGPUMultisampleState, nextInChain);
+    FIELD(WGPUMultisampleState, count);
+    FIELD(WGPUMultisampleState, mask);
+    FIELD(WGPUMultisampleState, alphaToCoverageEnabled);
+
+    STRUCT(WGPUDepthStencilState);
+    FIELD(WGPUDepthStencilState, nextInChain);
+    FIELD(WGPUDepthStencilState, format);
+    FIELD(WGPUDepthStencilState, depthWriteEnabled);
+    FIELD(WGPUDepthStencilState, depthCompare);
+    FIELD(WGPUDepthStencilState, stencilFront);
+    FIELD(WGPUDepthStencilState, stencilBack);
+    FIELD(WGPUDepthStencilState, stencilReadMask);
+    FIELD(WGPUDepthStencilState, stencilWriteMask);
+    FIELD(WGPUDepthStencilState, depthBias);
+    FIELD(WGPUDepthStencilState, depthBiasSlopeScale);
+    FIELD(WGPUDepthStencilState, depthBiasClamp);
+
+    STRUCT(WGPUStencilFaceState);
+    FIELD(WGPUStencilFaceState, compare);
+    FIELD(WGPUStencilFaceState, failOp);
+    FIELD(WGPUStencilFaceState, depthFailOp);
+    FIELD(WGPUStencilFaceState, passOp);
+
+    STRUCT(WGPUFragmentState);
+    FIELD(WGPUFragmentState, nextInChain);
+    FIELD(WGPUFragmentState, module);
+    FIELD(WGPUFragmentState, entryPoint);
+    FIELD(WGPUFragmentState, constantCount);
+    FIELD(WGPUFragmentState, constants);
+    FIELD(WGPUFragmentState, targetCount);
+    FIELD(WGPUFragmentState, targets);
+
+    STRUCT(WGPUColorTargetState);
+    FIELD(WGPUColorTargetState, nextInChain);
+    FIELD(WGPUColorTargetState, format);
+    FIELD(WGPUColorTargetState, blend);
+    FIELD(WGPUColorTargetState, writeMask);
+
+    STRUCT(WGPUBlendState);
+    FIELD(WGPUBlendState, color);
+    FIELD(WGPUBlendState, alpha);
+
+    STRUCT(WGPUBlendComponent);
+    FIELD(WGPUBlendComponent, operation);
+    FIELD(WGPUBlendComponent, srcFactor);
+    FIELD(WGPUBlendComponent, dstFactor);
+
     VALUE(WGPU_DEPTH_SLICE_UNDEFINED);
     VALUE(WGPUAdapterType_CPU);
     VALUE(WGPUAdapterType_DiscreteGPU);
@@ -250,5 +349,26 @@ int main(void) {
     VALUE(WGPUTextureFormat_RGBA8Unorm);
     VALUE(WGPUTextureUsage_CopySrc);
     VALUE(WGPUTextureUsage_RenderAttachment);
+    VALUE(WGPUBlendFactor_One);
+    VALUE(WGPUBlendFactor_OneMinusSrcAlpha);
+    VALUE(WGPUBlendOperation_Add);
+    VALUE(WGPUBufferUsage_Vertex);
+    VALUE(WGPUColorWriteMask_All);
+    VALUE(WGPUCompareFunction_Always);
+    VALUE(WGPUCullMode_None);
+    VALUE(WGPUFrontFace_CCW);
+    VALUE(WGPULoadOp_Load);
+    VALUE(WGPUOptionalBool_False);
+    VALUE(WGPUPrimitiveTopology_TriangleList);
+    VALUE(WGPUSType_ShaderSourceWGSL);
+    VALUE(WGPUTextureFormat_BGRA8Unorm);
+    VALUE(WGPUTextureFormat_BGRA8UnormSrgb);
+    VALUE(WGPUTextureFormat_Depth24Plus);
+    VALUE(WGPUTextureFormat_Depth32Float);
+    VALUE(WGPUTextureFormat_RGBA8UnormSrgb);
+    VALUE(WGPUVertexFormat_Float32x4);
+    VALUE(WGPUVertexFormat_Uint32);
+    VALUE(WGPUVertexFormat_Unorm8x4);
+    VALUE(WGPUVertexStepMode_Instance);
     return 0;
 }

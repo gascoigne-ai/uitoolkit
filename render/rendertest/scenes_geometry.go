@@ -129,39 +129,36 @@ func drawStrokeLine(_ stage, canvas render.Canvas) {
 	canvas.StrokeLine(108, 2, 140, 34, 1.5, green)
 }
 
-// drawSubShapes shows each shape of the stage twice at the same coordinates:
-// faint on the surface, then solid through a Sub that cuts it, so that the
-// solid part lies on the faint one. Below, a Sub of a Sub shows what both
-// clips share, and a Sub of two clips that share nothing draws nothing. Stage:
-// geometry.
+// subShape draws one shape of a cell whose top left is at left, top.
+type subShape func(target render.Canvas, clr color.RGBA, left, top float32)
+
+// drawSubCell draws shape twice at the same coordinates in cell, counted along
+// rows of three: faint on the surface, then solid through a Sub that cuts it, so
+// that the solid part lies on the faint one.
+func drawSubCell(canvas render.Canvas, cell int, solid color.RGBA, shape subShape) {
+	left, top := 1+42*(cell%3), 32*(cell/3)
+	shape(canvas, faint, float32(left), float32(top))
+	clip := image.Rect(left+7, top+7, left+33, top+25)
+	shape(canvas.Sub(clip), solid, float32(left), float32(top))
+}
+
+// drawSubShapes shows each square shape of the stage in a cell of its own, as
+// drawSubCell does; the cells it leaves empty are those of drawSubRoundShapes.
+// Below, a Sub of a Sub shows what both clips share, and a Sub of two clips
+// that share nothing draws nothing. Stage: geometry.
 func drawSubShapes(_ stage, canvas render.Canvas) {
-	shapes := []func(target render.Canvas, clr color.RGBA, left, top float32){
-		func(target render.Canvas, clr color.RGBA, left, top float32) {
-			target.FillRect(area(left+2, top+2, left+24, top+20), clr)
-		},
-		func(target render.Canvas, clr color.RGBA, left, top float32) {
-			target.FillRectGradient(area(left+14.5, top+2.5, left+38.5, top+29.5), clr, color.RGBA{A: clr.A})
-		},
-		func(target render.Canvas, clr color.RGBA, left, top float32) {
-			target.FillRoundRect(area(left+2, top+2, left+38, top+30), 14, render.CornersAll, clr, clr)
-		},
-		func(target render.Canvas, clr color.RGBA, left, top float32) {
-			target.StrokeRect(area(left+3, top+3, left+32, top+23), 5, clr)
-		},
-		func(target render.Canvas, clr color.RGBA, left, top float32) {
-			target.StrokeRoundRect(area(left+3, top+3, left+37, top+29), 10, 5, clr)
-		},
-		func(target render.Canvas, clr color.RGBA, left, top float32) {
-			target.StrokeLine(left+1, top+3, left+39, top+29, 5, clr)
-		},
-	}
-	solid := []color.RGBA{red, amber, mist, white, green, glass}
-	for i, shape := range shapes {
-		left, top := 1+42*(i%3), 32*(i/3)
-		shape(canvas, faint, float32(left), float32(top))
-		clip := image.Rect(left+7, top+7, left+33, top+25)
-		shape(canvas.Sub(clip), solid[i], float32(left), float32(top))
-	}
+	drawSubCell(canvas, 0, red, func(target render.Canvas, clr color.RGBA, left, top float32) {
+		target.FillRect(area(left+2, top+2, left+24, top+20), clr)
+	})
+	drawSubCell(canvas, 1, amber, func(target render.Canvas, clr color.RGBA, left, top float32) {
+		target.FillRectGradient(area(left+14.5, top+2.5, left+38.5, top+29.5), clr, color.RGBA{A: clr.A})
+	})
+	drawSubCell(canvas, 3, white, func(target render.Canvas, clr color.RGBA, left, top float32) {
+		target.StrokeRect(area(left+3, top+3, left+32, top+23), 5, clr)
+	})
+	drawSubCell(canvas, 5, glass, func(target render.Canvas, clr color.RGBA, left, top float32) {
+		target.StrokeLine(left+1, top+3, left+39, top+29, 5, clr)
+	})
 	outer, inner := image.Rect(6, 70, 50, 94), image.Rect(28, 66, 70, 86)
 	canvas.FillRect(area(6, 70, 50, 94), faint)
 	canvas.FillRect(area(28, 66, 70, 86), faint)
@@ -174,4 +171,17 @@ func drawSubShapes(_ stage, canvas render.Canvas) {
 	nothing.FillRect(everything, red)
 	nothing.FillRoundRect(everything, 8, render.CornersAll, red, red)
 	nothing.StrokeLine(70, 68, 126, 92, 5, red)
+}
+
+// drawSubRoundShapes shows a rounded fill and a rounded outline that cross the
+// edges of a Sub, as drawSubCell does. They have a scene of their own because a
+// renderer may anti-alias rounded corners in its own way, and is then held to a
+// looser tolerance there alone. Stage: geometry.
+func drawSubRoundShapes(_ stage, canvas render.Canvas) {
+	drawSubCell(canvas, 2, mist, func(target render.Canvas, clr color.RGBA, left, top float32) {
+		target.FillRoundRect(area(left+2, top+2, left+38, top+30), 14, render.CornersAll, clr, clr)
+	})
+	drawSubCell(canvas, 4, green, func(target render.Canvas, clr color.RGBA, left, top float32) {
+		target.StrokeRoundRect(area(left+3, top+3, left+37, top+29), 10, 5, clr)
+	})
 }

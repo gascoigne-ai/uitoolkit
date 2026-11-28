@@ -5,21 +5,33 @@ enum WGPUAdapterType_Unknown 4
 enum WGPUBackendType_Metal 5
 enum WGPUBackendType_Undefined 0
 enum WGPUBackendType_Vulkan 6
+enum WGPUBlendFactor_One 2
+enum WGPUBlendFactor_OneMinusSrcAlpha 6
+enum WGPUBlendOperation_Add 1
 enum WGPUBufferUsage_CopyDst 8
 enum WGPUBufferUsage_MapRead 1
+enum WGPUBufferUsage_Vertex 32
 enum WGPUCallbackMode_AllowProcessEvents 2
+enum WGPUColorWriteMask_All 15
+enum WGPUCompareFunction_Always 8
+enum WGPUCullMode_None 1
 enum WGPUErrorType_Validation 2
 enum WGPUFeatureLevel_Core 2
+enum WGPUFrontFace_CCW 1
 enum WGPUInstanceBackend_All 0
 enum WGPUInstanceBackend_Metal 4
 enum WGPUInstanceBackend_Vulkan 1
 enum WGPULoadOp_Clear 2
+enum WGPULoadOp_Load 1
 enum WGPUMapAsyncStatus_Success 1
 enum WGPUMapMode_Read 1
+enum WGPUOptionalBool_False 0
+enum WGPUPrimitiveTopology_TriangleList 4
 enum WGPUQueueWorkDoneStatus_Success 1
 enum WGPURequestAdapterStatus_Success 1
 enum WGPURequestDeviceStatus_Success 1
 enum WGPUSType_InstanceExtras 196612
+enum WGPUSType_ShaderSourceWGSL 2
 enum WGPUStatus_Success 1
 enum WGPUStoreOp_Store 1
 enum WGPUSurfaceGetCurrentTextureStatus_Error 6
@@ -31,9 +43,18 @@ enum WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal 2
 enum WGPUSurfaceGetCurrentTextureStatus_Timeout 3
 enum WGPUTextureAspect_All 1
 enum WGPUTextureDimension_2D 2
+enum WGPUTextureFormat_BGRA8Unorm 27
+enum WGPUTextureFormat_BGRA8UnormSrgb 28
+enum WGPUTextureFormat_Depth24Plus 46
+enum WGPUTextureFormat_Depth32Float 48
 enum WGPUTextureFormat_RGBA8Unorm 22
+enum WGPUTextureFormat_RGBA8UnormSrgb 23
 enum WGPUTextureUsage_CopySrc 1
 enum WGPUTextureUsage_RenderAttachment 16
+enum WGPUVertexFormat_Float32x4 31
+enum WGPUVertexFormat_Uint32 32
+enum WGPUVertexFormat_Unorm8x4 9
+enum WGPUVertexStepMode_Instance 2
 enum WGPU_DEPTH_SLICE_UNDEFINED 4294967295
 field WGPUAdapterInfo adapterType 76 4
 field WGPUAdapterInfo architecture 24 16
@@ -46,6 +67,11 @@ field WGPUAdapterInfo subgroupMaxSize 92 4
 field WGPUAdapterInfo subgroupMinSize 88 4
 field WGPUAdapterInfo vendor 8 16
 field WGPUAdapterInfo vendorID 80 4
+field WGPUBlendComponent dstFactor 8 4
+field WGPUBlendComponent operation 0 4
+field WGPUBlendComponent srcFactor 4 4
+field WGPUBlendState alpha 12 12
+field WGPUBlendState color 0 12
 field WGPUBufferDescriptor label 8 16
 field WGPUBufferDescriptor mappedAtCreation 40 4
 field WGPUBufferDescriptor nextInChain 0 8
@@ -62,6 +88,21 @@ field WGPUColor a 24 8
 field WGPUColor b 16 8
 field WGPUColor g 8 8
 field WGPUColor r 0 8
+field WGPUColorTargetState blend 16 8
+field WGPUColorTargetState format 8 4
+field WGPUColorTargetState nextInChain 0 8
+field WGPUColorTargetState writeMask 24 8
+field WGPUDepthStencilState depthBias 60 4
+field WGPUDepthStencilState depthBiasClamp 68 4
+field WGPUDepthStencilState depthBiasSlopeScale 64 4
+field WGPUDepthStencilState depthCompare 16 4
+field WGPUDepthStencilState depthWriteEnabled 12 4
+field WGPUDepthStencilState format 8 4
+field WGPUDepthStencilState nextInChain 0 8
+field WGPUDepthStencilState stencilBack 36 16
+field WGPUDepthStencilState stencilFront 20 16
+field WGPUDepthStencilState stencilReadMask 52 4
+field WGPUDepthStencilState stencilWriteMask 56 4
 field WGPUDeviceDescriptor defaultQueue 48 24
 field WGPUDeviceDescriptor deviceLostCallbackInfo 72 40
 field WGPUDeviceDescriptor label 8 16
@@ -78,6 +119,13 @@ field WGPUDeviceLostCallbackInfo userdata2 32 8
 field WGPUExtent3D depthOrArrayLayers 8 4
 field WGPUExtent3D height 4 4
 field WGPUExtent3D width 0 4
+field WGPUFragmentState constantCount 32 8
+field WGPUFragmentState constants 40 8
+field WGPUFragmentState entryPoint 16 16
+field WGPUFragmentState module 8 8
+field WGPUFragmentState nextInChain 0 8
+field WGPUFragmentState targetCount 48 8
+field WGPUFragmentState targets 56 8
 field WGPUInstanceDescriptor nextInChain 0 8
 field WGPUInstanceDescriptor requiredFeatureCount 8 8
 field WGPUInstanceDescriptor requiredFeatures 16 8
@@ -94,11 +142,21 @@ field WGPUInstanceExtras dxcPath 48 16
 field WGPUInstanceExtras flags 24 8
 field WGPUInstanceExtras glFenceBehaviour 40 4
 field WGPUInstanceExtras gles3MinorVersion 36 4
+field WGPUMultisampleState alphaToCoverageEnabled 16 4
+field WGPUMultisampleState count 8 4
+field WGPUMultisampleState mask 12 4
+field WGPUMultisampleState nextInChain 0 8
 field WGPUNativeDisplayHandle data 8 16
 field WGPUNativeDisplayHandle type 0 4
 field WGPUOrigin3D x 0 4
 field WGPUOrigin3D y 4 4
 field WGPUOrigin3D z 8 4
+field WGPUPrimitiveState cullMode 20 4
+field WGPUPrimitiveState frontFace 16 4
+field WGPUPrimitiveState nextInChain 0 8
+field WGPUPrimitiveState stripIndexFormat 12 4
+field WGPUPrimitiveState topology 8 4
+field WGPUPrimitiveState unclippedDepth 24 4
 field WGPUQueueDescriptor label 8 16
 field WGPUQueueDescriptor nextInChain 0 8
 field WGPUQueueWorkDoneCallbackInfo callback 16 8
@@ -120,6 +178,14 @@ field WGPURenderPassDescriptor label 8 16
 field WGPURenderPassDescriptor nextInChain 0 8
 field WGPURenderPassDescriptor occlusionQuerySet 48 8
 field WGPURenderPassDescriptor timestampWrites 56 8
+field WGPURenderPipelineDescriptor depthStencil 128 8
+field WGPURenderPipelineDescriptor fragment 160 8
+field WGPURenderPipelineDescriptor label 8 16
+field WGPURenderPipelineDescriptor layout 24 8
+field WGPURenderPipelineDescriptor multisample 136 24
+field WGPURenderPipelineDescriptor nextInChain 0 8
+field WGPURenderPipelineDescriptor primitive 96 32
+field WGPURenderPipelineDescriptor vertex 32 64
 field WGPURequestAdapterCallbackInfo callback 16 8
 field WGPURequestAdapterCallbackInfo mode 8 4
 field WGPURequestAdapterCallbackInfo nextInChain 0 8
@@ -136,6 +202,14 @@ field WGPURequestDeviceCallbackInfo mode 8 4
 field WGPURequestDeviceCallbackInfo nextInChain 0 8
 field WGPURequestDeviceCallbackInfo userdata1 24 8
 field WGPURequestDeviceCallbackInfo userdata2 32 8
+field WGPUShaderModuleDescriptor label 8 16
+field WGPUShaderModuleDescriptor nextInChain 0 8
+field WGPUShaderSourceWGSL chain 0 16
+field WGPUShaderSourceWGSL code 16 16
+field WGPUStencilFaceState compare 0 4
+field WGPUStencilFaceState depthFailOp 8 4
+field WGPUStencilFaceState failOp 4 4
+field WGPUStencilFaceState passOp 12 4
 field WGPUStringView data 0 8
 field WGPUStringView length 8 8
 field WGPUTexelCopyBufferInfo buffer 16 8
@@ -161,31 +235,61 @@ field WGPUUncapturedErrorCallbackInfo callback 8 8
 field WGPUUncapturedErrorCallbackInfo nextInChain 0 8
 field WGPUUncapturedErrorCallbackInfo userdata1 16 8
 field WGPUUncapturedErrorCallbackInfo userdata2 24 8
+field WGPUVertexAttribute format 8 4
+field WGPUVertexAttribute nextInChain 0 8
+field WGPUVertexAttribute offset 16 8
+field WGPUVertexAttribute shaderLocation 24 4
+field WGPUVertexBufferLayout arrayStride 16 8
+field WGPUVertexBufferLayout attributeCount 24 8
+field WGPUVertexBufferLayout attributes 32 8
+field WGPUVertexBufferLayout nextInChain 0 8
+field WGPUVertexBufferLayout stepMode 8 4
+field WGPUVertexState bufferCount 48 8
+field WGPUVertexState buffers 56 8
+field WGPUVertexState constantCount 32 8
+field WGPUVertexState constants 40 8
+field WGPUVertexState entryPoint 16 16
+field WGPUVertexState module 8 8
+field WGPUVertexState nextInChain 0 8
 struct WGPUAdapterInfo 96 8
+struct WGPUBlendComponent 12 4
+struct WGPUBlendState 24 4
 struct WGPUBufferDescriptor 48 8
 struct WGPUBufferMapCallbackInfo 40 8
 struct WGPUChainedStruct 16 8
 struct WGPUColor 32 8
+struct WGPUColorTargetState 32 8
+struct WGPUDepthStencilState 72 8
 struct WGPUDeviceDescriptor 144 8
 struct WGPUDeviceLostCallbackInfo 40 8
 struct WGPUExtent3D 12 4
+struct WGPUFragmentState 64 8
 struct WGPUInstanceDescriptor 32 8
 struct WGPUInstanceExtras 112 8
+struct WGPUMultisampleState 24 8
 struct WGPUNativeDisplayHandle 24 8
 struct WGPUOrigin3D 12 4
+struct WGPUPrimitiveState 32 8
 struct WGPUQueueDescriptor 24 8
 struct WGPUQueueWorkDoneCallbackInfo 40 8
 struct WGPURenderPassColorAttachment 72 8
 struct WGPURenderPassDescriptor 64 8
+struct WGPURenderPipelineDescriptor 168 8
 struct WGPURequestAdapterCallbackInfo 40 8
 struct WGPURequestAdapterOptions 32 8
 struct WGPURequestDeviceCallbackInfo 40 8
+struct WGPUShaderModuleDescriptor 24 8
+struct WGPUShaderSourceWGSL 32 8
+struct WGPUStencilFaceState 16 4
 struct WGPUStringView 16 8
 struct WGPUTexelCopyBufferInfo 24 8
 struct WGPUTexelCopyBufferLayout 16 8
 struct WGPUTexelCopyTextureInfo 32 8
 struct WGPUTextureDescriptor 80 8
 struct WGPUUncapturedErrorCallbackInfo 32 8
+struct WGPUVertexAttribute 32 8
+struct WGPUVertexBufferLayout 40 8
+struct WGPUVertexState 64 8
 type WGPUAdapter 8 8
 type WGPUBool 4 4
 type WGPUBuffer 8 8
@@ -197,6 +301,8 @@ type WGPUFuture 8 8
 type WGPUInstance 8 8
 type WGPUQueue 8 8
 type WGPURenderPassEncoder 8 8
+type WGPURenderPipeline 8 8
+type WGPUShaderModule 8 8
 type WGPUSurface 8 8
 type WGPUTexture 8 8
 type WGPUTextureView 8 8

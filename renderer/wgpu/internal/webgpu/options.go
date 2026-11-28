@@ -66,12 +66,38 @@ type BufferOptions struct {
 	Usage BufferUsage
 }
 
-// RenderPassOptions describes a pass that clears one color target and stores
-// what it draws.
+// RenderPassOptions describes a pass on one color target that stores what it
+// draws. It starts from Clear or, with Load, from what the target holds.
 type RenderPassOptions struct {
 	Label  string
 	Target TextureView
+	Load   bool
 	Clear  Color
+}
+
+// VertexAttribute is one field of a vertex as the shader reads it.
+type VertexAttribute struct {
+	Format   VertexFormat
+	Offset   uint64
+	Location uint32
+}
+
+// RenderPipelineOptions describes a pipeline that draws triangle lists, none
+// culled, from one vertex buffer stepped once an instance, and lays the
+// premultiplied color of the shader over the target. Its layout is the one the
+// shader implies.
+type RenderPipelineOptions struct {
+	Label         string
+	Module        ShaderModule
+	VertexEntry   string
+	FragmentEntry string
+	Stride        uint64
+	Attributes    []VertexAttribute
+	Format        TextureFormat
+	Samples       uint32
+	// Depth is the format of the depth attachment of the passes the pipeline
+	// draws in, which it neither tests nor writes. Zero means none.
+	Depth TextureFormat
 }
 
 // CopyRegion is the part of a texture, from its origin, that is copied into a

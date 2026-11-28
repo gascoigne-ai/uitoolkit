@@ -13,7 +13,7 @@
 | `desktop/*` | OS probes: display scale, key repeat, file chooser, system info, fonts |
 | `render`, `render/text`, `render/rendertest` | the renderer contract, a GPU-free font measurer, a recording fake and the golden suite every renderer passes |
 | `renderer/ebiten` | the Ebitengine renderer, its own module (package `ebitenrender`) |
-| `renderer/wgpu` | the wgpu renderer, its own module, built without cgo; so far only the bindings of wgpu-native (`internal/webgpu`) |
+| `renderer/wgpu` | the wgpu renderer (package `wgpurender`), its own module, built without cgo: the bindings of wgpu-native (`internal/webgpu`) and a canvas that draws fills, gradients, rounded shapes, borders and lines |
 | `examples` | the widget `showcase`, its own module |
 
 ```mermaid
@@ -25,12 +25,13 @@ flowchart LR
   core --> render
   view --> render
   ebiten["renderer/ebiten"] --> render
-  wgpu["renderer/wgpu"] --> native["wgpu-native, loaded at run time"]
+  wgpu["renderer/wgpu"] --> render
+  wgpu --> native["wgpu-native, loaded at run time"]
 ```
 
 ## Direction
 
-No package of the root module imports Ebitengine: `core`, `view`, `widget`, `markup` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `renderer/ebiten`. The wgpu renderer (`renderer/wgpu`: own FFI, no CGO) so far has only its bindings; the queue in `tasks/` continues until it draws and can be embedded in another wgpu program. Order and reasons are in the task files.
+No package of the root module imports Ebitengine: `core`, `view`, `widget`, `markup` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `renderer/ebiten`. The wgpu renderer (`renderer/wgpu`: own FFI, no CGO) so far draws only geometry on offscreens; the queue in `tasks/` continues with images, paths and text, until it can be embedded in another wgpu program. Order and reasons are in the task files.
 
 ## Where to change what
 
