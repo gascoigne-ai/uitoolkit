@@ -1,7 +1,7 @@
 status: todo
 kind: feature
 commit: feat(wgpu): fills, gradients, scissor and rounded SDF
-scope: renderer/wgpu/**,CLAUDE.md,.harness/architecture/toolkit.md,.harness/overview.md
+scope: renderer/wgpu/**,render/rendertest/**,CLAUDE.md,.harness/architecture/toolkit.md,.harness/overview.md
 not_before: 2026-11-25
 depends_on: 011z-tolerance-noise-floor
 
@@ -15,6 +15,7 @@ Goal: Implements `render.Canvas` for solid and gradient rects, `Sub` as a clampe
 - If one `{MaxDelta, MaxPixels}` tolerance cannot bound the measured differences tightly, a small separate task gives `rendertest.Tolerance` a noise floor before this one closes. A tolerance is never loosened just to pass.
 - The noise floor is added first (`011z`).
 - Rounded fills and ring outlines are a signed-distance field in the shader, as the goal says, not corner masks built on the CPU to match the reference. Their tolerance is agreed with the user before it is declared.
+- Rounded shapes are checked this way: the two rounded cells of the `sub-shapes` scene move into a new scene with its own Ebitengine golden (rendered on Linux amd64), so the other shapes stay tight; the rounded scenes run as their own `RunSuite` group with a measured, looser tolerance; tests against an analytic model carry the SDF's correctness.
 
 ## Model
 Model: a frame records a CPU command list; `End` encodes offscreen passes, then the main pass.
