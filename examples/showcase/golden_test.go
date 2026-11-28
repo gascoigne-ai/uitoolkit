@@ -176,8 +176,8 @@ func TestGolden(t *testing.T) {
 			diffPath := filepath.Join("testdata", "failed", taken.name+".diff.png")
 			writePNG(t, gotPath, got)
 			writePNG(t, diffPath, found.Diff)
-			t.Errorf("%d pixels differ, worst channel delta %d, first at %v; see %s and %s",
-				found.Pixels, found.Worst, found.First, gotPath, diffPath)
+			t.Errorf("%d pixels differ, %d beyond the noise floor %d, worst channel delta %d, first at %v; see %s and %s",
+				found.Pixels, found.Beyond(opened.Tolerance.NoiseFloor), opened.Tolerance.NoiseFloor, found.Worst, found.First, gotPath, diffPath)
 		})
 	}
 }

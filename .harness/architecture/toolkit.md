@@ -51,8 +51,9 @@ to, whole widgets, is the section goldens of `examples/showcase`, which share `T
   (rectangles, rounded shapes, lines), pictures and paths, or text; its doc comment names it. A
   renderer needs `NewFontSource`, `NewOffscreen`, `Clear`, `ReadPixels` and `FillRect` before any
   scene runs, and `Only` picks the scenes it is ready for.
-- **Passing.** A renderer declares a `Tolerance`: at most `MaxPixels` pixels may differ, each channel
-  by at most `MaxDelta`. A failing scene writes `<scene>.got.png` and `<scene>.diff.png` to its
+- **Passing.** A renderer declares a `Tolerance`: pixels whose channels differ by at most
+  `NoiseFloor` are not counted; of the rest at most `MaxPixels` may differ, each channel by at most
+  `MaxDelta`. A failing scene writes `<scene>.got.png` and `<scene>.diff.png` to its
   artifact directory; `go test -artifacts` keeps it.
 - **Goldens.** `testdata/golden/<scene>.png`, one for each scene and no other, embedded with the font
   (Liberation Sans, licence beside it), so a renderer in any module runs the suite. They are what

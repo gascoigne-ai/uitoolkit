@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added: `rendertest`: `Tolerance.NoiseFloor` ignores rounding noise; `Difference.Deltas` and `Beyond`.
 - Fixed: the Ebitengine renderer applied the alpha of a translucent color twice in `FillRectGradient`, `FillRoundRect` with rounded corners and `StrokeRoundRect`, so gradients, rounded fills and rounded outlines came out darker than `FillRect` paints the same color: `{120, 40, 10, 160}` showed as `{75, 25, 6, 160}`. Opaque colors and black are unchanged. A theme color picked by eye to make up for this now looks lighter.
 - Changed (behavior): a `Stack` keeps the margins of the children that do not float. Each fills the `Stack` less its margins and is measured at that width, and the `Stack` measures with them. Before, such a child filled the whole `Stack` and its margins were ignored. Children without margins lay out as before.
 - Changed (behavior): `Field` and `Area` restart the caret blink on typing, caret movement and focus; an app's `RestartsCaret` call still works and can go. An app that never called `RestartCaret` had a caret that never blinked; it now blinks after the first focus or edit; set `Caret.Steady` to keep it shown.

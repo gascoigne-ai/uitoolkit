@@ -132,6 +132,10 @@ func TestWriteGoldenRefusals(t *testing.T) {
 		_, _, err := planSuite(scenes, Tolerance{MaxDelta: 1}, []SuiteOption{WriteGoldens(t.TempDir())})
 		assertError(t, err, "tolerance")
 	})
+	t.Run("goldens are not written with a noise floor", func(t *testing.T) {
+		_, _, err := planSuite(scenes, Tolerance{NoiseFloor: 2}, []SuiteOption{WriteGoldens(t.TempDir())})
+		assertError(t, err, "tolerance")
+	})
 }
 
 func TestOnlyRejectsAnUnknownName(t *testing.T) {
@@ -179,10 +183,19 @@ func TestCheckSceneReportsAndKeepsTheFailure(t *testing.T) {
 			t.Errorf("wrote %v", entries)
 		}
 	})
+	t.Run("within the noise floor nothing is written", func(t *testing.T) {
+		dir := t.TempDir()
+		if err := checkScene("mark", got, opaquePicture(), Tolerance{NoiseFloor: 7}, dir); err != nil {
+			t.Fatal(err)
+		}
+		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+			t.Errorf("wrote %v", entries)
+		}
+	})
 	t.Run("beyond it", func(t *testing.T) {
 		dir := t.TempDir()
 		err := checkScene("mark", got, opaquePicture(), Tolerance{}, dir)
-		assertError(t, err, "1 pixels differ", "delta 7", "(9,4)", "mark.got.png", "mark.diff.png")
+		assertError(t, err, "1 pixels differ", "1 beyond the noise floor 0", "delta 7", "(9,4)", "mark.got.png", "mark.diff.png")
 		for _, name := range []string{"mark.got.png", "mark.diff.png"} {
 			if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 				t.Error(err)

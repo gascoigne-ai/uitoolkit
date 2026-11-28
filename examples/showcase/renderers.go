@@ -22,7 +22,7 @@ const (
 
 // backend is what one renderer gives the showcase: the device that makes its
 // fonts and images, the input of a tick, the window loop, and how far its
-// pixels may differ from a golden.
+// pixels may differ from a golden, including the noise floor it ignores.
 type backend struct {
 	Device    render.Device
 	ReadInput func() render.InputState

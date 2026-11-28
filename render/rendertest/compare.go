@@ -6,12 +6,18 @@ import (
 	"image/color"
 )
 
-// Tolerance is what a golden comparison forgives: at most MaxPixels pixels
-// may differ, each channel by at most MaxDelta. The zero value requires equal
+// Tolerance is what a golden comparison forgives. A pixel whose channels all
+// differ by at most NoiseFloor is rounding noise and not counted. Of the rest,
+// at most MaxPixels may differ, each channel by at most MaxDelta. A MaxDelta
+// below NoiseFloor forgives no counted pixel. The zero value requires equal
 // pictures.
 type Tolerance struct {
 	MaxDelta  uint8
 	MaxPixels int
+	// NoiseFloor is the largest channel gap that counts as noise, so that a
+	// renderer that rounds blends by 1 or 2 everywhere can be held tightly on
+	// the rest.
+	NoiseFloor uint8
 }
 
 // Difference is how far apart two pictures are.
@@ -20,9 +26,20 @@ type Difference struct {
 	Pixels int
 	// Worst is the largest difference of one channel.
 	Worst uint8
-	// First is the first differing pixel in row order; it means nothing when
-	// Pixels is 0.
+	// First is the first pixel that differs at all, noise included, in row
+	// order; it means nothing when Pixels is 0.
 	First image.Point
+	// Deltas counts pixels by their largest channel gap; Deltas[0] counts the
+	// equal ones. Compare fills it so that Within can apply any floor without
+	// comparing again. A hand-built Difference without it acts as if no pixel
+	// were noise.
+	//
+	// It is a fixed array with a bin for every gap of 8 bits. Rejected: giving
+	// Compare the tolerance, which merges measuring with judging; and scanning
+	// Diff again, which cannot work, as red on black loses the gap. Revisit
+	// for a floor per channel, for spatial rules or for channels wider than 8
+	// bits.
+	Deltas [256]int
 	// Diff shows the differing pixels in red on black.
 	Diff *image.RGBA
 }
@@ -45,6 +62,7 @@ func Compare(got, want *image.RGBA) (Difference, error) {
 
 // add counts the pixel at point, whose channels differ by at most delta.
 func (d *Difference) add(point image.Point, delta uint8) {
+	d.Deltas[delta]++
 	if delta == 0 {
 		d.Diff.SetRGBA(point.X, point.Y, color.RGBA{A: 255})
 		return
@@ -63,7 +81,20 @@ func channelGap(got, want color.RGBA) uint8 {
 	return max(gap(got.R, want.R), gap(got.G, want.G), gap(got.B, want.B), gap(got.A, want.A))
 }
 
-// Within reports whether tolerance forgives the difference.
+// Beyond is how many pixels differ by more than floor in some channel;
+// Beyond(0) is Pixels.
+func (d Difference) Beyond(floor uint8) int {
+	beyond := d.Pixels
+	// gap is an int: a uint8 would never pass a floor of 255.
+	for gap := 1; gap <= int(floor); gap++ {
+		beyond -= d.Deltas[gap]
+	}
+	return max(0, beyond)
+}
+
+// Within reports whether tolerance forgives the difference: no pixel is beyond
+// the noise floor, or few enough are, each within MaxDelta.
 func (d Difference) Within(tolerance Tolerance) bool {
-	return d.Pixels == 0 || (d.Pixels <= tolerance.MaxPixels && d.Worst <= tolerance.MaxDelta)
+	counted := d.Beyond(tolerance.NoiseFloor)
+	return counted == 0 || (counted <= tolerance.MaxPixels && d.Worst <= tolerance.MaxDelta)
 }

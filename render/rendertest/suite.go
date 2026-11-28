@@ -264,6 +264,6 @@ func checkScene(name string, got, want *image.RGBA, tolerance Tolerance, artifac
 	if err := errors.Join(writePicture(gotPath, got), writePicture(diffPath, found.Diff)); err != nil {
 		return err
 	}
-	return fmt.Errorf("%d pixels differ, worst channel delta %d, first at %v; see %s and %s (go test -artifacts keeps them)",
-		found.Pixels, found.Worst, found.First, gotPath, diffPath)
+	return fmt.Errorf("%d pixels differ, %d beyond the noise floor %d, worst channel delta %d, first at %v; see %s and %s (go test -artifacts keeps them)",
+		found.Pixels, found.Beyond(tolerance.NoiseFloor), tolerance.NoiseFloor, found.Worst, found.First, gotPath, diffPath)
 }
