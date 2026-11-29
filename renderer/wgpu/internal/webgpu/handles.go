@@ -29,6 +29,12 @@ type (
 	Surface uintptr
 	// ShaderModule is a WGPUShaderModule.
 	ShaderModule uintptr
+	// BindGroup is a WGPUBindGroup.
+	BindGroup uintptr
+	// BindGroupLayout is a WGPUBindGroupLayout.
+	BindGroupLayout uintptr
+	// PipelineLayout is a WGPUPipelineLayout.
+	PipelineLayout uintptr
 	// RenderPipeline is a WGPURenderPipeline.
 	RenderPipeline uintptr
 )

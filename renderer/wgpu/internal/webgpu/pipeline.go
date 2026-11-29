@@ -51,7 +51,8 @@ func (library *Library) CreateRenderPipeline(device Device, options RenderPipeli
 	frame.pin(fragment)
 
 	descriptor := &renderPipelineDescriptor{
-		Label: frame.stringView(options.Label),
+		Label:  frame.stringView(options.Label),
+		Layout: uintptr(options.Layout),
 		Vertex: vertexState{
 			Module:      options.Module,
 			EntryPoint:  frame.stringView(options.VertexEntry),

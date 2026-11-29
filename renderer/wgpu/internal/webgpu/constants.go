@@ -41,6 +41,8 @@ type TextureUsage uint64
 // The texture usages.
 const (
 	TextureUsageCopySrc          TextureUsage = 1 << 0
+	TextureUsageCopyDst          TextureUsage = 1 << 1
+	TextureUsageTextureBinding   TextureUsage = 1 << 2
 	TextureUsageRenderAttachment TextureUsage = 1 << 4
 )
 
@@ -59,6 +61,8 @@ type TextureFormat uint32
 
 // The texture formats. The 8-bit color ones are four bytes a pixel.
 const (
+	// TextureFormatR8Unorm is one channel of one byte.
+	TextureFormatR8Unorm TextureFormat = 1
 	// TextureFormatRGBA8Unorm has red first.
 	TextureFormatRGBA8Unorm     TextureFormat = 22
 	TextureFormatRGBA8UnormSrgb TextureFormat = 23
@@ -100,6 +104,9 @@ const (
 	optionalBoolFalse              uint32 = 0
 	storeOpStore                   uint32 = 1
 	depthSliceUndefined            uint32 = 1<<32 - 1
+	shaderStageFragment            uint64 = 2
+	textureSampleTypeFloat         uint32 = 2
+	textureViewDimension2D         uint32 = 2
 	mapModeRead                    uint64 = 1
 
 	statusSuccess         uint32 = 1

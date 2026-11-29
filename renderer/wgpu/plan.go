@@ -189,3 +189,79 @@ func quadOf(bounds render.Box, clip image.Rectangle, size image.Point) ([4]float
 	down := func(edge float64) float32 { return float32(1 - 2*edge/float64(size.Y)) }
 	return [4]float32{across(x0), down(y0), across(x1), down(y1)}, true
 }
+
+// pictured is an instance of programPicture that covers box.
+func pictured(kind shape, box [4]float32, params [4]float32, clr color.RGBA) instance {
+	return instance{box: box, params: params, top: packColor(clr), kind: kindOf(kind, aaCentre, 0, false)}
+}
+
+// tie is how far an edge of a picture that lies on a pixel centre is moved.
+const tie = 1.0 / 1024
+
+// pictureEdge is where an edge of a picture or a mask is drawn. One that lies on
+// a pixel centre is taken as just past it, as the reference decides such a tie:
+// the centre on a left or top edge is outside, the one on a right or bottom edge
+// inside, and each pixel takes the texel before the boundary it lies on.
+func pictureEdge(at float64) float32 {
+	if at-math.Floor(at) == 0.5 {
+		at += tie
+	}
+	return float32(at)
+}
+
+// pictureBox is the box of a picture width by height pixels at left, top.
+func pictureBox(left, top, width, height float64) [4]float32 {
+	return [4]float32{pictureEdge(left), pictureEdge(top), pictureEdge(left + width), pictureEdge(top + height)}
+}
+
+// linearEdge is where the reference draws an edge of a picture it samples
+// linearly: not where it lies, but moved to 0, 5, 11 or 16 sixteenths of its
+// pixel, from below 3 sixteenths, below 8, below 13 and above. So a picture
+// drawn at its own size a quarter of a pixel off is blended 11 to 5, and one an
+// eighth off is copied. Measured on renderer/ebiten under Xvfb and Mesa at every
+// 64th of a pixel (pictures_test.go has what it drew); why it is so was not
+// looked into. It is copied because a program that changes renderers then sees
+// the same picture; true positions would be this function left out, and a limit
+// of its own for draw-image.
+func linearEdge(at float64) float32 {
+	pixel := math.Floor(at)
+	switch part := at - pixel; {
+	case part < 3.0/16:
+		return float32(pixel)
+	case part < 8.0/16:
+		return float32(pixel + 5.0/16)
+	case part < 13.0/16:
+		return float32(pixel + 11.0/16)
+	}
+	return float32(pixel + 1)
+}
+
+// planImage is a picture of size scaled into a box at left, top, over which its
+// texels are spread evenly. A nearest picture is drawn where it lies; a linear
+// one has each edge of its box moved by linearEdge. The params are the texels a
+// pixel along each axis, which the shader multiplies by: WGSL rounds a product
+// exactly and a quotient only closely.
+func planImage(size image.Point, left, top, scale float64, filter render.Filter) (instance, bool) {
+	inverse := float32(1 / scale)
+	if !(scale > 0 && inverse > 0) || inverse > math.MaxFloat32 {
+		return instance{}, false
+	}
+	width, height := float64(size.X)*scale, float64(size.Y)*scale
+	box := pictureBox(left, top, width, height)
+	across, down := inverse, inverse
+	if filter == render.FilterLinear {
+		box = [4]float32{linearEdge(left), linearEdge(top), linearEdge(left + width), linearEdge(top + height)}
+		// A picture so small that its edges meet covers no pixel.
+		if !(box[2] > box[0] && box[3] > box[1]) {
+			return instance{}, false
+		}
+		across, down = float32(size.X)/(box[2]-box[0]), float32(size.Y)/(box[3]-box[1])
+	}
+	return pictured(shapeImage, box, [4]float32{across, down, float32(filter)}, color.RGBA{}), true
+}
+
+// planMask is clr through a mask of size at left, top.
+func planMask(size image.Point, left, top float64, clr color.RGBA) (instance, bool) {
+	box := pictureBox(left, top, float64(size.X), float64(size.Y))
+	return pictured(shapeMask, box, [4]float32{}, clr), clr != (color.RGBA{})
+}

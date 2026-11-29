@@ -21,6 +21,15 @@ const (
 	shapeRoundFill
 	// shapeRing is a rounded outline: a shapeRoundFill less the one inside it.
 	shapeRing
+	// The shapes of programPicture, as numbered in shaders/pictures.wgsl. Each
+	// covers the pixels whose centres its box holds.
+	// shapeImage is a texture scaled into the box.
+	shapeImage
+	// shapeMask is the color through the alpha of a texture, a texel a pixel.
+	shapeMask
+	// shapePathMask is the color times the coverage of a path mask, a texel a
+	// pixel.
+	shapePathMask
 )
 
 // aaRule is how a pixel is covered. The goldens hold Ebitengine's
@@ -72,7 +81,9 @@ type instance struct {
 	// line has its first two corners here and the other two in params.
 	box [4]float32
 	// params are, of the other shapes: the radius of the rounded corners,
-	// nothing, the width of the edges of a frame or a ring, and nothing.
+	// nothing, the width of the edges of a frame or a ring, and nothing. Of a
+	// shapeImage they are the texels a pixel across and down, and its
+	// render.Filter.
 	params [4]float32
 	// top and bottom are premultiplied colors, red in the lowest byte.
 	top, bottom uint32

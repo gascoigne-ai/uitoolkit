@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
+	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 )
 
@@ -19,6 +20,8 @@ func TestPipelinesCreateWithoutErrors(t *testing.T) {
 		{format: webgpu.TextureFormatBGRA8Unorm, samples: 4},
 		{format: webgpu.TextureFormatBGRA8Unorm, samples: 4, depth: webgpu.TextureFormatDepth24Plus},
 		{format: webgpu.TextureFormatRGBA8Unorm, samples: 1, depth: webgpu.TextureFormatDepth32Float},
+		{program: programPicture, format: webgpu.TextureFormatRGBA8Unorm, samples: 1},
+		{program: programPicture, format: webgpu.TextureFormatBGRA8Unorm, samples: 4, depth: webgpu.TextureFormatDepth24Plus},
 	}
 	for _, key := range keys {
 		if made, err := device.pipelines.get(device.port, key); err != nil || made == 0 {
@@ -201,12 +204,53 @@ func coverageShapes(canvas render.Canvas) []func() {
 	return shapes
 }
 
+// pictureShapes draws a call of each kind that samples a texture, on a
+// transparent surface, with images of the canvas's device.
+func pictureShapes(device render.Device, canvas render.Canvas) []func() {
+	colors := image.NewRGBA(image.Rect(0, 0, 5, 4))
+	for y := range 4 {
+		for x := range 5 {
+			alpha := uint8(255 - 40*y)
+			colors.SetRGBA(x, y, color.RGBA{uint8(x * int(alpha) / 4), uint8(y * int(alpha) / 3), alpha / 2, alpha})
+		}
+	}
+	img := device.NewImage(colors)
+	aside := device.NewOffscreen(20, 12)
+	aside.FillRectGradient(render.Box{X1: 20, Y1: 12}, color.RGBA{200, 40, 0, 220}, color.RGBA{0, 40, 90, 128})
+	tint := color.RGBA{120, 40, 10, 160}
+	var star render.Path
+	star.MoveTo(60, 5.5)
+	star.LineTo(80.25, 80)
+	star.LineTo(12, 30.75)
+	star.LineTo(112, 31)
+	star.CubicTo(90, 90, 20, 95, 40, 80)
+	stroke := render.Stroke{Width: 7.5, Cap: render.LineCapRound, Join: render.LineJoinMiter, MiterLimit: 4}
+	return []func(){
+		func() { canvas.DrawImage(img, 3, 4, 2.5, render.FilterNearest) },
+		func() { canvas.DrawImage(img, 7.5, 9.5, 13, render.FilterNearest) },
+		func() { canvas.DrawImage(img, 7.3, 9.8, 13.7, render.FilterLinear) },
+		func() { canvas.DrawImage(img, 20.25, 10.75, 1, render.FilterLinear) },
+		func() { canvas.DrawImage(aside, 30.5, 40.25, 0.5, render.FilterLinear) },
+		func() { canvas.DrawImage(img, -7, 88, 5, render.FilterNearest) },
+		func() { canvas.DrawMask(img, 3.5, 4.25, tint) },
+		func() { canvas.DrawMask(aside, 100, 60, tint) },
+		func() { canvas.FillPath(&star, tint) },
+		func() { canvas.StrokePath(&star, stroke, tint) },
+		func() { canvas.Sub(image.Rect(30, 20, 70, 60)).StrokePath(&star, stroke, opaque) },
+		// A mask long enough to need the rasteriser's other side to be the
+		// padded one.
+		func() { canvas.StrokeLine(0, 0, 1, 1, 1, tint); canvas.FillPath(square(1.5, 1.5, 90), tint) },
+	}
+}
+
 // The shader and the sample model in Go shade alike: what then differs from a
 // golden is how the GPU blends, not what the shader covers.
 func TestGPUMatchesTheModel(t *testing.T) {
-	native := openDevice(t).NewOffscreen(128, 96)
-	model := newDeviceOn(newCPUGPU(), deviceOptions{}).NewOffscreen(128, 96)
-	nativeShapes, modelShapes := coverageShapes(native), coverageShapes(model)
+	nativeDevice, modelDevice := openDevice(t), newDeviceOn(newCPUGPU(), deviceOptions{})
+	native := nativeDevice.NewOffscreen(128, 96)
+	model := modelDevice.NewOffscreen(128, 96)
+	nativeShapes := append(coverageShapes(native), pictureShapes(nativeDevice, native)...)
+	modelShapes := append(coverageShapes(model), pictureShapes(modelDevice, model)...)
 	for i := range nativeShapes {
 		native.Clear()
 		model.Clear()
@@ -225,4 +269,22 @@ func TestGPUMatchesTheModel(t *testing.T) {
 			t.Errorf("shape %d: byte %d of pixel %d,%d is %d, the model %d", i, at%4, at/4%128, at/4/128, got.Pix[at], want.Pix[at])
 		}
 	}
+	// The scenes of pictures and paths too: what a golden then differs by is
+	// what the model does, not what a GPU makes of it.
+	for _, name := range pictureScenes {
+		got, _ := drawnAndGolden(t, nativeDevice, name)
+		want, _ := drawnAndGolden(t, modelDevice, name)
+		found, err := rendertest.Compare(got, want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found.Worst > 1 {
+			t.Errorf("%s: %d pixels are more than 1 from the model, worst %d, first differing %v", name, found.Beyond(1), found.Worst, found.First)
+		}
+	}
+}
+
+// The snapshot on a real GPU, with an offscreen standing in for a window.
+func TestAnOffscreenShowsWhatItHeldWhenItWasDrawn(t *testing.T) {
+	drawsWhatItHeld(t, openDevice(t))
 }

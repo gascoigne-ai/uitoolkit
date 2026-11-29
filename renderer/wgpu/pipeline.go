@@ -6,9 +6,22 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 )
 
-// pipelineKey is what a render pipeline depends on: the format and sample count
-// of the color target, and the format of the depth attachment, zero for none.
+// program is the shader a pipeline runs.
+type program uint8
+
+const (
+	// programGeometry covers shapes by their own geometry
+	// (shaders/geometry.wgsl).
+	programGeometry program = iota
+	// programPicture samples one texture (shaders/pictures.wgsl).
+	programPicture
+)
+
+// pipelineKey is what a render pipeline depends on: its program, the format and
+// sample count of the color target, and the format of the depth attachment, zero
+// for none.
 type pipelineKey struct {
+	program program
 	format  webgpu.TextureFormat
 	samples uint32
 	depth   webgpu.TextureFormat

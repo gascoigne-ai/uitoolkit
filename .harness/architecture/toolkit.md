@@ -137,20 +137,28 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
 
 `renderer/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/renderer/wgpu` (package
 `wgpurender`) and builds with `CGO_ENABLED=0`. It draws solid and gradient rects, rounded fills,
-rect and rounded outlines, lines and clips on offscreens. `FillPath`, `StrokePath`, `DrawImage`,
-`DrawMask`, `NewImage` and `DrawText` panic, naming the task that brings them, and nothing exported
-makes a `Device` yet. What each directory may import beside the standard library is a table,
-`TestModuleImportsFollowThePerDirectoryTable`: the root package `internal/webgpu`, `render` and
-`render/text` (its tests also `render/rendertest` and `internal/webgputest`), `internal/webgpu`
-purego, `internal/webgputest` `internal/webgpu`. Until the toolkit has a tag, `go.mod` replaces its
-zero pseudo-version with `../..`.
+rect and rounded outlines, lines, filled and stroked paths, images, masks, offscreens and clips on
+offscreens. `DrawText` panics, naming the task that brings it, and nothing exported makes a `Device`
+yet. What each directory may import beside the standard library is a table,
+`TestModuleImportsFollowThePerDirectoryTable`:
+
+| directory | may import |
+|---|---|
+| the root package | `internal/webgpu`, `internal/pathmask`, `render`, `render/text` (its tests also `render/rendertest`, `internal/webgputest`) |
+| `internal/pathmask` | `render`, `golang.org/x/image/vector` |
+| `internal/webgpu` | purego |
+| `internal/webgputest` | `internal/webgpu` |
+
+`golang.org/x/image/vector` uses `golang.org/x/sys/cpu` on amd64, so `go.mod` requires that
+indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-version with `../..`.
 
 ### The renderer
 
 - **Frame.** A canvas records instances in a command list on the CPU. A submit encodes the offscreen
-  passes in record order and then at most one main pass (on the view a frame ends on), whatever
+  passes (and the copies among them) in record order and then at most one main pass (on the view a frame ends on), whatever
   order the calls came in. Consecutive calls on one offscreen share a pass; another offscreen or
-  `Clear` starts one. `beginFrame` and `endFrame` are unexported until the embedding API;
+  `Clear` starts one. A pass is a list of runs: consecutive instances with one program (geometry or
+  picture) and one texture, so paint order is kept. `beginFrame` and `endFrame` are unexported until the embedding API;
   `ReadPixels` submits the offscreen passes alone and leaves the main pass pending.
 - **Buffer.** One instance buffer, written once a submit. In an open frame each write is appended;
   outside one it starts at zero. When it is too small a new one of the next power of two takes its
@@ -161,10 +169,23 @@ zero pseudo-version with `../..`.
 - **Errors.** The device's errors are read before every `Submit`, since wgpu-native aborts on commands
   that failed to encode. `ReadPixels` panics with them; ending a frame returns them.
 - **Targets.** No target is sRGB (`beginFrame` refuses one; offscreens are `RGBA8Unorm`), because
-  the reference blends in gamma space. Pipelines are keyed by color format, sample count and depth
-  format. Each instance is a quad; blending is premultiplied source-over.
+  the reference blends in gamma space. Pipelines are keyed by program, color format, sample count
+  and depth format. Each instance is a quad; blending is premultiplied source-over.
 - **Clipping.** There is no scissor: each quad is a rectangle of whole pixels cut to the canvas's
   clip on the CPU, so a `Sub` never ends a batch.
+- **Textures.** `NewImage` copies its source into a premultiplied RGBA8 texture of its own, at most
+  8192 a side. `render.Image` has no `Release`, so a cleanup of the garbage collector hands the
+  texture to the next submit; a recorded run keeps its picture alive. An image of another renderer
+  or `Device` panics, as does an offscreen drawn on itself.
+- **Snapshots.** The main pass runs after every offscreen pass. An offscreen the open frame's main
+  target has sampled is therefore copied aside before it is drawn into or cleared again, and the
+  recorded main runs sample the copy. One is made for each such write after a sample, and released
+  when the frame ends. Splitting the main pass was rejected (task 015 draws inside the host's pass),
+  and so was a panic (the program is valid).
+- **Device loss.** One `Device` draws on one GPU device. When a submit (or the making of a texture)
+  reports its loss, the path cache, with its bind groups, and the pipelines are dropped, draws record
+  nothing, and every later submit and `endFrame` fails with `errDeviceLost`. The pinned release was
+  never seen to report a loss, so only the fake port tries this.
 - **Boundary.** `gpu` (`gpu.go`) is the port to wgpu-native; `gpu_webgpu.go` is its adapter. The
   tests have two more implementations: a recording fake for the frame, and `model_test.go`, which
   shades the instances in Go.
@@ -173,8 +194,64 @@ zero pseudo-version with `../..`.
 |---|---|---|---|---|
 | offscreen passes | appended in record order, scanned once a submit | slice | map by target: loses the order | over about 100 passes a frame |
 | instances | appended per call, uploaded whole | a slice of offscreen ones and one of main ones | a slice per pass; one mixed list (the main range would not be contiguous) | over 1M instances, or an upload over 1 ms |
-| pipelines | looked up per pass; a few keys | map, no eviction | slice scan | a host that keeps changing formats |
+| runs of a pass | appended in record order | slice | sorting by texture: changes the paint order | over about 500 bind switches a frame (then an atlas, shared with text) |
+| pipelines | looked up per run; a few keys | map, no eviction | slice scan | a host that keeps changing formats |
+| bind groups | one for each texture | a field of what owns the texture | a map by view | never |
+| path masks | looked up per path call, added on a miss | map by the bytes of what a mask is made of, dropped whole at 256 entries or 8 Mi texels | LRU: more code, and no thrash measured | a steady state drops it more than once a minute, or hits fall under 90% |
+| snapshots | made at a write after a main sample, gone with the frame | copy entries among the offscreen passes, and deferred releases | splitting the main pass; a panic | over about 8 a frame |
+| collected images | appended by cleanups, taken by each submit | slice under a mutex | releasing in the cleanup: another goroutine, and a recorded pass may name it | it grows past a frame's worth |
 | deferred releases | appended, drained after a submit | slice | releasing at once | it grows past a frame's releases |
+
+### Images and masks
+
+`shaders/pictures.wgsl` has no sampler: it loads texels and blends them itself, so Metal, lavapipe
+and the Go model sample alike (the GPU stays within 1 of the model). A call covers the pixels whose
+centres its box holds. `FilterNearest` takes the texel under the centre, in the box as it lies; an
+edge exactly on a centre is taken as just past it, on both axes, so that the left or top centre is
+out, the right or bottom one in, and a pixel takes the texel before a boundary it lies on. That
+matches the goldens; a probe suggests that at scales such as 1.3 the reference picks other texels at
+some positions, which was not looked into.
+`DrawMask` is the color times the mask's alpha, sampled the same way. A `DrawImage` whose scale is
+not a positive finite number draws nothing (the reference mirrors at a negative one; the toolkit
+passes none).
+
+`FilterLinear` is bilinear, transparent beyond the picture, so edges fade; but over a box whose
+edges are each moved to 0, 5, 11 or 16 sixteenths of their pixel (`linearEdge`; the steps change at
+3, 8 and 13 sixteenths), the texels spread evenly over it. That is how the reference draws, measured
+under Xvfb and Mesa at every 64th of a pixel: at scales 1 to 3.125 no probed pixel is more than 2
+from it, at scale 5 12 of 512 draws have one; why was not looked into. It is copied so that a change
+of renderer changes no picture: with true positions `draw-image` has 298 pixels beyond the floor,
+worst 39. Both rules are the reference's on its goldens' platform only.
+
+### Paths
+
+- **Mask.** `internal/pathmask` makes the coverage of a fill or stroke, one byte a pixel, over the
+  pixels the outline touches inside the clip. The renderer uploads it to an R8 texture and the shader
+  multiplies the color by it, so a translucent stroke is blended once. The path is first moved by the
+  whole pixel at the top left of its bounds.
+- **Outline.** Cubics are halved until their control points lie within 1/16 px of the chord (the
+  segment, not its line), at most 16 times. The stroker is our own: one polygon out and back for an
+  open contour with its caps, two rings for a closed one. The inner side of a corner goes through the
+  vertex, so every piece winds one way: no seams and no holes. A miter is compared with
+  `MiterLimit` in float32. A turn right back is flat for miter and bevel and a half circle for round.
+  Arcs are within 1/16 px. A contour of one point draws nothing.
+- **Rasteriser.** `golang.org/x/image/vector`, which closes no contour by itself and fills
+  `min(|signed area|, 1)`: non-zero inside, but an edge pixel where two pieces overlap (inner
+  corners, segments shorter than the width, a path that crosses or turns back on itself) is covered
+  too much. Two things are worked around:
+  - It is always given a side past 512 px, the longer of the window's. Up to there it takes a fixed
+    point whose error in x adds up row by row: 11/255 over 24 rows, 44 over 96, 212 over 500
+    (`TestLongSlopedEdgesStayWhereTheyAre`). The buffer so has 513 times the shorter side.
+  - It gets lines only, each cut to the window. It walks every row and column an edge spans, in or
+    out of its bounds, and `CubeTo` has no bound on its chords, so far coordinates would hang it.
+- **Untrusted paths.** More than 2^18 segments, or flattened and outline points, draw nothing; a
+  contour that is not finite is dropped. `FuzzStrokeAndMask` holds this.
+- **Cache.** The key is the moved segments, the stroke and the window (the bounds of the control
+  points grown by the stroke's reach, cut to the clip), not the color. So a path drawn again, in
+  another color or moved by whole pixels (when its float32 coordinates move exactly) is a hit, which
+  allocates nothing. A mask over 2048 a side or 1 Mi texels, or with a key over 64 KiB, is made for
+  one call.
+- **Not done.** One texture a mask (an atlas comes with text), and the overlap excess above.
 
 ### Coverage: the reference's sampling, and a distance for rounded shapes
 
@@ -222,6 +299,23 @@ outlines are instead a signed distance field in the shader. `model_test.go` says
 
   All of them lie on rounded corners or straight edges between pixels. That is loose, so
   `round_test.go` holds rounded shapes to an analytic model pixel by pixel and by area.
+
+  `draw-image` and `draw-mask` have no pixel beyond the floor either. The other scenes of pictures
+  and paths are held to the most measured on either platform, with no margin (approved by the user).
+  Their pixels beyond the floor are anti-aliased edges of paths, but for 7 and 9 pixels (Metal,
+  lavapipe; worst 10) of `offscreen`, on shape edges inside its linear draw at half size, which the
+  renderer does not sample as the reference does:
+
+  | scene | pixels beyond the floor | worst step |
+  |---|---|---|
+  | `fill-path` | 458 | 36 |
+  | `stroke-path-caps` | 752 | 34 |
+  | `stroke-path-joins` | 744 | 28 |
+  | `offscreen` | 120 | 32 |
+  | `sub-pictures` | 266 | 33 |
+
+  `TestPicturesDifferOnlyOnTheEdgesOfPaths` holds every other pixel to the floor, the insides of
+  paths included. The coverage of paths is carried by the analytic tests of `internal/pathmask`.
   `go test -v -run SuiteDifferences` logs each scene; with `-artifacts` it keeps the pictures and
   their differences.
 

@@ -42,23 +42,67 @@ type target struct {
 	view    webgpu.TextureView
 	format  webgpu.TextureFormat
 	size    image.Point
+	// sampled is what draws an offscreen as an image, made the first time one
+	// is asked for.
+	sampled *source
+	// mainSampled is whether the main pass of the open frame samples the
+	// offscreen as it is now. That pass runs after every offscreen pass, so
+	// what it samples is copied aside before the offscreen is written again.
+	mainSampled bool
 }
 
-// pass draws the instances first to first+count of its list on one target.
+// source is a texture that instances of programPicture sample: a picture, a
+// path mask, an offscreen or a snapshot of one.
+type source struct {
+	bind webgpu.BindGroup
+	// target is the offscreen the texture is, and nil for a texture that
+	// nothing draws on.
+	target *target
+}
+
+// run is consecutive instances of one pass that need no change of pipeline or
+// texture.
+type run struct {
+	program program
+	// source is nil for programGeometry.
+	source *source
+	count  uint32
+}
+
+// appendRun adds one instance to runs, in the last run when it fits there, so
+// that paint order is kept.
+func appendRun(runs []run, from *source) []run {
+	wanted := run{program: programGeometry, source: from}
+	if from != nil {
+		wanted.program = programPicture
+	}
+	if last := len(runs) - 1; last < 0 || runs[last].source != from {
+		runs = append(runs, wanted)
+	}
+	runs[len(runs)-1].count++
+	return runs
+}
+
+// pass draws its runs on one target with the instances of its list from first
+// on. With copy set it is no render pass but a copy into a snapshot, and has no
+// target.
 type pass struct {
-	target       *target
-	load         loadOp
-	first, count uint32
+	target *target
+	load   loadOp
+	first  uint32
+	runs   []run
+	copy   *textureCopy
 }
 
 // frame is the commands recorded since the last submit. It is encoded as the
-// offscreen passes in the order they were recorded and then the one main pass,
-// whatever order the operations of the two came in.
+// offscreen passes and the copies among them in the order they were recorded and
+// then the one main pass, whatever order the operations of the two came in.
 type frame struct {
 	offscreenPasses    []pass
 	offscreenInstances []instance
 	// main is the target of the open frame; nil when no frame is open.
 	main          *target
+	mainRuns      []run
 	mainInstances []instance
 	// cursor is where in the instance buffer the next encode writes. Within an
 	// open frame it only advances, so what commands not yet submitted may read
@@ -66,17 +110,22 @@ type frame struct {
 	cursor uint64
 }
 
-// record adds one instance on a target; consecutive ones on a target share a
-// pass.
-func (frame *frame) record(on *target, one instance) {
+// record adds one instance on a target, which samples from when that is not
+// nil; consecutive ones on a target share a pass.
+func (frame *frame) record(on *target, one instance, from *source) {
 	if on.kind == targetMain {
+		if from != nil && from.target != nil {
+			from.target.mainSampled = true
+		}
+		frame.mainRuns = appendRun(frame.mainRuns, from)
 		frame.mainInstances = append(frame.mainInstances, one)
 		return
 	}
 	if last := len(frame.offscreenPasses) - 1; last < 0 || frame.offscreenPasses[last].target != on {
 		frame.offscreenPasses = append(frame.offscreenPasses, pass{target: on, first: uint32(len(frame.offscreenInstances))})
 	}
-	frame.offscreenPasses[len(frame.offscreenPasses)-1].count++
+	current := &frame.offscreenPasses[len(frame.offscreenPasses)-1]
+	current.runs = appendRun(current.runs, from)
 	frame.offscreenInstances = append(frame.offscreenInstances, one)
 }
 
@@ -85,12 +134,48 @@ func (frame *frame) record(on *target, one instance) {
 func (frame *frame) clear(on *target) {
 	if last := len(frame.offscreenPasses) - 1; last >= 0 {
 		before := frame.offscreenPasses[last]
-		if before.target == on && before.load == loadClear && before.count == 0 {
+		if before.target == on && before.load == loadClear && len(before.runs) == 0 {
 			return
 		}
 	}
 	first := uint32(len(frame.offscreenInstances))
 	frame.offscreenPasses = append(frame.offscreenPasses, pass{target: on, load: loadClear, first: first})
+}
+
+// snapshot copies what an offscreen holds into a texture of its own and has the
+// main pass sample that, where it sampled the offscreen: the copy runs after
+// what was recorded on the offscreen so far and before what comes. One is made
+// for each time the offscreen is written after the main pass sampled it, and is
+// released when the frame ends.
+//
+// The main pass was not split instead, since a host's own pass will hold it
+// (task 015), and a write was not refused, for a program that draws a picture,
+// then draws it anew is a valid one.
+func (device *Device) snapshot(of *target) {
+	of.mainSampled = false
+	gone, made := device.newSampled(of.size, offscreenFormat)
+	if !made {
+		return
+	}
+	device.frame.offscreenPasses = append(device.frame.offscreenPasses, pass{
+		first: uint32(len(device.frame.offscreenInstances)),
+		copy:  &textureCopy{from: of.texture, to: gone.texture, width: of.size.X, height: of.size.Y},
+	})
+	taken := &source{bind: gone.bind}
+	for i := range device.frame.mainRuns {
+		if device.frame.mainRuns[i].source == of.sampled {
+			device.frame.mainRuns[i].source = taken
+		}
+	}
+	// A frame is open, so this waits for its end.
+	device.deferred = append(device.deferred, gone)
+}
+
+// beforeWrite is called before a draw or a clear on a target is recorded.
+func (device *Device) beforeWrite(on *target) {
+	if on.mainSampled {
+		device.snapshot(on)
+	}
 }
 
 // beginFrame opens a frame that ends on view, which keeps what it holds, and
@@ -117,12 +202,20 @@ func (device *Device) endFrame() error {
 		return errors.New("end frame: no frame is open")
 	}
 	passes, instances := device.frame.offscreenPasses, device.frame.offscreenInstances
-	if count := uint32(len(device.frame.mainInstances)); count > 0 {
-		passes = append(passes, pass{target: main, first: uint32(len(instances)), count: count})
+	if len(device.frame.mainRuns) > 0 {
+		passes = append(passes, pass{target: main, first: uint32(len(instances)), runs: device.frame.mainRuns})
 		instances = append(instances, device.frame.mainInstances...)
 	}
 	err := device.encode(passes, instances, nil)
 	device.dropRecorded()
+	for _, one := range device.frame.mainRuns {
+		if one.source != nil && one.source.target != nil {
+			one.source.target.mainSampled = false
+		}
+	}
+	// Cleared, and not only cut: a run keeps its picture from being collected.
+	clear(device.frame.mainRuns)
+	device.frame.mainRuns = device.frame.mainRuns[:0]
 	device.frame.mainInstances = device.frame.mainInstances[:0]
 	device.frame.main, main.state = nil, targetEnded
 	if err != nil {
@@ -153,6 +246,8 @@ func (device *Device) flush(copied *readbackCopy) error {
 }
 
 func (device *Device) dropRecorded() {
+	// Cleared, and not only cut: a run keeps its picture from being collected.
+	clear(device.frame.offscreenPasses)
 	device.frame.offscreenPasses = device.frame.offscreenPasses[:0]
 	device.frame.offscreenInstances = device.frame.offscreenInstances[:0]
 }
@@ -160,20 +255,21 @@ func (device *Device) dropRecorded() {
 // encode submits passes over instances in one go, with one write of the
 // instance buffer at the cursor.
 func (device *Device) encode(passes []pass, instances []instance, copied *readbackCopy) error {
+	if device.lost {
+		return errDeviceLost
+	}
+	// Nothing recorded names a collected picture: a run would have kept it.
+	device.deferred = append(device.deferred, device.collected.take()...)
 	if len(passes) == 0 && copied == nil {
 		return nil
 	}
 	work := encodeWork{instances: instanceBytes(instances), copy: copied, passes: make([]encodedPass, len(passes))}
 	for i, one := range passes {
-		work.passes[i] = encodedPass{view: one.target.view, load: one.load, first: one.first, count: one.count}
-		if one.count == 0 {
-			continue
-		}
-		pipeline, err := device.pipelines.get(device.port, pipelineKey{format: one.target.format, samples: 1})
+		encoded, err := device.encodedPass(one)
 		if err != nil {
 			return err
 		}
-		work.passes[i].pipeline = pipeline
+		work.passes[i] = encoded
 	}
 	if len(work.instances) > 0 {
 		if err := device.reserve(device.frame.cursor + uint64(len(work.instances))); err != nil {
@@ -182,10 +278,33 @@ func (device *Device) encode(passes []pass, instances []instance, copied *readba
 		work.buffer, work.offset = device.buffer, device.frame.cursor
 	}
 	if err := device.port.submit(work); err != nil {
+		if device.checkLost(err) {
+			return fmt.Errorf("%w: %w", errDeviceLost, err)
+		}
 		return err
 	}
 	device.frame.cursor += uint64(len(work.instances))
 	return nil
+}
+
+// encodedPass is one pass as the port takes it, with the pipelines of its runs.
+func (device *Device) encodedPass(recorded pass) (encodedPass, error) {
+	if recorded.copy != nil {
+		return encodedPass{copy: recorded.copy}, nil
+	}
+	encoded := encodedPass{view: recorded.target.view, load: recorded.load, first: recorded.first}
+	for _, one := range recorded.runs {
+		pipeline, err := device.pipelines.get(device.port, pipelineKey{program: one.program, format: recorded.target.format, samples: 1})
+		if err != nil {
+			return encodedPass{}, err
+		}
+		run := encodedRun{pipeline: pipeline, count: one.count}
+		if one.source != nil {
+			run.bind = one.source.bind
+		}
+		encoded.runs = append(encoded.runs, run)
+	}
+	return encoded, nil
 }
 
 // reserve makes the instance buffer hold need bytes: when it does not, a new

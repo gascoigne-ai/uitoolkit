@@ -43,8 +43,11 @@ func (c *canvas) Sub(clip image.Rectangle) render.Canvas {
 
 // record gives each planned instance its quad inside the clip and drops those
 // with none.
-func (c *canvas) record(planned instance, drawn bool) {
-	if !drawn {
+func (c *canvas) record(planned instance, drawn bool) { c.recordFrom(planned, drawn, nil) }
+
+// recordFrom is record for an instance that samples from.
+func (c *canvas) recordFrom(planned instance, drawn bool, from *source) {
+	if !drawn || c.device.lost {
 		return
 	}
 	quad, covers := quadOf(boundsOf(planned), c.clip, c.target.size)
@@ -52,7 +55,8 @@ func (c *canvas) record(planned instance, drawn bool) {
 		return
 	}
 	planned.quad = quad
-	c.device.frame.record(c.target, planned)
+	c.device.beforeWrite(c.target)
+	c.device.frame.record(c.target, planned, from)
 }
 
 // FillRect implements render.Canvas.
@@ -92,27 +96,34 @@ func (c *canvas) StrokeLine(x0, y0, x1, y1, width float32, clr color.RGBA) {
 }
 
 // FillPath implements render.Canvas.
-func (c *canvas) FillPath(*render.Path, color.RGBA) {
+func (c *canvas) FillPath(path *render.Path, clr color.RGBA) {
 	c.use()
-	panic("wgpurender: FillPath comes with task 013")
+	c.drawPath(path, nil, clr)
 }
 
 // StrokePath implements render.Canvas.
-func (c *canvas) StrokePath(*render.Path, render.Stroke, color.RGBA) {
+func (c *canvas) StrokePath(path *render.Path, stroke render.Stroke, clr color.RGBA) {
 	c.use()
-	panic("wgpurender: StrokePath comes with task 013")
+	c.drawPath(path, &stroke, clr)
 }
 
-// DrawImage implements render.Canvas.
-func (c *canvas) DrawImage(render.Image, float64, float64, float64, render.Filter) {
+// DrawImage implements render.Canvas. A scale that is not a positive finite
+// number draws nothing; the toolkit passes no other.
+func (c *canvas) DrawImage(img render.Image, left, top, scale float64, filter render.Filter) {
 	c.use()
-	panic("wgpurender: DrawImage comes with task 013")
+	if from, size, ok := c.sample(img); ok {
+		planned, drawn := planImage(size, left, top, scale, filter)
+		c.recordFrom(planned, drawn, from)
+	}
 }
 
 // DrawMask implements render.Canvas.
-func (c *canvas) DrawMask(render.Image, float64, float64, color.RGBA) {
+func (c *canvas) DrawMask(mask render.Image, left, top float64, clr color.RGBA) {
 	c.use()
-	panic("wgpurender: DrawMask comes with task 013")
+	if from, size, ok := c.sample(mask); ok {
+		planned, drawn := planMask(size, left, top, clr)
+		c.recordFrom(planned, drawn, from)
+	}
 }
 
 // DrawText implements render.Canvas.

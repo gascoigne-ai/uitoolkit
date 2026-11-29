@@ -314,3 +314,82 @@ type blendComponent struct {
 	SrcFactor uint32
 	DstFactor uint32
 }
+
+type bindGroupLayoutDescriptor struct {
+	NextInChain *chainedStruct
+	Label       stringView
+	EntryCount  uintptr
+	Entries     *bindGroupLayoutEntry
+}
+
+// bindGroupLayoutEntry holds a layout of each kind of binding; the one that is
+// not left zero is the kind of the entry.
+type bindGroupLayoutEntry struct {
+	NextInChain      *chainedStruct
+	Binding          uint32
+	_                [4]byte
+	Visibility       uint64
+	BindingArraySize uint32
+	_                [4]byte
+	Buffer           bufferBindingLayout
+	Sampler          samplerBindingLayout
+	Texture          textureBindingLayout
+	StorageTexture   storageTextureBindingLayout
+}
+
+type bufferBindingLayout struct {
+	NextInChain      *chainedStruct
+	Type             uint32
+	HasDynamicOffset uint32
+	MinBindingSize   uint64
+}
+
+type samplerBindingLayout struct {
+	NextInChain *chainedStruct
+	Type        uint32
+	_           [4]byte
+}
+
+type textureBindingLayout struct {
+	NextInChain   *chainedStruct
+	SampleType    uint32
+	ViewDimension uint32
+	Multisampled  uint32
+	_             [4]byte
+}
+
+type storageTextureBindingLayout struct {
+	NextInChain   *chainedStruct
+	Access        uint32
+	Format        TextureFormat
+	ViewDimension uint32
+	_             [4]byte
+}
+
+type pipelineLayoutDescriptor struct {
+	NextInChain          *chainedStruct
+	Label                stringView
+	BindGroupLayoutCount uintptr
+	BindGroupLayouts     *BindGroupLayout
+	ImmediateSize        uint32
+	_                    [4]byte
+}
+
+type bindGroupDescriptor struct {
+	NextInChain *chainedStruct
+	Label       stringView
+	Layout      BindGroupLayout
+	EntryCount  uintptr
+	Entries     *bindGroupEntry
+}
+
+type bindGroupEntry struct {
+	NextInChain *chainedStruct
+	Binding     uint32
+	_           [4]byte
+	Buffer      Buffer
+	Offset      uint64
+	Size        uint64
+	Sampler     uintptr
+	TextureView TextureView
+}

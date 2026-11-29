@@ -49,6 +49,16 @@ type functions struct {
 	renderPassEncoderDraw            func(pass RenderPassEncoder, vertexCount, instanceCount, firstVertex, firstInstance uint32)
 	queueWriteBuffer                 func(queue Queue, buffer Buffer, offset uint64, data unsafe.Pointer, size uintptr)
 
+	deviceCreateBindGroupLayout        func(Device, *bindGroupLayoutDescriptor) BindGroupLayout
+	deviceCreatePipelineLayout         func(Device, *pipelineLayoutDescriptor) PipelineLayout
+	deviceCreateBindGroup              func(Device, *bindGroupDescriptor) BindGroup
+	bindGroupRelease                   func(BindGroup)
+	bindGroupLayoutRelease             func(BindGroupLayout)
+	pipelineLayoutRelease              func(PipelineLayout)
+	renderPassEncoderSetBindGroup      func(pass RenderPassEncoder, index uint32, group BindGroup, offsetCount uintptr, offsets *uint32)
+	queueWriteTexture                  func(Queue, *texelCopyTextureInfo, unsafe.Pointer, uintptr, *texelCopyBufferLayout, *extent3D)
+	commandEncoderCopyTextureToTexture func(encoder CommandEncoder, source, destination *texelCopyTextureInfo, size *extent3D)
+
 	commandEncoderBeginRenderPass     func(CommandEncoder, *renderPassDescriptor) RenderPassEncoder
 	renderPassEncoderSetViewport      func(pass RenderPassEncoder, x, y, width, height, minDepth, maxDepth float32)
 	renderPassEncoderEnd              func(RenderPassEncoder)
@@ -111,5 +121,14 @@ func (table *functions) symbols() []symbol {
 		{"wgpuRenderPassEncoderSetVertexBuffer", &table.renderPassEncoderSetVertexBuffer},
 		{"wgpuRenderPassEncoderDraw", &table.renderPassEncoderDraw},
 		{"wgpuQueueWriteBuffer", &table.queueWriteBuffer},
+		{"wgpuDeviceCreateBindGroupLayout", &table.deviceCreateBindGroupLayout},
+		{"wgpuDeviceCreatePipelineLayout", &table.deviceCreatePipelineLayout},
+		{"wgpuDeviceCreateBindGroup", &table.deviceCreateBindGroup},
+		{"wgpuBindGroupRelease", &table.bindGroupRelease},
+		{"wgpuBindGroupLayoutRelease", &table.bindGroupLayoutRelease},
+		{"wgpuPipelineLayoutRelease", &table.pipelineLayoutRelease},
+		{"wgpuRenderPassEncoderSetBindGroup", &table.renderPassEncoderSetBindGroup},
+		{"wgpuQueueWriteTexture", &table.queueWriteTexture},
+		{"wgpuCommandEncoderCopyTextureToTexture", &table.commandEncoderCopyTextureToTexture},
 	}
 }

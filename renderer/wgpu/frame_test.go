@@ -321,12 +321,7 @@ func TestOperationsOfLaterTasksPanicNamingThem(t *testing.T) {
 		call func()
 		task string
 	}{
-		"FillPath":   {func() { offscreen.FillPath(nil, opaque) }, "task 013"},
-		"StrokePath": {func() { offscreen.StrokePath(nil, render.Stroke{}, opaque) }, "task 013"},
-		"DrawImage":  {func() { offscreen.DrawImage(offscreen, 0, 0, 1, render.FilterNearest) }, "task 013"},
-		"DrawMask":   {func() { offscreen.DrawMask(offscreen, 0, 0, opaque) }, "task 013"},
-		"DrawText":   {func() { offscreen.DrawText(render.Face{}, "a", 0, 0, opaque) }, "task 014"},
-		"NewImage":   {func() { device.NewImage(image.NewRGBA(image.Rect(0, 0, 1, 1))) }, "task 013"},
+		"DrawText": {func() { offscreen.DrawText(render.Face{}, "a", 0, 0, opaque) }, "task 014"},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) { expectPanic(t, test.task, test.call) })

@@ -17,6 +17,13 @@ type fakeGPU struct {
 	views   map[webgpu.TextureView]string
 	names   int
 	buffers map[webgpu.Buffer]uint64
+	// textures names those of newTarget and newTexture.
+	textures map[webgpu.Texture]string
+	// made is what newTexture made, by its view.
+	made   map[webgpu.TextureView]release
+	binds  map[webgpu.BindGroup]webgpu.TextureView
+	writes []textureWrite
+	closed int
 
 	created   []pipelineKey
 	submitted []submission
@@ -32,7 +39,11 @@ type submission struct {
 }
 
 func newFakeGPU() *fakeGPU {
-	return &fakeGPU{views: map[webgpu.TextureView]string{}, buffers: map[webgpu.Buffer]uint64{}}
+	return &fakeGPU{
+		views: map[webgpu.TextureView]string{}, buffers: map[webgpu.Buffer]uint64{},
+		textures: map[webgpu.Texture]string{}, made: map[webgpu.TextureView]release{},
+		binds: map[webgpu.BindGroup]webgpu.TextureView{},
+	}
 }
 
 func (fake *fakeGPU) handle() uintptr {
@@ -43,6 +54,7 @@ func (fake *fakeGPU) handle() uintptr {
 func (fake *fakeGPU) newTarget(width, height int, format webgpu.TextureFormat) (webgpu.Texture, webgpu.TextureView, error) {
 	texture, view := webgpu.Texture(fake.handle()), webgpu.TextureView(fake.handle())
 	fake.views[view] = string(rune('A' + fake.names))
+	fake.textures[texture] = fake.views[view]
 	fake.names++
 	return texture, view, nil
 }
@@ -80,22 +92,55 @@ func (fake *fakeGPU) read(buffer webgpu.Buffer, size uint64, _ time.Duration) ([
 
 func (fake *fakeGPU) release(gone release) { fake.released = append(fake.released, gone) }
 
-func (fake *fakeGPU) close() {}
+func (fake *fakeGPU) close() { fake.closed++ }
 
 // passNames describes the passes of one submission by the names of their
 // targets, in the order of newTarget ("M" for a view the fake did not make).
 func (fake *fakeGPU) passNames(work submission) []string {
 	var names []string
 	for _, encoded := range work.passes {
+		if copied := encoded.copy; copied != nil {
+			names = append(names, fmt.Sprintf("copy %s>%s", fake.textures[copied.from], fake.textures[copied.to]))
+			continue
+		}
 		name, ok := fake.views[encoded.view]
 		if !ok {
 			name = "M"
+		}
+		count := uint32(0)
+		for _, run := range encoded.runs {
+			count += run.count
 		}
 		load := ""
 		if encoded.load == loadClear {
 			load = " clear"
 		}
-		names = append(names, fmt.Sprintf("%s%s %d+%d", name, load, encoded.first, encoded.count))
+		names = append(names, fmt.Sprintf("%s%s %d+%d", name, load, encoded.first, count))
 	}
 	return names
+}
+
+func (fake *fakeGPU) newTexture(width, height int, format webgpu.TextureFormat) (webgpu.Texture, webgpu.TextureView, error) {
+	texture, view := webgpu.Texture(fake.handle()), webgpu.TextureView(fake.handle())
+	name := fmt.Sprintf("t%d", len(fake.made))
+	fake.textures[texture], fake.views[view] = name, name
+	fake.made[view] = release{texture: texture, view: view}
+	return texture, view, nil
+}
+
+func (fake *fakeGPU) writeTexture(texture webgpu.Texture, data []byte, bytesPerRow, width, height int) {
+	fake.writes = append(fake.writes, textureWrite{texture, slices.Clone(data), bytesPerRow, width, height})
+}
+
+func (fake *fakeGPU) bindGroup(view webgpu.TextureView) (webgpu.BindGroup, error) {
+	bind := webgpu.BindGroup(fake.handle())
+	fake.binds[bind] = view
+	return bind, nil
+}
+
+// textureWrite is one call of writeTexture.
+type textureWrite struct {
+	texture                    webgpu.Texture
+	data                       []byte
+	bytesPerRow, width, height int
 }

@@ -32,6 +32,7 @@ enum WGPURequestAdapterStatus_Success 1
 enum WGPURequestDeviceStatus_Success 1
 enum WGPUSType_InstanceExtras 196612
 enum WGPUSType_ShaderSourceWGSL 2
+enum WGPUShaderStage_Fragment 2
 enum WGPUStatus_Success 1
 enum WGPUStoreOp_Store 1
 enum WGPUSurfaceGetCurrentTextureStatus_Error 6
@@ -47,10 +48,15 @@ enum WGPUTextureFormat_BGRA8Unorm 27
 enum WGPUTextureFormat_BGRA8UnormSrgb 28
 enum WGPUTextureFormat_Depth24Plus 46
 enum WGPUTextureFormat_Depth32Float 48
+enum WGPUTextureFormat_R8Unorm 1
 enum WGPUTextureFormat_RGBA8Unorm 22
 enum WGPUTextureFormat_RGBA8UnormSrgb 23
+enum WGPUTextureSampleType_Float 2
+enum WGPUTextureUsage_CopyDst 2
 enum WGPUTextureUsage_CopySrc 1
 enum WGPUTextureUsage_RenderAttachment 16
+enum WGPUTextureUsage_TextureBinding 4
+enum WGPUTextureViewDimension_2D 2
 enum WGPUVertexFormat_Float32x4 31
 enum WGPUVertexFormat_Uint32 32
 enum WGPUVertexFormat_Unorm8x4 9
@@ -67,11 +73,39 @@ field WGPUAdapterInfo subgroupMaxSize 92 4
 field WGPUAdapterInfo subgroupMinSize 88 4
 field WGPUAdapterInfo vendor 8 16
 field WGPUAdapterInfo vendorID 80 4
+field WGPUBindGroupDescriptor entries 40 8
+field WGPUBindGroupDescriptor entryCount 32 8
+field WGPUBindGroupDescriptor label 8 16
+field WGPUBindGroupDescriptor layout 24 8
+field WGPUBindGroupDescriptor nextInChain 0 8
+field WGPUBindGroupEntry binding 8 4
+field WGPUBindGroupEntry buffer 16 8
+field WGPUBindGroupEntry nextInChain 0 8
+field WGPUBindGroupEntry offset 24 8
+field WGPUBindGroupEntry sampler 40 8
+field WGPUBindGroupEntry size 32 8
+field WGPUBindGroupEntry textureView 48 8
+field WGPUBindGroupLayoutDescriptor entries 32 8
+field WGPUBindGroupLayoutDescriptor entryCount 24 8
+field WGPUBindGroupLayoutDescriptor label 8 16
+field WGPUBindGroupLayoutDescriptor nextInChain 0 8
+field WGPUBindGroupLayoutEntry binding 8 4
+field WGPUBindGroupLayoutEntry bindingArraySize 24 4
+field WGPUBindGroupLayoutEntry buffer 32 24
+field WGPUBindGroupLayoutEntry nextInChain 0 8
+field WGPUBindGroupLayoutEntry sampler 56 16
+field WGPUBindGroupLayoutEntry storageTexture 96 24
+field WGPUBindGroupLayoutEntry texture 72 24
+field WGPUBindGroupLayoutEntry visibility 16 8
 field WGPUBlendComponent dstFactor 8 4
 field WGPUBlendComponent operation 0 4
 field WGPUBlendComponent srcFactor 4 4
 field WGPUBlendState alpha 12 12
 field WGPUBlendState color 0 12
+field WGPUBufferBindingLayout hasDynamicOffset 12 4
+field WGPUBufferBindingLayout minBindingSize 16 8
+field WGPUBufferBindingLayout nextInChain 0 8
+field WGPUBufferBindingLayout type 8 4
 field WGPUBufferDescriptor label 8 16
 field WGPUBufferDescriptor mappedAtCreation 40 4
 field WGPUBufferDescriptor nextInChain 0 8
@@ -151,6 +185,11 @@ field WGPUNativeDisplayHandle type 0 4
 field WGPUOrigin3D x 0 4
 field WGPUOrigin3D y 4 4
 field WGPUOrigin3D z 8 4
+field WGPUPipelineLayoutDescriptor bindGroupLayoutCount 24 8
+field WGPUPipelineLayoutDescriptor bindGroupLayouts 32 8
+field WGPUPipelineLayoutDescriptor immediateSize 40 4
+field WGPUPipelineLayoutDescriptor label 8 16
+field WGPUPipelineLayoutDescriptor nextInChain 0 8
 field WGPUPrimitiveState cullMode 20 4
 field WGPUPrimitiveState frontFace 16 4
 field WGPUPrimitiveState nextInChain 0 8
@@ -202,6 +241,8 @@ field WGPURequestDeviceCallbackInfo mode 8 4
 field WGPURequestDeviceCallbackInfo nextInChain 0 8
 field WGPURequestDeviceCallbackInfo userdata1 24 8
 field WGPURequestDeviceCallbackInfo userdata2 32 8
+field WGPUSamplerBindingLayout nextInChain 0 8
+field WGPUSamplerBindingLayout type 8 4
 field WGPUShaderModuleDescriptor label 8 16
 field WGPUShaderModuleDescriptor nextInChain 0 8
 field WGPUShaderSourceWGSL chain 0 16
@@ -210,6 +251,10 @@ field WGPUStencilFaceState compare 0 4
 field WGPUStencilFaceState depthFailOp 8 4
 field WGPUStencilFaceState failOp 4 4
 field WGPUStencilFaceState passOp 12 4
+field WGPUStorageTextureBindingLayout access 8 4
+field WGPUStorageTextureBindingLayout format 12 4
+field WGPUStorageTextureBindingLayout nextInChain 0 8
+field WGPUStorageTextureBindingLayout viewDimension 16 4
 field WGPUStringView data 0 8
 field WGPUStringView length 8 8
 field WGPUTexelCopyBufferInfo buffer 16 8
@@ -221,6 +266,10 @@ field WGPUTexelCopyTextureInfo aspect 24 4
 field WGPUTexelCopyTextureInfo mipLevel 8 4
 field WGPUTexelCopyTextureInfo origin 12 12
 field WGPUTexelCopyTextureInfo texture 0 8
+field WGPUTextureBindingLayout multisampled 16 4
+field WGPUTextureBindingLayout nextInChain 0 8
+field WGPUTextureBindingLayout sampleType 8 4
+field WGPUTextureBindingLayout viewDimension 12 4
 field WGPUTextureDescriptor dimension 32 4
 field WGPUTextureDescriptor format 48 4
 field WGPUTextureDescriptor label 8 16
@@ -252,8 +301,13 @@ field WGPUVertexState entryPoint 16 16
 field WGPUVertexState module 8 8
 field WGPUVertexState nextInChain 0 8
 struct WGPUAdapterInfo 96 8
+struct WGPUBindGroupDescriptor 48 8
+struct WGPUBindGroupEntry 56 8
+struct WGPUBindGroupLayoutDescriptor 40 8
+struct WGPUBindGroupLayoutEntry 120 8
 struct WGPUBlendComponent 12 4
 struct WGPUBlendState 24 4
+struct WGPUBufferBindingLayout 24 8
 struct WGPUBufferDescriptor 48 8
 struct WGPUBufferMapCallbackInfo 40 8
 struct WGPUChainedStruct 16 8
@@ -269,6 +323,7 @@ struct WGPUInstanceExtras 112 8
 struct WGPUMultisampleState 24 8
 struct WGPUNativeDisplayHandle 24 8
 struct WGPUOrigin3D 12 4
+struct WGPUPipelineLayoutDescriptor 48 8
 struct WGPUPrimitiveState 32 8
 struct WGPUQueueDescriptor 24 8
 struct WGPUQueueWorkDoneCallbackInfo 40 8
@@ -278,19 +333,24 @@ struct WGPURenderPipelineDescriptor 168 8
 struct WGPURequestAdapterCallbackInfo 40 8
 struct WGPURequestAdapterOptions 32 8
 struct WGPURequestDeviceCallbackInfo 40 8
+struct WGPUSamplerBindingLayout 16 8
 struct WGPUShaderModuleDescriptor 24 8
 struct WGPUShaderSourceWGSL 32 8
 struct WGPUStencilFaceState 16 4
+struct WGPUStorageTextureBindingLayout 24 8
 struct WGPUStringView 16 8
 struct WGPUTexelCopyBufferInfo 24 8
 struct WGPUTexelCopyBufferLayout 16 8
 struct WGPUTexelCopyTextureInfo 32 8
+struct WGPUTextureBindingLayout 24 8
 struct WGPUTextureDescriptor 80 8
 struct WGPUUncapturedErrorCallbackInfo 32 8
 struct WGPUVertexAttribute 32 8
 struct WGPUVertexBufferLayout 40 8
 struct WGPUVertexState 64 8
 type WGPUAdapter 8 8
+type WGPUBindGroup 8 8
+type WGPUBindGroupLayout 8 8
 type WGPUBool 4 4
 type WGPUBuffer 8 8
 type WGPUCommandBuffer 8 8
@@ -299,6 +359,7 @@ type WGPUDevice 8 8
 type WGPUFlags 8 8
 type WGPUFuture 8 8
 type WGPUInstance 8 8
+type WGPUPipelineLayout 8 8
 type WGPUQueue 8 8
 type WGPURenderPassEncoder 8 8
 type WGPURenderPipeline 8 8

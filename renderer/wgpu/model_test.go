@@ -4,6 +4,7 @@ import (
 	"errors"
 	"image/color"
 	"math"
+	"slices"
 	"testing"
 	"time"
 	"unsafe"
@@ -21,6 +22,24 @@ type cpuGPU struct {
 	targets  map[webgpu.TextureView]*cpuTarget
 	textures map[webgpu.Texture]*cpuTarget
 	contents map[webgpu.Buffer][]byte
+}
+
+func (cpu *cpuGPU) newTexture(width, height int, format webgpu.TextureFormat) (webgpu.Texture, webgpu.TextureView, error) {
+	texture, view, err := cpu.fakeGPU.newTexture(width, height, format)
+	made := &cpuTarget{width: width, height: height, pixels: make([][4]uint8, width*height)}
+	cpu.targets[view], cpu.textures[texture] = made, made
+	return texture, view, err
+}
+
+// writeTexture keeps a texture of one channel in the first of the four.
+func (cpu *cpuGPU) writeTexture(texture webgpu.Texture, data []byte, bytesPerRow, width, height int) {
+	on := cpu.textures[texture]
+	channels := bytesPerRow / width
+	for y := range height {
+		for x := range width {
+			copy(on.pixels[y*on.width+x][:channels], data[y*bytesPerRow+x*channels:])
+		}
+	}
 }
 
 type cpuTarget struct {
@@ -50,6 +69,10 @@ func (cpu *cpuGPU) submit(work encodeWork) error {
 		instances = unsafe.Slice((*instance)(unsafe.Pointer(&work.instances[0])), len(work.instances)/instanceSize)
 	}
 	for _, encoded := range work.passes {
+		if copied := encoded.copy; copied != nil {
+			copy(cpu.textures[copied.to].pixels, cpu.textures[copied.from].pixels)
+			continue
+		}
 		on, ok := cpu.targets[encoded.view]
 		if !ok {
 			return errors.New("a pass on an unknown view")
@@ -57,8 +80,16 @@ func (cpu *cpuGPU) submit(work encodeWork) error {
 		if encoded.load == loadClear {
 			clear(on.pixels)
 		}
-		for _, one := range instances[encoded.first : encoded.first+encoded.count] {
-			on.draw(one)
+		first := encoded.first
+		for _, run := range encoded.runs {
+			var sampled *cpuTarget
+			if run.bind != 0 {
+				sampled = cpu.targets[cpu.binds[run.bind]]
+			}
+			for _, one := range instances[first : first+run.count] {
+				on.draw(one, sampled)
+			}
+			first += run.count
 		}
 	}
 	if copied := work.copy; copied != nil {
@@ -135,14 +166,20 @@ type vec4 [4]float64
 
 // draw shades the pixels of the quad of one instance and lays them over the
 // target.
-func (on *cpuTarget) draw(one instance) {
+func (on *cpuTarget) draw(one instance, sampled *cpuTarget) {
 	left := int(math.Round((float64(one.quad[0]) + 1) / 2 * float64(on.width)))
 	right := int(math.Round((float64(one.quad[2]) + 1) / 2 * float64(on.width)))
 	top := int(math.Round((1 - float64(one.quad[1])) / 2 * float64(on.height)))
 	bottom := int(math.Round((1 - float64(one.quad[3])) / 2 * float64(on.height)))
 	for y := top; y < bottom; y++ {
 		for x := left; x < right; x++ {
-			source := shade(one, point{float64(x) + 0.5, float64(y) + 0.5})
+			centre := point{float64(x) + 0.5, float64(y) + 0.5}
+			var source vec4
+			if sampled == nil {
+				source = shade(one, centre)
+			} else {
+				source = shadePicture(one, centre, sampled)
+			}
 			pixel := &on.pixels[y*on.width+x]
 			// The source in 8 bits and the blend in whole numbers, as
 			// Mesa's software rasteriser, which drew the goldens, does it.
@@ -223,6 +260,49 @@ func shade(one instance, centre point) vec4 {
 	return vec4{}
 }
 
+// shadePicture is fragment_main of shaders/pictures.wgsl.
+func shadePicture(one instance, centre point, sampled *cpuTarget) vec4 {
+	x0, y0 := float64(one.box[0]), float64(one.box[1])
+	if !within(centre, x0, y0, float64(one.box[2]), float64(one.box[3])) {
+		return vec4{}
+	}
+	// The pixel's centre from the box's corner, in float32 as the shader has it.
+	acrossBy, downBy := float32(centre.x)-one.box[0], float32(centre.y)-one.box[1]
+	texel := func(x, y int) vec4 {
+		if x < 0 || y < 0 || x >= sampled.width || y >= sampled.height {
+			return vec4{}
+		}
+		stored := sampled.pixels[y*sampled.width+x]
+		return vec4{float64(stored[0]) / 255, float64(stored[1]) / 255, float64(stored[2]) / 255, float64(stored[3]) / 255}
+	}
+	under := func(u, v float32) (int, int) {
+		x := int(math.Floor(float64(u)))
+		y := int(math.Floor(float64(v)))
+		return min(max(x, 0), sampled.width-1), min(max(y, 0), sampled.height-1)
+	}
+	switch one.kind.shape() {
+	case shapeMask:
+		return scaled(unpack(one.top), texel(under(acrossBy, downBy))[3])
+	case shapePathMask:
+		return scaled(unpack(one.top), texel(under(acrossBy, downBy))[0])
+	}
+	u, v := float32(acrossBy*one.params[0]), float32(downBy*one.params[1])
+	if render.Filter(one.params[2]) == render.FilterNearest {
+		return texel(under(u, v))
+	}
+	// Between the four texels whose centres surround the point.
+	left, top := math.Floor(float64(u-0.5)), math.Floor(float64(v-0.5))
+	right, bottom := float64(u-0.5)-left, float64(v-0.5)-top
+	x, y := int(left), int(top)
+	var blended vec4
+	for channel := range blended {
+		upper := texel(x, y)[channel]*(1-right) + texel(x+1, y)[channel]*right
+		lower := texel(x, y+1)[channel]*(1-right) + texel(x+1, y+1)[channel]*right
+		blended[channel] = upper*(1-bottom) + lower*bottom
+	}
+	return blended
+}
+
 func within(spot point, x0, y0, x1, y1 float64) bool {
 	return spot.x >= x0 && spot.x < x1 && spot.y >= y0 && spot.y < y1
 }
@@ -263,7 +343,17 @@ func eighths(count int) uint8 { return uint8((count*255 + 4) / 8) }
 // covered as the reference covers them (round_test.go checks them).
 func TestModelDrawsTheGoldens(t *testing.T) {
 	roundingOnly := rendertest.Tolerance{MaxDelta: 1, MaxPixels: 128 * 96}
-	rendertest.RunSuite(t, newDeviceOn(newCPUGPU(), deviceOptions{}), roundingOnly, rendertest.Only(squareScenes...))
+	device := newDeviceOn(newCPUGPU(), deviceOptions{})
+	// The panel of draw-mask is a path on whole pixels, which is exact.
+	rendertest.RunSuite(t, device, roundingOnly, rendertest.Only(append(slices.Clone(squareScenes), "draw-image", "draw-mask")...))
+}
+
+// The coverage of a path is not the reference's, so the scenes with one differ from the goldens by what suite_test.go says.
+// This logs by how much the model differs, to tell a class of the renderer from
+// one of a GPU, and judges nothing.
+func TestModelDrawsThePathGoldens(t *testing.T) {
+	device := newDeviceOn(newCPUGPU(), deviceOptions{})
+	logDifferences(t, device, pictureScenes)
 }
 
 // The reference moves the geometry by each offset, so the renderer takes the

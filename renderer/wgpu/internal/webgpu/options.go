@@ -84,17 +84,19 @@ type VertexAttribute struct {
 
 // RenderPipelineOptions describes a pipeline that draws triangle lists, none
 // culled, from one vertex buffer stepped once an instance, and lays the
-// premultiplied color of the shader over the target. Its layout is the one the
-// shader implies.
+// premultiplied color of the shader over the target.
 type RenderPipelineOptions struct {
 	Label         string
 	Module        ShaderModule
 	VertexEntry   string
 	FragmentEntry string
-	Stride        uint64
-	Attributes    []VertexAttribute
-	Format        TextureFormat
-	Samples       uint32
+	// Layout is what the shader binds; zero leaves the layout to the shader,
+	// which gives each pipeline one of its own.
+	Layout     PipelineLayout
+	Stride     uint64
+	Attributes []VertexAttribute
+	Format     TextureFormat
+	Samples    uint32
 	// Depth is the format of the depth attachment of the passes the pipeline
 	// draws in, which it neither tests nor writes. Zero means none.
 	Depth TextureFormat

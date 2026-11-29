@@ -3,20 +3,15 @@
 package wgpurender
 
 import (
-	"errors"
-	"image"
-	"image/draw"
-	"image/png"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgputest"
 )
 
-// What the geometry scenes may differ from the goldens by, measured by
-// TestSuiteDifferences with the pinned wgpu-native v29.0.1.1 on 2026-11-28, in
+// What the scenes may differ from the goldens by, measured by
+// TestSuiteDifferences with the pinned wgpu-native v29.0.1.1 on 2026-11-28 (the
+// scenes of geometry) and 2026-11-29 (those of pictures and paths), in
 // pixels (of 12288) that differ at all, those beyond noiseFloor, and the worst
 // step of a channel:
 //
@@ -32,6 +27,14 @@ import (
 //	  fill-round-rect       1683    492    85         631    499    85
 //	  stroke-round-rect     1145   1040   200        1146   1054   200
 //	  sub-round-shapes       159    104    23         168     96    22
+//	pictures and paths
+//	  fill-path              576    451    36         576    458    36
+//	  stroke-path-caps      1245    747    33         947    752    34
+//	  stroke-path-joins      965    730    28         926    744    28
+//	  draw-image             335      0     1         126      0     1
+//	  draw-mask             1565      0     1         120      0     1
+//	  offscreen              224    115    32         221    120    32
+//	  sub-pictures           721    266    33         472    261    33
 //
 // Noise, in every scene, is how a blend rounds. The goldens were drawn by
 // Mesa's OpenGL rasteriser; a pixel blended once differs by at most 1, and
@@ -68,10 +71,35 @@ import (
 // needs: its MaxPixels and MaxDelta are the most measured for it on either
 // platform, with no margin. The user approved these limits on 2026-11-28.
 //
+// draw-image and draw-mask have nothing but noise, like the square group. Their
+// nearest draws are sampled where they lie, ties as the reference decides them
+// (that matches these scenes; a probe suggests that at some positions and
+// scales such as 1.3 the reference picks other texels, which was not looked
+// into), and their linear ones where the reference moves its edges
+// (linearEdge). The other scenes of pictures and paths differ in two classes,
+// and no pixel of theirs is off an edge of a path
+// (TestPicturesDifferOnlyOnTheEdgesOfPaths):
+//
+//   - Anti-aliased edges of paths: x/image/vector here covers a pixel by its
+//     area, the reference by eighths, as its samples fall. All of fill-path (451
+//     and 458 pixels on Metal and lavapipe), stroke-path-caps (747, 752),
+//     stroke-path-joins (730, 744) and sub-pictures (266, 261), and 108 and
+//     111 of offscreen. Every one lies on a sloped or curved edge, or on an
+//     edge between pixels such as the bevelled corners of the thin frame of
+//     sub-pictures; none is inside a shape.
+//   - A linear draw smaller than its picture: 7 and 9 pixels of offscreen,
+//     worst 10, in its draw at half size at 96.5, 56.25. They lie on the edges
+//     of the shapes drawn, so the test above passes them. The reference does
+//     not sample a smaller picture by linearEdge and four texels alone; what
+//     it does was not looked into.
+//
+// The limits of fill-path, stroke-path-caps, stroke-path-joins, offscreen and
+// sub-pictures are the most measured on either platform, with no margin
+// (approved by the user, 2026-11-29). That a path is covered right is for the
+// tests of internal/pathmask, against an analytic model.
+//
 // A failure is therefore a bug of the renderer, unless a new class is found,
 // written down here and approved by the user. Do not raise the numbers to pass.
-const noiseFloor = 2
-
 var squareTolerance = rendertest.Tolerance{NoiseFloor: noiseFloor}
 
 // roundedTolerances has an entry for each of roundedScenes; a scene without one
@@ -80,6 +108,17 @@ var roundedTolerances = map[string]rendertest.Tolerance{
 	"fill-round-rect":   {NoiseFloor: noiseFloor, MaxPixels: 499, MaxDelta: 85},
 	"stroke-round-rect": {NoiseFloor: noiseFloor, MaxPixels: 1054, MaxDelta: 200},
 	"sub-round-shapes":  {NoiseFloor: noiseFloor, MaxPixels: 104, MaxDelta: 23},
+}
+
+// pictureTolerances has an entry for each of pictureScenes.
+var pictureTolerances = map[string]rendertest.Tolerance{
+	"draw-image":        squareTolerance,
+	"draw-mask":         squareTolerance,
+	"fill-path":         {NoiseFloor: noiseFloor, MaxPixels: 458, MaxDelta: 36},
+	"stroke-path-caps":  {NoiseFloor: noiseFloor, MaxPixels: 752, MaxDelta: 34},
+	"stroke-path-joins": {NoiseFloor: noiseFloor, MaxPixels: 744, MaxDelta: 28},
+	"offscreen":         {NoiseFloor: noiseFloor, MaxPixels: 120, MaxDelta: 32},
+	"sub-pictures":      {NoiseFloor: noiseFloor, MaxPixels: 266, MaxDelta: 33},
 }
 
 func openDevice(t *testing.T) *Device {
@@ -100,6 +139,18 @@ func TestSuite(t *testing.T) {
 			rendertest.RunSuite(t, device, roundedTolerances[name], rendertest.Only(name))
 		}
 	})
+	t.Run("pictures", func(t *testing.T) {
+		for _, name := range pictureScenes {
+			rendertest.RunSuite(t, device, pictureTolerances[name], rendertest.Only(name))
+		}
+	})
+}
+
+func TestPicturesDifferOnlyOnTheEdgesOfPaths(t *testing.T) {
+	device := openDevice(t)
+	for _, name := range pictureScenes {
+		t.Run(name, func(t *testing.T) { differsOnlyOnPathEdges(t, device, name) })
+	}
 }
 
 // TestSuiteDifferences logs how far each scene is from its golden, which is
@@ -107,45 +158,5 @@ func TestSuite(t *testing.T) {
 // keeps what it drew and where that differs (go test -artifacts). It judges
 // nothing.
 func TestSuiteDifferences(t *testing.T) {
-	drawn := t.ArtifactDir()
-	rendertest.RunSuite(t, openDevice(t), rendertest.Tolerance{},
-		rendertest.Only(geometryScenes...), rendertest.WriteGoldens(drawn))
-	for _, name := range geometryScenes {
-		got := readPicture(t, filepath.Join(drawn, name+".png"))
-		want := readPicture(t, filepath.Join("..", "..", "render", "rendertest", "testdata", "golden", name+".png"))
-		found, err := rendertest.Compare(got, want)
-		if err != nil {
-			t.Fatal(err)
-		}
-		writePicture(t, filepath.Join(drawn, name+".diff.png"), found.Diff)
-		t.Logf("%-18s %5d pixels differ, %4d beyond %d, worst %d, first %v",
-			name, found.Pixels, found.Beyond(noiseFloor), noiseFloor, found.Worst, found.First)
-	}
-}
-
-func writePicture(t *testing.T, path string, picture *image.RGBA) {
-	t.Helper()
-	file, err := os.Create(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := errors.Join(png.Encode(file, picture), file.Close()); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func readPicture(t *testing.T, path string) *image.RGBA {
-	t.Helper()
-	file, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer file.Close()
-	decoded, err := png.Decode(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	picture := image.NewRGBA(decoded.Bounds())
-	draw.Draw(picture, picture.Rect, decoded, picture.Rect.Min, draw.Src)
-	return picture
+	logDifferences(t, openDevice(t), drawnScenes)
 }

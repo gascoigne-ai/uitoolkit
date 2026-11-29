@@ -13,7 +13,7 @@
 | `desktop/*` | OS probes: display scale, key repeat, file chooser, system info, fonts |
 | `render`, `render/text`, `render/rendertest` | the renderer contract, a GPU-free font measurer, a recording fake and the golden suite every renderer passes |
 | `renderer/ebiten` | the Ebitengine renderer, its own module (package `ebitenrender`) |
-| `renderer/wgpu` | the wgpu renderer (package `wgpurender`), its own module, built without cgo: the bindings of wgpu-native (`internal/webgpu`) and a canvas that draws fills, gradients, rounded shapes, borders and lines |
+| `renderer/wgpu` | the wgpu renderer (package `wgpurender`), its own module, built without cgo: the bindings of wgpu-native (`internal/webgpu`), the rasteriser of paths (`internal/pathmask`) and a canvas that draws everything but text |
 | `examples` | the widget `showcase`, its own module |
 
 ```mermaid
@@ -31,7 +31,7 @@ flowchart LR
 
 ## Direction
 
-No package of the root module imports Ebitengine: `core`, `view`, `widget`, `markup` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `renderer/ebiten`. The wgpu renderer (`renderer/wgpu`: own FFI, no CGO) so far draws only geometry on offscreens; the queue in `tasks/` continues with images, paths and text, until it can be embedded in another wgpu program. Order and reasons are in the task files.
+No package of the root module imports Ebitengine: `core`, `view`, `widget`, `markup` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `renderer/ebiten`. The wgpu renderer (`renderer/wgpu`: own FFI, no CGO) so far draws everything but text, on offscreens; the queue in `tasks/` continues with text, until it can be embedded in another wgpu program. Order and reasons are in the task files.
 
 ## Where to change what
 

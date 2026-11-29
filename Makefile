@@ -72,7 +72,8 @@ FUZZ_TARGETS = \
 	./desktop/keyrepeat:FuzzParseXset \
 	./desktop/keyrepeat:FuzzParseMac \
 	./desktop/keyrepeat:FuzzParseWindows \
-	./render/text:FuzzNewFontSource
+	./render/text:FuzzNewFontSource \
+	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask
 fuzz:
 	@for target in $(FUZZ_TARGETS); do \
 		package=$${target%%:*}; name=$${target##*:}; \

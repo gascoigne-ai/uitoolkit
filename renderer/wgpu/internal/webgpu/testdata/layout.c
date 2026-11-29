@@ -38,6 +38,9 @@ int main(void) {
     TYPE(WGPUSurface);
     TYPE(WGPUShaderModule);
     TYPE(WGPURenderPipeline);
+    TYPE(WGPUBindGroup);
+    TYPE(WGPUBindGroupLayout);
+    TYPE(WGPUPipelineLayout);
 
     STRUCT(WGPUStringView);
     FIELD(WGPUStringView, data);
@@ -312,6 +315,67 @@ int main(void) {
     FIELD(WGPUBlendComponent, srcFactor);
     FIELD(WGPUBlendComponent, dstFactor);
 
+    STRUCT(WGPUBindGroupLayoutDescriptor);
+    FIELD(WGPUBindGroupLayoutDescriptor, nextInChain);
+    FIELD(WGPUBindGroupLayoutDescriptor, label);
+    FIELD(WGPUBindGroupLayoutDescriptor, entryCount);
+    FIELD(WGPUBindGroupLayoutDescriptor, entries);
+
+    STRUCT(WGPUBindGroupLayoutEntry);
+    FIELD(WGPUBindGroupLayoutEntry, nextInChain);
+    FIELD(WGPUBindGroupLayoutEntry, binding);
+    FIELD(WGPUBindGroupLayoutEntry, visibility);
+    FIELD(WGPUBindGroupLayoutEntry, bindingArraySize);
+    FIELD(WGPUBindGroupLayoutEntry, buffer);
+    FIELD(WGPUBindGroupLayoutEntry, sampler);
+    FIELD(WGPUBindGroupLayoutEntry, texture);
+    FIELD(WGPUBindGroupLayoutEntry, storageTexture);
+
+    STRUCT(WGPUBufferBindingLayout);
+    FIELD(WGPUBufferBindingLayout, nextInChain);
+    FIELD(WGPUBufferBindingLayout, type);
+    FIELD(WGPUBufferBindingLayout, hasDynamicOffset);
+    FIELD(WGPUBufferBindingLayout, minBindingSize);
+
+    STRUCT(WGPUSamplerBindingLayout);
+    FIELD(WGPUSamplerBindingLayout, nextInChain);
+    FIELD(WGPUSamplerBindingLayout, type);
+
+    STRUCT(WGPUTextureBindingLayout);
+    FIELD(WGPUTextureBindingLayout, nextInChain);
+    FIELD(WGPUTextureBindingLayout, sampleType);
+    FIELD(WGPUTextureBindingLayout, viewDimension);
+    FIELD(WGPUTextureBindingLayout, multisampled);
+
+    STRUCT(WGPUStorageTextureBindingLayout);
+    FIELD(WGPUStorageTextureBindingLayout, nextInChain);
+    FIELD(WGPUStorageTextureBindingLayout, access);
+    FIELD(WGPUStorageTextureBindingLayout, format);
+    FIELD(WGPUStorageTextureBindingLayout, viewDimension);
+
+    STRUCT(WGPUPipelineLayoutDescriptor);
+    FIELD(WGPUPipelineLayoutDescriptor, nextInChain);
+    FIELD(WGPUPipelineLayoutDescriptor, label);
+    FIELD(WGPUPipelineLayoutDescriptor, bindGroupLayoutCount);
+    FIELD(WGPUPipelineLayoutDescriptor, bindGroupLayouts);
+    FIELD(WGPUPipelineLayoutDescriptor, immediateSize);
+
+    STRUCT(WGPUBindGroupDescriptor);
+    FIELD(WGPUBindGroupDescriptor, nextInChain);
+    FIELD(WGPUBindGroupDescriptor, label);
+    FIELD(WGPUBindGroupDescriptor, layout);
+    FIELD(WGPUBindGroupDescriptor, entryCount);
+    FIELD(WGPUBindGroupDescriptor, entries);
+
+    STRUCT(WGPUBindGroupEntry);
+    FIELD(WGPUBindGroupEntry, nextInChain);
+    FIELD(WGPUBindGroupEntry, binding);
+    FIELD(WGPUBindGroupEntry, buffer);
+    FIELD(WGPUBindGroupEntry, offset);
+    FIELD(WGPUBindGroupEntry, size);
+    FIELD(WGPUBindGroupEntry, sampler);
+    FIELD(WGPUBindGroupEntry, textureView);
+
     VALUE(WGPU_DEPTH_SLICE_UNDEFINED);
     VALUE(WGPUAdapterType_CPU);
     VALUE(WGPUAdapterType_DiscreteGPU);
@@ -370,5 +434,11 @@ int main(void) {
     VALUE(WGPUVertexFormat_Uint32);
     VALUE(WGPUVertexFormat_Unorm8x4);
     VALUE(WGPUVertexStepMode_Instance);
+    VALUE(WGPUShaderStage_Fragment);
+    VALUE(WGPUTextureFormat_R8Unorm);
+    VALUE(WGPUTextureSampleType_Float);
+    VALUE(WGPUTextureUsage_CopyDst);
+    VALUE(WGPUTextureUsage_TextureBinding);
+    VALUE(WGPUTextureViewDimension_2D);
     return 0;
 }

@@ -30,15 +30,33 @@ type release struct {
 	texture webgpu.Texture
 	view    webgpu.TextureView
 	buffer  webgpu.Buffer
+	bind    webgpu.BindGroup
 }
 
-// encodedPass draws the instances first to first+count of a submission.
+// encodedRun draws count instances with one pipeline and, for a picture, the
+// bind group of the texture it samples.
+type encodedRun struct {
+	pipeline webgpu.RenderPipeline
+	// bind is zero for a pipeline that samples nothing.
+	bind  webgpu.BindGroup
+	count uint32
+}
+
+// encodedPass is a render pass, which draws its runs on view with the instances
+// of the submission from first on, one run after another; or, with copy set, a
+// copy between two textures and nothing else.
 type encodedPass struct {
-	view webgpu.TextureView
-	load loadOp
-	// pipeline is zero when count is.
-	pipeline     webgpu.RenderPipeline
-	first, count uint32
+	view  webgpu.TextureView
+	load  loadOp
+	first uint32
+	runs  []encodedRun
+	copy  *textureCopy
+}
+
+// textureCopy copies a whole texture into another of its size and format.
+type textureCopy struct {
+	from, to      webgpu.Texture
+	width, height int
 }
 
 // readbackCopy copies a whole texture into a buffer.
@@ -63,13 +81,22 @@ type encodeWork struct {
 // gpu is the port to the GPU: wgpu-native behind it in the renderer, a fake
 // that records in the tests of the frame.
 type gpu interface {
-	// newTarget makes a texture, transparent, that is drawn on and copied
-	// from, and its view.
+	// newTarget makes a texture, transparent, that is drawn on, sampled and
+	// copied from, and its view.
 	newTarget(width, height int, format webgpu.TextureFormat) (webgpu.Texture, webgpu.TextureView, error)
+	// newTexture makes a texture that is sampled, and written or copied into,
+	// and its view.
+	newTexture(width, height int, format webgpu.TextureFormat) (webgpu.Texture, webgpu.TextureView, error)
+	// writeTexture queues a write of all of a texture, whose rows lie
+	// bytesPerRow apart in data. It happens before the commands of the next
+	// submit, and data is the caller's again when it returns.
+	writeTexture(texture webgpu.Texture, data []byte, bytesPerRow, width, height int)
+	// bindGroup makes what a pipeline of programPicture samples a view with.
+	bindGroup(view webgpu.TextureView) (webgpu.BindGroup, error)
 	newBuffer(size uint64, kind bufferKind) (webgpu.Buffer, error)
 	pipeline(key pipelineKey) (webgpu.RenderPipeline, error)
-	// submit writes the instances, encodes the passes in order and then the
-	// copy, and submits them, unless the device has reported an error: then it
+	// submit writes the instances, encodes the passes and copies in order and
+	// then the readback copy, and submits them, unless the device has reported an error: then it
 	// submits nothing and returns the errors.
 	submit(work encodeWork) error
 	// read returns the first size bytes of a readback buffer.

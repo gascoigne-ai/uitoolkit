@@ -27,6 +27,7 @@ var _ render.Offscreen = (*offscreen)(nil)
 // Clear implements render.Offscreen.
 func (o *offscreen) Clear() {
 	o.use()
+	o.device.beforeWrite(o.target)
 	o.device.frame.clear(o.target)
 }
 
@@ -36,6 +37,9 @@ func (o *offscreen) Release() {
 	o.use()
 	o.target.state = targetReleased
 	gone := release{texture: o.target.texture, view: o.target.view, buffer: o.readback}
+	if o.target.sampled != nil {
+		gone.bind = o.target.sampled.bind
+	}
 	o.device.deferred = append(o.device.deferred, gone)
 }
 

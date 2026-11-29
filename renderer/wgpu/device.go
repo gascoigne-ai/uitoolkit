@@ -3,6 +3,7 @@ package wgpurender
 import (
 	"fmt"
 	"image"
+	"slices"
 	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
@@ -32,6 +33,12 @@ type Device struct {
 	// deferred is what is released after the next submit that leaves no pass
 	// recorded: a recorded pass never names a view that is gone.
 	deferred []release
+	paths    pathCache
+	// collected is the textures of the pictures the garbage collector took.
+	collected collector
+	// lost is whether the GPU device is gone: nothing is made or submitted
+	// then, and every submit fails with errDeviceLost.
+	lost bool
 }
 
 var _ render.Device = (*Device)(nil)
@@ -46,6 +53,8 @@ func newDeviceOn(port gpu, options deviceOptions) *Device {
 // release frees what the device made. The device and queue it draws with stay
 // their owner's.
 func (device *Device) release() {
+	device.deferred = append(device.deferred, device.paths.drop()...)
+	device.deferred = append(device.deferred, device.collected.take()...)
 	device.releaseDeferred()
 	if device.buffer != 0 {
 		device.port.release(release{buffer: device.buffer})
@@ -77,7 +86,36 @@ func (device *Device) NewOffscreen(width, height int) render.Offscreen {
 	return &offscreen{canvas: canvas{device: device, target: made, clip: image.Rect(0, 0, width, height)}}
 }
 
-// NewImage implements render.Device.
-func (device *Device) NewImage(image.Image) render.Image {
-	panic("wgpurender: images come with task 013")
+// checkLost reports whether err says that the GPU device is lost. The first time
+// it does, what the device made to draw with is dropped: the path masks, with
+// their bind groups, and the pipelines. One Device draws on one GPU device, so
+// no mask outlives it.
+func (device *Device) checkLost(err error) bool {
+	if !isLoss(err) {
+		return false
+	}
+	if !device.lost {
+		device.lost = true
+		device.deferred = append(device.deferred, device.paths.drop()...)
+		// Nothing is submitted from now on, so no recorded pass is left to
+		// name what goes.
+		device.releaseDeferred()
+		clear(device.pipelines)
+		device.port.close()
+	}
+	return true
+}
+
+// isLoss reports whether any of the errors err holds is the loss of a device;
+// errors.As would look at the first one the device reported alone.
+func isLoss(err error) bool {
+	switch found := err.(type) {
+	case webgpu.DeviceError:
+		return found.Lost
+	case interface{ Unwrap() []error }:
+		return slices.ContainsFunc(found.Unwrap(), isLoss)
+	case interface{ Unwrap() error }:
+		return isLoss(found.Unwrap())
+	}
+	return false
 }
