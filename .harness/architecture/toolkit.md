@@ -86,6 +86,7 @@ go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.
 
 - **Source.** `NewFontSource(data)` parses one font file; a collection or corrupt data is an error,
   never a panic (`FuzzNewFontSource`). Ascent and descent come from the horizontal extents.
+- **Hostile fonts.** A file that parses can still make go-text panic later: `Measure` then gives 0.
 - **Measure.** The widest line, lines split at `\n \v \f \r`, NEL, LS and PS (CRLF is one break).
   Widths are summed in 26.6 fixed point at a size truncated to 1/64 px, as Ebitengine's `text/v2`
   does, and bidi runs are not reordered, which cannot change a width.

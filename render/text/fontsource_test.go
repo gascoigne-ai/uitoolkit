@@ -1,6 +1,7 @@
 package text_test
 
 import (
+	"encoding/binary"
 	"go/build"
 	"math"
 	"math/rand"
@@ -137,4 +138,36 @@ func FuzzNewFontSource(f *testing.F) {
 		source.Metrics(12)
 		source.Measure("Hello. World\nAV", 12)
 	})
+}
+
+// FuzzGlyphs found it: a font whose "hhea" table counts no horizontal metrics
+// parses, and then go-text indexes an empty slice while shaping. Measure did
+// not recover, so such a font file ended the program.
+func TestMeasureOfAFontThatMakesTheShaperPanicIsZero(t *testing.T) {
+	data := slices.Clone(goregular.TTF)
+	// The count is the last field of the 36-byte "hhea" table.
+	const countAt = 34
+	table := tableOffset(t, data, "hhea")
+	binary.BigEndian.PutUint16(data[table+countAt:], 0)
+	source, err := text.NewFontSource(data)
+	if err != nil {
+		t.Fatalf("NewFontSource: %v; the test needs a font that parses", err)
+	}
+	if got := source.Measure("abc", 16); got != 0 {
+		t.Errorf("Measure = %v, want 0", got)
+	}
+}
+
+// tableOffset is where a table of a font file starts.
+func tableOffset(t *testing.T, data []byte, tag string) int {
+	t.Helper()
+	// A 12-byte header, then 16 bytes a table: tag, checksum, offset, length.
+	for i := range int(binary.BigEndian.Uint16(data[4:])) {
+		record := data[12+16*i:]
+		if string(record[:4]) == tag {
+			return int(binary.BigEndian.Uint32(record[8:]))
+		}
+	}
+	t.Fatalf("no %q table", tag)
+	return 0
 }

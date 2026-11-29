@@ -11,6 +11,7 @@ package text
 import (
 	"bytes"
 	"fmt"
+	"log/slog"
 	"math"
 	"strings"
 	"sync"
@@ -97,13 +98,20 @@ func (f *FontSource) Metrics(size float64) render.Metrics {
 // Measure implements render.FontSource: the width of the widest line of text,
 // lines ending at any of the Unicode line breaks (CRLF is one). Invalid UTF-8
 // counts as U+FFFD. Text is measured in logical order, left to right: bidi
-// runs are not reordered, which cannot change a width.
-func (f *FontSource) Measure(text string, size float64) float64 {
+// runs are not reordered, which cannot change a width. A font that makes the
+// shaper panic gives 0.
+func (f *FontSource) Measure(text string, size float64) (width float64) {
 	if text == "" || !validSize(size) {
 		return 0
 	}
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			slog.Debug("text: no width, the font made the shaper panic", "reason", recovered)
+			width = 0
+		}
+	}()
 	fixedSize := fixed.Int26_6(size * 64)
 	var widest fixed.Int26_6
 	for text != "" {
