@@ -27,6 +27,7 @@ Goal: Window and surface without CGO: start with X11 (works under XWayland); sta
 - Found in step 1: configuring the surface of a destroyed X window aborts the process, and the dead surface can still acquire for a few frames. Its capabilities then list no format: the window reads them before every configure and ends `Run` with an error on an empty list. A frame that is not presented after an acquire is followed by a reconfigure (lavapipe times out otherwise).
 - Step 2: the window is Vulkan only on Linux; `New` fails without a driver. The test against a real input-method server stays opt-in: no new CI packages.
 - Step 2 design changes were confirmed by an Opus review. `Layout` still rounds the logical size up (Ebitengine truncates); at scale 1 they agree. For step 4's parity test: one process per renderer, compare `Down` by `render.Key`, assert scale 1.
+- Step 3: the live macOS window tests open real windows, on the user's Mac as in macOS CI.
 
 ## Model
 Model: window state machine is a table of events to transitions.
