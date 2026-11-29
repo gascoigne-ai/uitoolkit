@@ -1,7 +1,7 @@
 status: todo
 kind: feature
 commit: feat(wgpu): images, offscreen and path rendering
-scope: renderer/wgpu/**
+scope: renderer/wgpu/**,.harness/architecture/toolkit.md,.harness/overview.md,Makefile
 not_before: 2026-11-25
 depends_on: 012-wgpu-pipelines
 
