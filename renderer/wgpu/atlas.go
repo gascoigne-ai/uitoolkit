@@ -144,9 +144,10 @@ func (page *atlasPage) place(size image.Point) (image.Rectangle, bool) {
 // shelves of a page are a slice too, first fit by height; a skyline packer is
 // worth a look when a page is under 60% used as it is evicted.
 //
-// A write to a texture takes place before the next submit, so an epoch, the
-// time from one submit that leaves no pass recorded to the next, pins what it
-// drew with: a page used in it is not written over where a glyph lies.
+// A write to a texture takes place before the next submit, so an epoch pins what
+// it drew with: a page used in it is not written over where a glyph lies. An
+// epoch ends with a submit that leaves no pass recorded and none in an encoder
+// of a host that may not be submitted: after End, the next Begin ends it.
 type glyphAtlas struct {
 	slots map[glyphKey]glyphSlot
 	pages []*atlasPage

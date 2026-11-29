@@ -114,5 +114,10 @@ const (
 	requestDeviceSuccess  uint32 = 1
 	mapAsyncSuccess       uint32 = 1
 	queueWorkDoneSuccess  uint32 = 1
+	errorTypeNone         uint32 = 1
 	errorTypeValidation   uint32 = 2
+
+	errorFilterValidation  uint32 = 1
+	errorFilterOutOfMemory uint32 = 2
+	popErrorScopeSuccess   uint32 = 1
 )

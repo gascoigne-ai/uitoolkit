@@ -168,7 +168,7 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
 `renderer/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/renderer/wgpu` (package
 `wgpurender`) and builds with `CGO_ENABLED=0`. It draws solid and gradient rects, rounded fills,
 rect and rounded outlines, lines, filled and stroked paths, images, masks, text, offscreens and
-clips on offscreens. Nothing exported makes a `Device` yet. What each directory may import beside the standard library is a table,
+clips on offscreens and on the UI of a program that embeds it. It opens no window. What each directory may import beside the standard library is a table,
 `TestModuleImportsFollowThePerDirectoryTable`:
 
 | directory | may import |
@@ -188,17 +188,29 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
   passes (and the copies among them) in record order and then at most one main pass (on the view a frame ends on), whatever
   order the calls came in. Consecutive calls on one offscreen share a pass; another offscreen or
   `Clear` starts one. A pass is a list of runs: consecutive instances with one program (geometry or
-  picture) and one texture, so paint order is kept. `beginFrame` and `endFrame` are unexported until the embedding API;
-  `ReadPixels` submits the offscreen passes alone and leaves the main pass pending.
-- **Buffer.** One instance buffer, written once a submit. In an open frame each write is appended;
-  outside one it starts at zero. When it is too small a new one of the next power of two takes its
-  place. It never shrinks.
-- **Release.** What `Release` lets go, and a replaced buffer, are released after a submit made with
-  no frame open, or the one that ends the frame: a recorded pass never names a view that is gone.
-  Using a released offscreen, or the canvas of an ended frame, panics.
-- **Errors.** The device's errors are read before every `Submit`, since wgpu-native aborts on commands
-  that failed to encode. `ReadPixels` panics with them; ending a frame returns them.
-- **Targets.** No target is sRGB (`beginFrame` refuses one; offscreens are `RGBA8Unorm`), because
+  picture) and one texture, so paint order is kept. `ReadPixels` submits the offscreen passes alone
+  and leaves the main pass pending. The main target of an embedded frame is the UI layer (below).
+  The unexported `beginFrame` and `endFrame`, a frame straight on a view that the renderer submits,
+  are used by tests alone.
+- **Buffer.** One instance buffer, written once an encode (a submit, or `End`). From `Begin` until
+  the next `Begin` each write is appended, and so it is in a frame of `beginFrame`; otherwise it
+  starts at zero. When it is too small a new one of the next power of two takes its place. It never
+  shrinks.
+- **Release.** What `Release` of an offscreen lets go, a replaced buffer and an old layer are
+  released after a submit made with nothing pending (no frame open, no frame in an encoder of the
+  host's), after the one that ends a frame of `beginFrame`, by the next `Begin`, or by the device's
+  `Release`: neither a recorded pass nor an unsubmitted encoder names a view that is gone. Using a
+  released offscreen, or the canvas of an ended frame, panics, as does every use of a released
+  `Device` but `NewFontSource`.
+- **Errors.** The adapter makes every call on the device under error scopes, since a host's device
+  has the host's handlers, and wgpu-native's default ones end the process. The scopes are Validation
+  and OutOfMemory: the pinned release ends the process when an Internal one is pushed, so an
+  internal error goes to the handler. They, and the log of a device the package made itself, are
+  read before every `Submit`, since wgpu-native aborts on commands that failed to encode. A texture
+  write returns no error; the next call that does returns it. `ReadPixels` panics with them; ending a
+  frame returns them.
+- **Targets.** No target is sRGB (`NewDevice` and `beginFrame` refuse the format; offscreens and the
+  layer are `RGBA8Unorm`), because
   the reference blends in gamma space. Pipelines are keyed by program, color format, sample count
   and depth format. Each instance is a quad; blending is premultiplied source-over.
 - **Clipping.** There is no scissor: each quad is a rectangle of whole pixels cut to the canvas's
@@ -210,15 +222,17 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
 - **Snapshots.** The main pass runs after every offscreen pass. An offscreen the open frame's main
   target has sampled is therefore copied aside before it is drawn into or cleared again, and the
   recorded main runs sample the copy. One is made for each such write after a sample, and released
-  when the frame ends. Splitting the main pass was rejected (task 015 draws inside the host's pass),
-  and so was a panic (the program is valid).
-- **Device loss.** One `Device` draws on one GPU device. When a submit (or the making of a texture)
-  reports its loss, the path cache and the glyph atlas, with their bind groups, and the pipelines are
-  dropped, draws record nothing, and every later submit and `endFrame` fails with `errDeviceLost`. The pinned release was
-  never seen to report a loss, so only the fake port tries this.
+  after the frame. Splitting the main pass was rejected (it is the one pass of the main target, in an
+  embedded frame the layer's), and so was a panic (the program is valid).
+- **Device loss.** One `Device` draws on one GPU device. When a call reports its loss, the path cache
+  and the glyph atlas, with their bind groups, the UI layer and the pipelines are dropped, draws
+  record nothing, and every later submit, `Begin`, `End` and `endFrame` fails with `errDeviceLost`.
+  The loss of a host's device is reported to the host's handler: the host calls `Release` and makes
+  another `Device`. The pinned release was never seen to report a loss, so only the fake port tries
+  this.
 - **Boundary.** `gpu` (`gpu.go`) is the port to wgpu-native; `gpu_webgpu.go` is its adapter. The
   tests have two more implementations: a recording fake for the frame, and `model_test.go`, which
-  shades the instances in Go.
+  shades the instances in Go (it has no encoder of a host).
 
 | collection | access | chosen | rejected | revisit when |
 |---|---|---|---|---|
@@ -234,7 +248,94 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
 | path masks | looked up per path call, added on a miss | map by the bytes of what a mask is made of, dropped whole at 256 entries or 8 Mi texels | LRU: more code, and no thrash measured | a steady state drops it more than once a minute, or hits fall under 90% |
 | snapshots | made at a write after a main sample, gone with the frame | copy entries among the offscreen passes, and deferred releases | splitting the main pass; a panic | over about 8 a frame |
 | collected images | appended by cleanups, taken by each submit | slice under a mutex | releasing in the cleanup: another goroutine, and a recorded pass may name it | it grows past a frame's worth |
-| deferred releases | appended, drained after a submit | slice | releasing at once | it grows past a frame's releases |
+| deferred releases | appended, old layers included; drained by the next `Begin`, by `Release`, or after a submit with nothing pending | slice | releasing at `End` or `Resize` (the host has not submitted) | it grows past a frame's releases |
+| adopted devices (`webgpu.Library.devices`) | one insert for a host's device, a lookup for each wait and scope | the map of the requested ones; a record with no instance and no log | a second map | more than one kind of record |
+| error scopes | pushed and popped around each call | a fixed list, Validation and OutOfMemory | Validation alone (misses out of memory); Internal (the pinned release aborts) | a release that takes Internal |
+
+The UI layer is one field of the `Device`, not a collection.
+
+### Embedding
+
+`embed.go` is the exported API, for a program that draws with wgpu-native itself.
+`NewDevice(device, queue, format, LibraryPath(path))` takes the host's handles, `Resize(width,
+height)` the size of its view, 1 to 8192 a side, and each frame `Begin(encoder, view)` returns the
+canvas of the UI and `End(drew)` encodes the frame into the host's encoder. The host finishes,
+submits and presents; the renderer submits what offscreens need and, in `End`, the trial of the view
+(below). Each frame:
+
+1. After a change of size: `w, h := program.Layout(viewW, viewH, scale)`, then `Resize(w, h)`.
+2. The host draws its own passes on the view.
+3. `canvas, err := Begin(encoder, view)`.
+4. `drew := program.Draw(canvas)`.
+5. `End(drew)`, then finish, submit, present.
+
+- **Library.** The handles mean something only to the copy of wgpu-native that made them, so
+  `NewDevice` loads none: it opens the one already loaded (`RTLD_NOLOAD`), by the path of
+  `LibraryPath`, else by the platform's name, which need not find a library the host loaded by a
+  path. It refuses a library without `wgpuGetVersion` and `wgpuDevicePoll` (Dawn is not supported)
+  and any release but the pinned one, whose structs the bindings mirror. A statically linked
+  wgpu-native is not supported. Handles are checked for zero only; a wrong one crashes in C.
+- **Ownership.** The `Device` references the host's device and queue until `Release`. The encoder and
+  view are borrowed from `Begin` to `End`, and only `End` encodes into the encoder, passes of its own
+  that it begins, ends and releases. Everything else is the renderer's.
+- **Formats.** `RGBA8Unorm` and `BGRA8Unorm`, those of the host's views. A host with an sRGB texture
+  makes a view that is not (`viewFormats`). The format matters to the composite pipeline alone.
+- **The UI layer.** An `RGBA8Unorm` texture of the size of `Resize`, 4 bytes a pixel, kept from frame
+  to frame (`layerNone`, `layerBlank`, `layerDrawn`). `End(true)` encodes the offscreen passes, the
+  layer's pass, which clears it first, and the composite: a pass that keeps what the view holds and
+  draws the layer over it, texel for texel, premultiplied source-over. `End(false)` drops what was
+  drawn on the canvas and composites the layer as it is; a blank layer is not composited. So what
+  `render.Host`'s `Draw` returns goes to `End`: a false one leaves the last UI over whatever the host
+  drew this frame. A true one repaints all of the UI; partial repaints, which the Ebitengine
+  renderer's window allows, are not supported. `Resize` only records the size: `Begin` makes a new,
+  blank layer when it differs. Over an opaque UI the composite is a copy
+  (`TestEmbeddedSuite` holds the host's texture to the layer byte for byte, and both formats to the
+  limits of the offscreen suite); only translucent UI rounds a second time.
+- **Phases** (`framePhase`): idle, open (between `Begin` and `End`), encoded (after `End`),
+  released. `Resize` is valid in all but released and never changes the phase. `Begin` fails while
+  open, before the first `Resize` and on a lost device. `End` fails unless a frame of `Begin` is
+  open. `TestFrameTransitions` is the table.
+- **Epochs.** Writes to the queue land before its next submit, and the renderer does not know when
+  the host submits. So after `End` nothing that the encoder reads is written over or released until
+  the next `Begin`, by when the host has submitted or released it (one frame in flight): the atlas
+  epoch runs from one `Begin` to the next, and the cursor of the instance buffer only advances.
+  Offscreen drawing and `ReadPixels` stay allowed in between, with submits of the renderer's own; a
+  `ReadPixels` before the host's submit does not see what the frame drew on that offscreen. What was
+  drawn since `End` and not read is still recorded at the next `Begin`, which submits it before it
+  ends the epoch and releases what is deferred.
+- **The trial.** wgpu-native keeps what is wrong with a view (another format, more than one sample,
+  no render attachment usage) in the encoder until it is finished, which only the host does to its
+  own, and a host without an error scope is then ended by its handler. So on every frame that
+  composites, before it touches the host's encoder, `End` records in an encoder of the renderer's
+  own a pass on the same view that loads and stores it, sets the composite's pipeline and draws
+  nothing, and finishes it under error scopes (`gpu.tryOut`). A frame with no composite is not tried
+  out. A view of another size than `Resize` was given is not an error to wgpu-native.
+- **The extra submit.** A trial that passes is submitted (`gpu.submitTrial`), one submit a
+  composited frame ahead of the host's. It cannot be dropped: the pinned wgpu-native does not take
+  back a command buffer that is finished and released unsubmitted. On Metal the device is lost at
+  the 2047th (`TestEndGoesOnAfterThousandsOfCompositedFrames`); on lavapipe each keeps about
+  100 KiB. An encoder released unfinished is taken back. A refused trial is released unsubmitted and
+  the release keeps about 1 KiB for each, which was accepted: a host does not try a refused view
+  again every frame.
+  - It changes no pixel (`TestTheTrialLeavesTheViewAsItWas`: with no draw, load and store).
+  - Queue writes waiting at that moment (the frame's glyph, path and picture texels, and the host's
+    own writes) now land with it, not with the host's submit. A write lands before the commands of
+    whichever submit comes next, so they still land before everything the host submits afterwards.
+  - The epoch rule holds. The trial reads no instance, layer, atlas page, mask or offscreen and
+    writes no texture but the view, with what it held. It is no end of an epoch: the cursor and the
+    deferred releases stay. The writes it carries were made so as not to overwrite what pending work
+    reads, the frame before's encoder is submitted or released by `Begin`, and this frame's passes,
+    which read them, enter the host's encoder after the trial. The instances of `End` are written
+    after it, and land with the host's submit or an earlier one of the renderer's, as before.
+- **`End` errors.** The frame is over (phase encoded), none of its work is encoded or submitted for
+  the GPU to run, the layer holds what it did, the record is dropped (so what was drawn on
+  offscreens and not yet submitted is lost) and nothing is released before the next `Begin`. The
+  error says which of two things the host's encoder is. "The encoder was not touched" (a refused
+  view, and whatever else fails before the encoding: a pipeline, the instance buffer, the trial's
+  submit, a loss): it is as the host left it, and the host may finish and submit its own commands.
+  "Release the encoder unsubmitted" (wgpu-native refused the encoding, as into an encoder with a
+  pass open): a submit of it would end the process. Releasing it, unfinished, is right after either.
+  The two differ in the text alone; there is no exported error to test for.
 
 ### Images and masks
 
@@ -414,8 +515,9 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
   line in `layout.c`, a Go declaration and a row in the test. To move the pin: edit the pin file,
   `make wgpu-native wgpu-layout`, then the tests.
 - **Handles** are `uintptr` newtypes, C addresses never dereferenced, zero meaning none. They are valid
-  only with the `Library` that returned them and are released by its `Release<Kind>` methods; releasing
-  twice is the caller's bug. `Library` is never unloaded.
+  only in the loaded copy of wgpu-native that made them, whichever `Library` of it is asked, and are
+  released by the `Release<Kind>` methods; releasing twice is the caller's bug. A library is never
+  unloaded.
 - **No Go pointer is kept by C** after a call returns. A descriptor is a Go struct with real pointer
   fields, used for one call; a `callFrame` pins it and everything it points to. Userdata carries an
   ID, never a pointer. Memory C hands out (string views, mapped ranges) is typed `unsafe.Pointer`
@@ -426,9 +528,17 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
   matches a callback with its call by an ID that never repeats. The error and lost callbacks of a
   device fire any number of times and go to a bounded log per device (`DeviceErrors`). Each
   trampoline recovers a panic and makes it an error. That state is global because the trampolines are.
-- **Waiting.** Asynchronous calls use the mode `AllowProcessEvents` and `await` drives
-  `wgpuInstanceProcessEvents` and a non-blocking `wgpuDevicePoll` until the callback or the end of
-  the context, so a timeout is an error and nothing hangs. The pinned release runs the callbacks on
+- **A host's library and device.** `LoadLoaded` is `Load` for a library the process already has
+  (`RTLD_NOLOAD`, which purego does not name: 0x10 on darwin, 0x4 on Linux); it checks that the
+  library is wgpu-native and that `wgpuGetVersion` is `PinnedVersion` (a test holds that to the pin
+  file). `Adopt` records a device another `Library` made, with no instance and no event log;
+  `AddRefDevice` and `AddRefQueue` take references, and `ReleaseDevice` gives the device's back.
+  `Scoped` runs calls under error scopes and returns what they caught.
+- **Waiting.** Asynchronous calls, the pop of an error scope among them, use the mode
+  `AllowProcessEvents` and `await` drives `wgpuInstanceProcessEvents`, where there is an instance,
+  and a non-blocking `wgpuDevicePoll` until the callback or the end of the context, so a timeout is
+  an error and nothing hangs. A result that is already there takes no poll. Polls of the device
+  alone fire the callbacks of an adopted one (`TestMapReadOnAnAdoptedDevice`). The pinned release runs the callbacks on
   the calling thread (`TestCallbacksFireOnTheCallingThread`); a callback on a thread that Go did not
   make works too (`TestCallbackRunsOnAThreadGoDidNotMake`).
 - **What the pinned release does not do.** It was not seen to call the device-lost callback, after
@@ -799,6 +909,17 @@ two packages.
   They need the run loop, so the package has its own sandboxed `TestMain`. A failing shot writes
   `testdata/failed/` (ignored by git).
 
+## examples/wgpu-embed: the toolkit in another wgpu program
+
+A program with a binding of wgpu-native of its own (purego, `binding.go`; the renderer's is
+internal), built with `CGO_ENABLED=0` and without Ebitengine (`make deps-check`). It has no window:
+it draws a turning triangle into a texture and, each frame, the UI over it (`app.frame`), and writes
+the last frame to `-out`. `-frames` is how many, `-lib` the library (by default
+`UITOOLKIT_WGPU_LIB`, then the platform's name). Its `program` is a `render.Host` that draws the
+first frame and every tenth one. Pixel tests check it, not a golden, which the reference renderer
+could not draw; `make wgpu-test` runs them with the library, and the race run of `./examples/...`
+skips them.
+
 ## Modules and releases
 
 The repo holds four modules; `go.work` (committed, for development only: consumers ignore it) joins them.
@@ -815,7 +936,7 @@ The repo holds four modules; `go.work` (committed, for development only: consume
   and build with `CGO_ENABLED=0`. Root checks run with `GOWORK=off`; the other modules run in the workspace.
 - **Release order.** Tag the root first, then bump the `require` of the root in `renderer/ebiten/go.mod` (and
   in `examples/go.mod`) to that tag, then tag the renderer.
-- **Before the first tag.** The renderer and the examples require the toolkit (and the examples the renderer) at
+- **Before the first tag.** The renderers and the examples require the toolkit (and the examples both renderers) at
   `v0.0.0-00010101000000-000000000000`, and `go.work` replaces exactly that version with the local directory,
   which Go needs even in workspace mode. So they build only inside the workspace, and `go mod tidy` for them
   needs a temporary `replace`. Replacing those requires with real tags and dropping the `replace` lines of

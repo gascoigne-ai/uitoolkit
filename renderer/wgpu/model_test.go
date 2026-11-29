@@ -132,6 +132,11 @@ func (cpu *cpuGPU) submit(work encodeWork) error {
 	return nil
 }
 
+// encodeInto is not modelled: the model has no encoder of a host.
+func (cpu *cpuGPU) encodeInto(webgpu.CommandEncoder, encodeWork) error {
+	return errors.New("the model has no host encoder")
+}
+
 func (cpu *cpuGPU) read(buffer webgpu.Buffer, _ uint64, _ time.Duration) ([]byte, error) {
 	return cpu.contents[buffer], nil
 }

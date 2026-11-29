@@ -19,6 +19,8 @@ const defaultReadTimeout = 2 * time.Minute
 // deviceOptions are the settings of a device; zero values are the defaults.
 type deviceOptions struct {
 	readTimeout time.Duration
+	// libraryPath is where NewDevice finds the loaded wgpu-native.
+	libraryPath string
 }
 
 // Device is the render.Device of the wgpu renderer. It and its canvases are
@@ -46,6 +48,12 @@ type Device struct {
 	// lost is whether the GPU device is gone: nothing is made or submitted
 	// then, and every submit fails with errDeviceLost.
 	lost bool
+
+	// hostFormat is the format of the views Begin is given.
+	hostFormat webgpu.TextureFormat
+	// size is that of the last Resize; zero until the first.
+	size  image.Point
+	layer layer
 }
 
 var _ render.Device = (*Device)(nil)
@@ -57,9 +65,17 @@ func newDeviceOn(port gpu, options deviceOptions) *Device {
 	return &Device{port: port, pipelines: pipelineCache{}, readTimeout: options.readTimeout}
 }
 
-// release frees what the device made. The device and queue it draws with stay
-// their owner's.
+// use panics when the device may no longer be used.
+func (device *Device) use() {
+	if device.frame.phase == phaseReleased {
+		panic("wgpurender: the device is released")
+	}
+}
+
+// release frees what the device made, and gives back what it holds of the
+// device and queue of a host.
 func (device *Device) release() {
+	device.deferred = append(device.deferred, device.dropLayer()...)
 	device.deferred = append(device.deferred, device.paths.drop()...)
 	device.deferred = append(device.deferred, device.atlas.drop()...)
 	device.lines.drop()
@@ -70,6 +86,7 @@ func (device *Device) release() {
 		device.buffer, device.capacity = 0, 0
 	}
 	device.port.close()
+	device.port.disown()
 }
 
 // NewFontSource implements render.Device.
@@ -84,6 +101,7 @@ func (device *Device) NewFontSource(data []byte) (render.FontSource, error) {
 // NewOffscreen implements render.Device. It panics when a side is below one or
 // the GPU makes no texture.
 func (device *Device) NewOffscreen(width, height int) render.Offscreen {
+	device.use()
 	if width < 1 || height < 1 {
 		panic(fmt.Sprintf("wgpurender: offscreen of %d by %d pixels", width, height))
 	}
@@ -97,7 +115,8 @@ func (device *Device) NewOffscreen(width, height int) render.Offscreen {
 
 // checkLost reports whether err says that the GPU device is lost. The first time
 // it does, what the device made to draw with is dropped: the path masks and
-// the pages of the glyph atlas, with their bind groups, and the pipelines. One
+// the pages of the glyph atlas, with their bind groups, the UI layer and the
+// pipelines. One
 // Device draws on one GPU device, so no mask outlives it.
 func (device *Device) checkLost(err error) bool {
 	if !isLoss(err) {
@@ -105,6 +124,7 @@ func (device *Device) checkLost(err error) bool {
 	}
 	if !device.lost {
 		device.lost = true
+		device.deferred = append(device.deferred, device.dropLayer()...)
 		device.deferred = append(device.deferred, device.paths.drop()...)
 		device.deferred = append(device.deferred, device.atlas.drop()...)
 		// Nothing is submitted from now on, so no recorded pass is left to

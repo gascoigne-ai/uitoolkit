@@ -19,7 +19,7 @@ func (library *Library) CreateTexture(device Device, options TextureOptions) (Te
 		Size:          extent3D{Width: options.Width, Height: options.Height, DepthOrArrayLayers: 1},
 		Format:        options.Format,
 		MipLevelCount: 1,
-		SampleCount:   1,
+		SampleCount:   max(options.Samples, 1),
 	}
 	frame.pin(descriptor)
 	return created("texture", library.functions.deviceCreateTexture(device, descriptor))

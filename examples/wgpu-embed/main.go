@@ -1,0 +1,85 @@
+// Command wgpu-embed is a program that draws with wgpu-native itself and has the
+// toolkit draw a UI over what it drew: a turning triangle with a panel on it. It
+// opens no window yet: it draws its frames into a texture and can write the last
+// one as a PNG.
+//
+//	make wgpu-native
+//	CGO_ENABLED=0 go run ./examples/wgpu-embed -lib .cache/wgpu-native/<version>/<os>-<arch>/lib/libwgpu_native.so -out frame.png
+//
+// The program's own binding of wgpu-native is binding.go, the least it needs to
+// draw its triangle; a real program has its own. What it shows of the toolkit is
+// app.frame in embed.go.
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"image"
+	"image/png"
+	"io"
+	"log"
+	"os"
+)
+
+// libraryVariable names the wgpu-native the program loads when no -lib does.
+const libraryVariable = "UITOOLKIT_WGPU_LIB"
+
+// settings are what the flags say.
+type settings struct {
+	frames int
+	// out is where the last frame is written; empty writes nothing.
+	out string
+	// library is the file of wgpu-native; empty is the platform's name of it.
+	library string
+}
+
+func main() {
+	log.SetFlags(0)
+	if err := run(os.Args[1:], os.Stderr); err != nil && !errors.Is(err, flag.ErrHelp) {
+		log.Fatal(err)
+	}
+}
+
+func parse(arguments []string, messages io.Writer) (settings, error) {
+	var chosen settings
+	flags := flag.NewFlagSet("wgpu-embed", flag.ContinueOnError)
+	flags.SetOutput(messages)
+	flags.IntVar(&chosen.frames, "frames", 26, "how many frames to draw")
+	flags.StringVar(&chosen.out, "out", "", "the PNG to write the last frame to")
+	flags.StringVar(&chosen.library, "lib", os.Getenv(libraryVariable),
+		"the wgpu-native shared library; the default is "+libraryVariable+", then the platform's name of it")
+	if err := flags.Parse(arguments); err != nil {
+		return settings{}, err
+	}
+	if chosen.frames < 1 {
+		return settings{}, fmt.Errorf("-frames %d: at least one frame is drawn", chosen.frames)
+	}
+	return chosen, nil
+}
+
+func run(arguments []string, messages io.Writer) error {
+	chosen, err := parse(arguments, messages)
+	if err != nil {
+		return err
+	}
+	picture, err := draw(chosen.library, chosen.frames)
+	if err != nil {
+		return err
+	}
+	if chosen.out == "" {
+		return nil
+	}
+	return writePNG(chosen.out, picture)
+}
+
+func writePNG(path string, picture image.Image) error {
+	file, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("write the last frame: %w", err)
+	}
+	if err := errors.Join(png.Encode(file, picture), file.Close()); err != nil {
+		return fmt.Errorf("write the last frame to %s: %w", path, err)
+	}
+	return nil
+}

@@ -1,0 +1,363 @@
+// The API for a program that draws with wgpu-native itself and has the toolkit
+// draw its UI over what it drew.
+
+package wgpurender
+
+import (
+	"errors"
+	"fmt"
+	"image"
+
+	"github.com/gascoigne-ai/uitoolkit/render"
+	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
+)
+
+// NativeDevice is the host's WGPUDevice: the C pointer, as the host's own
+// binding of wgpu-native holds it.
+type NativeDevice uintptr
+
+// NativeQueue is the host's WGPUQueue, that of the device.
+type NativeQueue uintptr
+
+// NativeEncoder is a WGPUCommandEncoder of the host's.
+type NativeEncoder uintptr
+
+// NativeView is a WGPUTextureView of the host's.
+type NativeView uintptr
+
+// Format is a WGPUTextureFormat value of the headers of the pinned
+// wgpu-native.
+type Format uint32
+
+// The formats of the views the renderer can draw on. A host whose texture is
+// sRGB makes a view of it that is not (viewFormats), for the colors are blended
+// as they are.
+const (
+	// FormatRGBA8Unorm is WGPUTextureFormat_RGBA8Unorm.
+	FormatRGBA8Unorm = Format(webgpu.TextureFormatRGBA8Unorm)
+	// FormatBGRA8Unorm is WGPUTextureFormat_BGRA8Unorm.
+	FormatBGRA8Unorm = Format(webgpu.TextureFormatBGRA8Unorm)
+)
+
+// Option is a setting of NewDevice.
+type Option func(*deviceOptions)
+
+// LibraryPath is the file the host loaded wgpu-native from. Without it the
+// library is looked for by the platform's name of it (libwgpu_native.so or
+// libwgpu_native.dylib), which need not find one the host loaded by a path: a
+// host that did gives the path.
+func LibraryPath(path string) Option {
+	return func(options *deviceOptions) { options.libraryPath = path }
+}
+
+// NewDevice is a Device that draws on a WebGPU device and queue of the host's,
+// into the host's encoders and views of format (Begin and End). It makes no
+// window and presents nothing, and a frame goes into the host's encoder, which
+// the host submits. The submits it makes of its own are of what offscreens need
+// (ReadPixels, and Begin) and of one empty pass on the view for each frame that
+// lays the UI over it (End).
+//
+// The handles mean something only to the copy of wgpu-native that made them, so
+// the host has loaded the library already and the renderer loads none. It is the
+// release the renderer was written against (v29.0.1.1); Dawn and a wgpu-native
+// linked into the program are not supported. The handles cannot be checked past
+// being non-zero: one that is not what its type says crashes in C.
+//
+// The device and queue are referenced until Release, so the host may release its
+// own references before that. One goroutine at a time uses the Device, and the
+// host does not use the WebGPU device while a call into the Device runs. Such a
+// call may poll the WebGPU device, which runs callbacks the host has pending on
+// it.
+//
+// The loss of the device is reported to the host, which asked for it: after
+// one, Release the Device and make another.
+func NewDevice(device NativeDevice, queue NativeQueue, format Format, opts ...Option) (*Device, error) {
+	var options deviceOptions
+	for _, option := range opts {
+		option(&options)
+	}
+	if err := checkHost(device, queue, format); err != nil {
+		return nil, fmt.Errorf("wgpurender: new device: %w", err)
+	}
+	port, err := openHost(device, queue, options.libraryPath)
+	if err != nil {
+		return nil, fmt.Errorf("wgpurender: new device: %w", err)
+	}
+	return newEmbeddedDevice(port, webgpu.TextureFormat(format)), nil
+}
+
+func checkHost(device NativeDevice, queue NativeQueue, format Format) error {
+	if device == 0 {
+		return errors.New("no device")
+	}
+	if queue == 0 {
+		return errors.New("no queue")
+	}
+	switch webgpu.TextureFormat(format) {
+	case webgpu.TextureFormatRGBA8Unorm, webgpu.TextureFormatBGRA8Unorm:
+		return nil
+	case webgpu.TextureFormatRGBA8UnormSrgb, webgpu.TextureFormatBGRA8UnormSrgb:
+		return fmt.Errorf("format %d is sRGB, and the colors are blended as they are: "+
+			"make a non-sRGB view of the texture (viewFormats)", format)
+	}
+	return fmt.Errorf("format %d is neither FormatRGBA8Unorm nor FormatBGRA8Unorm", format)
+}
+
+func newEmbeddedDevice(port gpu, format webgpu.TextureFormat) *Device {
+	device := newDeviceOn(port, deviceOptions{})
+	device.hostFormat = format
+	return device
+}
+
+// layerState is what the UI layer holds.
+type layerState uint8
+
+const (
+	// layerNone is no texture: before the first Begin, and after a loss or
+	// Release.
+	layerNone layerState = iota
+	// layerBlank is a transparent texture that no frame has drawn.
+	layerBlank
+	// layerDrawn holds the UI of the last frame that drew.
+	layerDrawn
+)
+
+// layer is the texture of offscreenFormat that the UI of an embedded frame is
+// drawn on and kept in, and that End lays over the host's view. It takes 4 bytes
+// a pixel of the view; look at a layer of the UI's bounds alone when that, or
+// laying the whole of it over the view, costs too much.
+type layer struct {
+	state layerState
+	// size and gone, the texture, its view and bind group, are zero in
+	// layerNone.
+	size image.Point
+	gone release
+}
+
+// dropLayer forgets the layer and returns what it held, to be released.
+func (device *Device) dropLayer() []release {
+	if device.layer.state == layerNone {
+		return nil
+	}
+	gone := device.layer.gone
+	device.layer = layer{}
+	return []release{gone}
+}
+
+// makeLayer makes the layer be of the size of the last Resize. A new one is
+// blank; the old one is released by the next Begin.
+func (device *Device) makeLayer() error {
+	if device.layer.state != layerNone && device.layer.size == device.size {
+		return nil
+	}
+	texture, view, err := device.port.newTarget(device.size.X, device.size.Y, offscreenFormat)
+	var bind webgpu.BindGroup
+	if err == nil {
+		if bind, err = device.port.bindGroup(view); err != nil {
+			device.port.release(release{texture: texture, view: view})
+		}
+	}
+	if err != nil {
+		if device.checkLost(err) {
+			return fmt.Errorf("%w: %w", errDeviceLost, err)
+		}
+		return fmt.Errorf("UI layer of %d by %d pixels: %w", device.size.X, device.size.Y, err)
+	}
+	device.deferred = append(device.deferred, device.dropLayer()...)
+	device.layer = layer{state: layerBlank, size: device.size, gone: release{texture: texture, view: view, bind: bind}}
+	return nil
+}
+
+// Resize sets the size in pixels of the views Begin will be given, 1 to 8192 a
+// side, as render.Host's Layout returns it. It takes effect at the next Begin,
+// which makes a new, blank UI layer when the size has changed: until a frame
+// draws, End shows no UI. A view cannot be asked its size, so one of another
+// size than this shows the UI stretched over it.
+//
+// It panics after Release.
+func (device *Device) Resize(width, height int) error {
+	device.use()
+	if width < 1 || height < 1 || width > maxTextureSide || height > maxTextureSide {
+		return fmt.Errorf("wgpurender: resize to %d by %d pixels: a side is 1 to %d", width, height, maxTextureSide)
+	}
+	device.size = image.Pt(width, height)
+	return nil
+}
+
+// Begin starts a frame that End will encode into encoder, over view, and returns
+// the canvas of the UI, of the size of the last Resize. The canvas draws on a
+// layer of the renderer's own, which keeps the UI from frame to frame, and not on
+// view. Encoder and view are borrowed until End and are not touched before it.
+// The canvas may be used until End.
+//
+// The encoder of the frame before has been submitted or released by now: there
+// is one frame in flight. What was drawn on offscreens since then and not yet
+// read is submitted by Begin, by the renderer itself.
+//
+// It fails while a frame is open, before the first Resize and once the device
+// is lost, and panics after Release.
+func (device *Device) Begin(encoder NativeEncoder, view NativeView) (render.Canvas, error) {
+	device.use()
+	var refused error
+	switch {
+	case device.frame.phase == phaseOpen:
+		refused = errors.New("a frame is open")
+	case device.lost:
+		refused = errDeviceLost
+	case encoder == 0:
+		refused = errors.New("no encoder")
+	case view == 0:
+		refused = errors.New("no view")
+	case device.size == image.Point{}:
+		refused = errors.New("no size: call Resize first")
+	case device.frame.phase == phaseEncoded:
+		refused = device.settle()
+	}
+	if refused == nil {
+		refused = device.makeLayer()
+	}
+	if refused != nil {
+		return nil, fmt.Errorf("wgpurender: begin: %w", refused)
+	}
+	device.frame.host = hostFrame{encoder: webgpu.CommandEncoder(encoder), view: webgpu.TextureView(view)}
+	made := device.layer.gone
+	return device.openFrame(&target{
+		kind: targetMain, texture: made.texture, view: made.view, format: offscreenFormat, size: device.layer.size,
+	}), nil
+}
+
+// End encodes the frame into the encoder Begin was given: what was drawn on
+// offscreens, then the UI, then a pass that lays the UI over the view, keeping
+// what the view holds. The host then finishes and submits the encoder, and
+// releases it. The renderer submits none of the frame's work.
+//
+// Drew is what render.Host's Draw returned. True replaces the UI with what was
+// drawn on the canvas, which clears the layer first, so a frame that draws
+// repaints all of the UI; painting a part of it over the last one is not
+// supported. False drops what was drawn on the canvas and lays the last UI over
+// the view again, so a UI stays over content of the host's that changes; before
+// the first frame that drew, the view is not touched. A host with nothing new of
+// its own may leave a whole frame out: call neither Begin nor End and present
+// nothing.
+//
+// A frame that lays the UI over the view is first tried out: a pass on that view
+// which loads and stores it, sets the pipeline of the composite and draws
+// nothing, in an encoder of the renderer's own. That is how a view of another
+// format than NewDevice was told, one of more than one sample or of a texture
+// that is no render attachment is reported by End; wgpu-native would else keep
+// such an error in the host's encoder until the host finishes it. A frame with
+// no composite, before the first frame that drew, is not tried out and does not
+// look at the view. Neither shows a view of another size than Resize was given.
+//
+// So each composited frame makes one submit of the renderer's own, ahead of the
+// host's: the trial that passed, which changes no pixel. It is submitted, and
+// not dropped, because the pinned wgpu-native does not take back a command
+// buffer that is finished and not submitted (a Metal device is lost after about
+// 2000). Like every submit it carries out the writes then waiting on the queue,
+// the host's own too, which would else have gone with the host's next submit;
+// they still come before every command the host submits afterwards. A trial that
+// is refused is not submitted, and the pinned release keeps about 1 KiB for each:
+// after End has refused a view, do not try that view again every frame.
+//
+// The host submits the encoder, or releases it, before the next Begin; one it
+// will not submit it releases unfinished, for the reason above. After any error
+// of End the frame is over, none of its work is encoded or submitted for the GPU
+// to run, the UI layer holds what it did before, and what was drawn on
+// offscreens and not yet submitted is lost. So after a failed End(true) the
+// program draws again, and redraws those offscreens. What ReadPixels submitted
+// during the frame has run, and a trial that passed before the encoding failed
+// has too. Releasing the encoder, unfinished, is always right. What more the
+// host may do the error says:
+//
+//   - "the encoder was not touched": End put nothing in it, as when the view is
+//     refused. It holds what the host recorded, and the host may go on with it,
+//     finishing and submitting it if its own commands are good.
+//   - "release the encoder unsubmitted": wgpu-native refused the encoding, as
+//     it does into an encoder with a pass still open. The host releases it
+//     without finishing or submitting it: wgpu-native ends the process on a
+//     submit of commands that failed to encode.
+//
+// Until the host has submitted, ReadPixels of an offscreen the frame drew does
+// not see what the frame drew on it, for it is submitted first.
+//
+// It fails when no frame is open, and panics after Release.
+func (device *Device) End(drew bool) error {
+	device.use()
+	if device.frame.phase != phaseOpen || device.frame.host == (hostFrame{}) {
+		return errors.New("wgpurender: end: no frame is open")
+	}
+	host, main := device.frame.host, device.frame.main
+	passes, instances := device.frame.offscreenPasses, device.frame.offscreenInstances
+	if drew {
+		passes = append(passes, pass{target: main, load: loadClear, first: uint32(len(instances)), runs: device.frame.mainRuns})
+		instances = append(instances, device.frame.mainInstances...)
+	}
+	composited := drew || device.layer.state == layerDrawn
+	if composited {
+		over, one := device.composite(host.view)
+		over.first = uint32(len(instances))
+		passes, instances = append(passes, over), append(instances, one)
+	}
+	// touched is whether anything may be in the host's encoder.
+	touched := false
+	err := device.encode(passes, instances, nil, func(work encodeWork) error {
+		if composited {
+			// wgpu-native keeps what is wrong with a view in the encoder until it
+			// is finished, which only the host does to its own.
+			composite := work.passes[len(work.passes)-1]
+			commands, err := device.port.tryOut(composite.view, composite.runs[0].pipeline)
+			if err != nil {
+				return fmt.Errorf("the UI cannot be laid over the view: %w", err)
+			}
+			// Submitted though it does nothing: the pinned wgpu-native takes a
+			// finished command buffer back only then. The epoch and what is
+			// deferred stay as they were, for the frame is still to be
+			// submitted.
+			if err := device.port.submitTrial(commands); err != nil {
+				return fmt.Errorf("submit the trial of the view: %w", err)
+			}
+		}
+		touched = true
+		return device.port.encodeInto(host.encoder, work)
+	})
+	device.dropRecorded()
+	device.closeFrame()
+	device.frame.phase = phaseEncoded
+	switch {
+	case err != nil && !touched:
+		return fmt.Errorf("wgpurender: end: the encoder was not touched: %w", err)
+	case err != nil:
+		return fmt.Errorf("wgpurender: end: release the encoder unsubmitted: %w", err)
+	}
+	if drew {
+		device.layer.state = layerDrawn
+	}
+	return nil
+}
+
+// composite is the pass that lays the layer over view: one instance that draws
+// it as a picture, texel for texel, source-over what the view holds.
+func (device *Device) composite(view webgpu.TextureView) (pass, instance) {
+	size := device.layer.size
+	one, _ := planImage(size, 0, 0, 1, render.FilterNearest)
+	one.quad, _ = quadOf(boundsOf(one), image.Rectangle{Max: size}, size)
+	onto := &target{kind: targetMain, view: view, format: device.hostFormat, size: size}
+	return pass{target: onto, runs: appendRun(nil, &source{bind: device.layer.gone.bind})}, one
+}
+
+// Release frees what the Device made, the UI layer among it, and gives back its
+// references on the host's device and queue. A frame that is open is dropped.
+// Release the offscreens first: after this, every call on the Device but
+// NewFontSource, and every call on a canvas or offscreen of it, panics.
+//
+// The host may still hold an unsubmitted encoder of the last frame: it keeps
+// what it reads.
+func (device *Device) Release() {
+	device.use()
+	if device.frame.phase == phaseOpen {
+		device.closeFrame()
+	}
+	device.dropRecorded()
+	device.release()
+	device.frame.phase = phaseReleased
+}

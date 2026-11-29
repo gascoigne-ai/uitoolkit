@@ -20,11 +20,11 @@ fmt-check:
 # The root module is checked with GOWORK=off to prove it stands alone; go.work
 # is for local development only. `./...` in workspace mode would not reach the
 # nested modules, so they are named: the renderers and the examples. The wgpu
-# renderer is always built without cgo.
+# renderer and the example that embeds it are also built without cgo.
 vet:
 	GOWORK=off go vet ./...
 	go vet ./renderer/ebiten/... ./examples/...
-	CGO_ENABLED=0 go vet ./renderer/wgpu/...
+	CGO_ENABLED=0 go vet ./renderer/wgpu/... ./examples/wgpu-embed
 
 test: wgpu-test
 	GOWORK=off go test -race ./...
@@ -35,10 +35,11 @@ test: wgpu-test
 # Without cgo and so without the race detector, which needs it on Linux. Not
 # cached: the test cache does not see the shared library the tests load.
 wgpu-test:
-	CGO_ENABLED=0 $(WGPU_ENV) go test -count=1 ./renderer/wgpu/...
+	CGO_ENABLED=0 $(WGPU_ENV) go test -count=1 ./renderer/wgpu/... ./examples/wgpu-embed
 
 # The root module must not depend on a GPU library, tests included, must be
-# tidy and must build without cgo.
+# tidy and must build without cgo. So must the wgpu renderer and the example that
+# embeds it, which also must not need Ebitengine.
 deps-check:
 	@if GOWORK=off go list -deps -test ./... | grep -E 'hajimehoshi|wgpu'; then \
 		echo "root module depends on a GPU library" >&2; exit 1; \
@@ -46,6 +47,10 @@ deps-check:
 	GOWORK=off go mod tidy -diff
 	CGO_ENABLED=0 GOWORK=off go build ./...
 	CGO_ENABLED=0 go build ./renderer/wgpu/...
+	CGO_ENABLED=0 go build -o /dev/null ./examples/wgpu-embed
+	@if CGO_ENABLED=0 go list -deps ./examples/wgpu-embed | grep hajimehoshi; then \
+		echo "examples/wgpu-embed depends on Ebitengine" >&2; exit 1; \
+	fi
 	cd renderer/wgpu && GOWORK=off go mod tidy -diff
 
 # Frame-cost benchmarks (CPU side); not part of check. Compare two runs with

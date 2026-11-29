@@ -16,3 +16,6 @@ type Library struct{}
 func Load(path string) (*Library, error) {
 	return nil, fmt.Errorf("load wgpu-native %s: %w on this platform", path, errors.ErrUnsupported)
 }
+
+// LoadLoaded returns an error that is errors.ErrUnsupported, as Load does.
+func LoadLoaded(path string) (*Library, error) { return Load(path) }

@@ -27,6 +27,11 @@ type functions struct {
 	devicePoll     func(Device, uint32, *uint64) uint32
 	deviceRelease  func(Device)
 	queueRelease   func(Queue)
+	deviceAddRef   func(Device)
+	queueAddRef    func(Queue)
+
+	devicePushErrorScope func(Device, uint32)
+	devicePopErrorScope  func(Device, callbackInfo) uint64
 
 	deviceCreateTexture        func(Device, *textureDescriptor) Texture
 	textureCreateView          func(Texture, unsafe.Pointer) TextureView
@@ -92,6 +97,10 @@ func (table *functions) symbols() []symbol {
 		{"wgpuDevicePoll", &table.devicePoll},
 		{"wgpuDeviceRelease", &table.deviceRelease},
 		{"wgpuQueueRelease", &table.queueRelease},
+		{"wgpuDeviceAddRef", &table.deviceAddRef},
+		{"wgpuQueueAddRef", &table.queueAddRef},
+		{"wgpuDevicePushErrorScope", &table.devicePushErrorScope},
+		{"wgpuDevicePopErrorScope", &table.devicePopErrorScope},
 		{"wgpuDeviceCreateTexture", &table.deviceCreateTexture},
 		{"wgpuTextureCreateView", &table.textureCreateView},
 		{"wgpuDeviceCreateBuffer", &table.deviceCreateBuffer},

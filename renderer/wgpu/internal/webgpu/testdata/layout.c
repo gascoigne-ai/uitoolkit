@@ -123,6 +123,13 @@ int main(void) {
     FIELD(WGPUQueueWorkDoneCallbackInfo, userdata1);
     FIELD(WGPUQueueWorkDoneCallbackInfo, userdata2);
 
+    STRUCT(WGPUPopErrorScopeCallbackInfo);
+    FIELD(WGPUPopErrorScopeCallbackInfo, nextInChain);
+    FIELD(WGPUPopErrorScopeCallbackInfo, mode);
+    FIELD(WGPUPopErrorScopeCallbackInfo, callback);
+    FIELD(WGPUPopErrorScopeCallbackInfo, userdata1);
+    FIELD(WGPUPopErrorScopeCallbackInfo, userdata2);
+
     STRUCT(WGPUQueueDescriptor);
     FIELD(WGPUQueueDescriptor, nextInChain);
     FIELD(WGPUQueueDescriptor, label);
@@ -388,6 +395,10 @@ int main(void) {
     VALUE(WGPUBufferUsage_MapRead);
     VALUE(WGPUCallbackMode_AllowProcessEvents);
     VALUE(WGPUErrorType_Validation);
+    VALUE(WGPUErrorType_NoError);
+    VALUE(WGPUErrorFilter_Validation);
+    VALUE(WGPUErrorFilter_OutOfMemory);
+    VALUE(WGPUPopErrorScopeStatus_Success);
     VALUE(WGPUFeatureLevel_Core);
     VALUE(WGPUInstanceBackend_All);
     VALUE(WGPUInstanceBackend_Metal);

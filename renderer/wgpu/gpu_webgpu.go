@@ -44,12 +44,18 @@ var instanceAttributes = []webgpu.VertexAttribute{
 }
 
 // nativeGPU is the gpu port on a device of wgpu-native. The library, the device
-// and the queue are their creator's; the shader modules, the layouts and the
-// pipelines are its own.
+// and the queue are their creator's, of which it may hold references; the shader
+// modules, the layouts and the pipelines are its own.
 type nativeGPU struct {
 	library *webgpu.Library
 	device  webgpu.Device
 	queue   webgpu.Queue
+	// referenced is whether it holds a reference of its own on the device and
+	// the queue, as on those of a host.
+	referenced bool
+	// unreported are the errors of calls of the port that return none, which the
+	// next call that does returns.
+	unreported []error
 	// modules are each made with the first pipeline of their program.
 	modules   map[program]webgpu.ShaderModule
 	pipelines []webgpu.RenderPipeline
@@ -67,9 +73,42 @@ func newDevice(library *webgpu.Library, device webgpu.Device, queue webgpu.Queue
 	return newDeviceOn(&nativeGPU{library: library, device: device, queue: queue}, options)
 }
 
-// reported is what the device has reported since the last time, as one error.
-func (native *nativeGPU) reported() error {
-	return errors.Join(native.library.DeviceErrors(native.device)...)
+// openHost is the port on a device and queue of a host, in the wgpu-native the
+// host has loaded. It takes a reference on both until disown.
+func openHost(device NativeDevice, queue NativeQueue, libraryPath string) (gpu, error) {
+	library, err := webgpu.LoadLoaded(libraryPath)
+	if err != nil {
+		return nil, err
+	}
+	native := &nativeGPU{library: library, device: webgpu.Device(device), queue: webgpu.Queue(queue), referenced: true}
+	library.AddRefDevice(native.device)
+	library.AddRefQueue(native.queue)
+	library.Adopt(native.device)
+	return native, nil
+}
+
+func (native *nativeGPU) disown() {
+	if !native.referenced {
+		return
+	}
+	native.library.ReleaseQueue(native.queue)
+	native.library.ReleaseDevice(native.device)
+	native.referenced = false
+}
+
+// maxUnreported bounds the errors kept for the next call that returns one.
+const maxUnreported = 16
+
+// scoped runs work, which makes calls on the device, under error scopes and
+// returns what they caught, with the errors not yet reported and what the device
+// has reported on its own. A device of a host has the host's handlers, so the
+// scopes are how the renderer learns of its errors; without them wgpu-native
+// would give them to a handler that by default ends the process.
+func (native *nativeGPU) scoped(work func()) error {
+	caught := native.library.Scoped(context.Background(), native.device, work)
+	all := append(native.unreported, caught)
+	native.unreported = nil
+	return errors.Join(append(all, native.library.DeviceErrors(native.device)...)...)
 }
 
 func (native *nativeGPU) newTarget(width, height int, format webgpu.TextureFormat) (webgpu.Texture, webgpu.TextureView, error) {
@@ -83,17 +122,18 @@ func (native *nativeGPU) newTexture(width, height int, format webgpu.TextureForm
 }
 
 func (native *nativeGPU) createTexture(label string, width, height int, format webgpu.TextureFormat, usage webgpu.TextureUsage) (webgpu.Texture, webgpu.TextureView, error) {
-	texture, err := native.library.CreateTexture(native.device, webgpu.TextureOptions{
-		Label: label, Width: uint32(width), Height: uint32(height), Format: format, Usage: usage,
+	var texture webgpu.Texture
+	var view webgpu.TextureView
+	var failed error
+	caught := native.scoped(func() {
+		texture, failed = native.library.CreateTexture(native.device, webgpu.TextureOptions{
+			Label: label, Width: uint32(width), Height: uint32(height), Format: format, Usage: usage,
+		})
+		if failed == nil {
+			view, failed = native.library.CreateView(texture)
+		}
 	})
-	if err != nil {
-		return 0, 0, err
-	}
-	view, err := native.library.CreateView(texture)
-	if err == nil {
-		err = native.reported()
-	}
-	if err != nil {
+	if err := errors.Join(failed, caught); err != nil {
 		native.release(release{texture: texture, view: view})
 		return 0, 0, err
 	}
@@ -101,7 +141,12 @@ func (native *nativeGPU) createTexture(label string, width, height int, format w
 }
 
 func (native *nativeGPU) writeTexture(texture webgpu.Texture, data []byte, bytesPerRow int, region image.Rectangle) {
-	native.library.WriteTexture(native.queue, texture, data, uint32(bytesPerRow), region)
+	caught := native.library.Scoped(context.Background(), native.device, func() {
+		native.library.WriteTexture(native.queue, texture, data, uint32(bytesPerRow), region)
+	})
+	if caught != nil && len(native.unreported) < maxUnreported {
+		native.unreported = append(native.unreported, caught)
+	}
 }
 
 // layouts makes the layouts of programPicture, once.
@@ -125,15 +170,15 @@ func (native *nativeGPU) layouts() error {
 }
 
 func (native *nativeGPU) bindGroup(view webgpu.TextureView) (webgpu.BindGroup, error) {
-	if err := native.layouts(); err != nil {
-		return 0, err
-	}
-	bind, err := native.library.CreateTextureBindGroup(native.device, "wgpurender texture", native.groupLayout, view)
-	if err != nil {
-		return 0, errors.Join(err, native.reported())
-	}
-	if err := native.reported(); err != nil {
-		native.library.ReleaseBindGroup(bind)
+	var bind webgpu.BindGroup
+	var failed error
+	caught := native.scoped(func() {
+		if failed = native.layouts(); failed == nil {
+			bind, failed = native.library.CreateTextureBindGroup(native.device, "wgpurender texture", native.groupLayout, view)
+		}
+	})
+	if err := errors.Join(failed, caught); err != nil {
+		native.release(release{bind: bind})
 		return 0, err
 	}
 	return bind, nil
@@ -144,11 +189,15 @@ func (native *nativeGPU) module(of program) (webgpu.ShaderModule, error) {
 	if made, ok := native.modules[of]; ok {
 		return made, nil
 	}
-	made, err := native.library.CreateShaderModule(native.device, shaders[of].label, shaders[of].source)
-	if err == nil {
-		err = native.reported()
-	}
-	if err != nil {
+	var made webgpu.ShaderModule
+	var failed error
+	caught := native.scoped(func() {
+		made, failed = native.library.CreateShaderModule(native.device, shaders[of].label, shaders[of].source)
+	})
+	if err := errors.Join(failed, caught); err != nil {
+		if made != 0 {
+			native.library.ReleaseShaderModule(made)
+		}
 		return 0, fmt.Errorf("shader: %w", err)
 	}
 	if native.modules == nil {
@@ -165,12 +214,11 @@ func (native *nativeGPU) newBuffer(size uint64, kind bufferKind) (webgpu.Buffer,
 	if kind == bufferReadback {
 		options.Label, options.Usage = "wgpurender readback", webgpu.BufferUsageMapRead|webgpu.BufferUsageCopyDst
 	}
-	buffer, err := native.library.CreateBuffer(native.device, options)
-	if err != nil {
-		return 0, err
-	}
-	if err := native.reported(); err != nil {
-		native.library.ReleaseBuffer(buffer)
+	var buffer webgpu.Buffer
+	var failed error
+	caught := native.scoped(func() { buffer, failed = native.library.CreateBuffer(native.device, options) })
+	if err := errors.Join(failed, caught); err != nil {
+		native.release(release{buffer: buffer})
 		return 0, err
 	}
 	return buffer, nil
@@ -181,6 +229,20 @@ func (native *nativeGPU) pipeline(key pipelineKey) (webgpu.RenderPipeline, error
 	if err != nil {
 		return 0, err
 	}
+	var pipeline webgpu.RenderPipeline
+	var failed error
+	caught := native.scoped(func() { pipeline, failed = native.createPipeline(key, module) })
+	if err := errors.Join(failed, caught); err != nil {
+		if pipeline != 0 {
+			native.library.ReleaseRenderPipeline(pipeline)
+		}
+		return 0, err
+	}
+	native.pipelines = append(native.pipelines, pipeline)
+	return pipeline, nil
+}
+
+func (native *nativeGPU) createPipeline(key pipelineKey, module webgpu.ShaderModule) (webgpu.RenderPipeline, error) {
 	var layout webgpu.PipelineLayout
 	if key.program == programPicture {
 		if err := native.layouts(); err != nil {
@@ -188,33 +250,115 @@ func (native *nativeGPU) pipeline(key pipelineKey) (webgpu.RenderPipeline, error
 		}
 		layout = native.pipelineLayout
 	}
-	pipeline, err := native.library.CreateRenderPipeline(native.device, webgpu.RenderPipelineOptions{
+	return native.library.CreateRenderPipeline(native.device, webgpu.RenderPipelineOptions{
 		Label: shaders[key.program].label, Module: module, Layout: layout,
 		VertexEntry: "vertex_main", FragmentEntry: "fragment_main",
 		Stride: uint64(instanceSize), Attributes: instanceAttributes,
 		Format: key.format, Samples: key.samples, Depth: key.depth,
 	})
-	if err != nil {
-		return 0, err
-	}
-	if err := native.reported(); err != nil {
-		native.library.ReleaseRenderPipeline(pipeline)
-		return 0, err
-	}
-	native.pipelines = append(native.pipelines, pipeline)
-	return pipeline, nil
 }
 
-// submit encodes the work into one command buffer. The errors of the device are
-// read before the submit: wgpu-native aborts the process on a submit of
-// commands that failed to encode.
+// submit encodes the work into one command buffer. The errors of the scopes are
+// read before the submit: wgpu-native aborts the process on a submit of commands
+// that failed to encode.
 func (native *nativeGPU) submit(work encodeWork) error {
-	encoder, err := native.library.CreateCommandEncoder(native.device)
-	if err != nil {
+	var commands webgpu.CommandBuffer
+	var failed error
+	caught := native.scoped(func() {
+		native.writeInstances(work)
+		commands, failed = native.commandsOf(work)
+	})
+	if commands != 0 {
+		defer native.library.ReleaseCommandBuffer(commands)
+	}
+	if err := errors.Join(failed, caught); err != nil {
 		return err
 	}
+	return native.scoped(func() { native.library.Submit(native.queue, commands) })
+}
+
+func (native *nativeGPU) commandsOf(work encodeWork) (webgpu.CommandBuffer, error) {
+	encoder, err := native.library.CreateCommandEncoder(native.device)
+	if err != nil {
+		return 0, err
+	}
 	defer native.library.ReleaseCommandEncoder(encoder)
+	if err := native.record(encoder, work); err != nil {
+		return 0, err
+	}
+	return native.library.Finish(encoder)
+}
+
+// writeInstances queues the write of the instances of the work, which lands
+// before the commands of the next submit.
+func (native *nativeGPU) writeInstances(work encodeWork) {
 	native.library.WriteBuffer(native.queue, work.buffer, work.offset, work.instances)
+}
+
+// encodeInto records the work in an encoder of the host's, which the host
+// finishes. What wgpu-native keeps in the encoder until then, a view that does
+// not fit the pipelines among it, is not in the error (tryOut finds that).
+func (native *nativeGPU) encodeInto(encoder webgpu.CommandEncoder, work encodeWork) error {
+	var failed error
+	caught := native.scoped(func() {
+		native.writeInstances(work)
+		failed = native.record(encoder, work)
+	})
+	return errors.Join(failed, caught)
+}
+
+// tryOut records the trial and finishes it under scopes of its own, not those of
+// scoped: an error still unreported, of a texture write, is not the trial's and
+// stays for the next call.
+func (native *nativeGPU) tryOut(view webgpu.TextureView, pipeline webgpu.RenderPipeline) (webgpu.CommandBuffer, error) {
+	var commands webgpu.CommandBuffer
+	var failed error
+	caught := native.library.Scoped(context.Background(), native.device, func() {
+		commands, failed = native.trialCommands(view, pipeline)
+	})
+	if err := errors.Join(failed, caught); err != nil {
+		// What Finish refused is a command buffer too. Released unsubmitted, it
+		// leaves about 1 KiB behind in the pinned release.
+		if commands != 0 {
+			native.library.ReleaseCommandBuffer(commands)
+		}
+		return 0, err
+	}
+	return commands, nil
+}
+
+// trialCommands is a pass on view that loads and stores it, sets pipeline, so
+// that the two are held against each other, and draws nothing, so that no pixel
+// changes.
+func (native *nativeGPU) trialCommands(view webgpu.TextureView, pipeline webgpu.RenderPipeline) (webgpu.CommandBuffer, error) {
+	encoder, err := native.library.CreateCommandEncoder(native.device)
+	if err != nil {
+		return 0, err
+	}
+	defer native.library.ReleaseCommandEncoder(encoder)
+	pass, err := native.library.BeginRenderPass(encoder, webgpu.RenderPassOptions{
+		Label: "wgpurender trial", Target: view, Load: true,
+	})
+	if err != nil {
+		return 0, err
+	}
+	native.library.SetPipeline(pass, pipeline)
+	native.library.EndPass(pass)
+	native.library.ReleaseRenderPassEncoder(pass)
+	return native.library.Finish(encoder)
+}
+
+// submitTrial submits what tryOut returned and releases it. The pinned release
+// takes a finished command buffer back only when it is submitted.
+func (native *nativeGPU) submitTrial(commands webgpu.CommandBuffer) error {
+	defer native.library.ReleaseCommandBuffer(commands)
+	return native.library.Scoped(context.Background(), native.device, func() {
+		native.library.Submit(native.queue, commands)
+	})
+}
+
+// record encodes the passes and copies into encoder.
+func (native *nativeGPU) record(encoder webgpu.CommandEncoder, work encodeWork) error {
 	for _, encoded := range work.passes {
 		if copied := encoded.copy; copied != nil {
 			native.library.CopyTextureToTexture(encoder, copied.from, copied.to, uint32(copied.width), uint32(copied.height))
@@ -229,15 +373,6 @@ func (native *nativeGPU) submit(work encodeWork) error {
 			Width: uint32(copied.width), Height: uint32(copied.height), BytesPerRow: uint32(copied.bytesPerRow),
 		})
 	}
-	commands, err := native.library.Finish(encoder)
-	if err != nil {
-		return errors.Join(err, native.reported())
-	}
-	defer native.library.ReleaseCommandBuffer(commands)
-	if err := native.reported(); err != nil {
-		return err
-	}
-	native.library.Submit(native.queue, commands)
 	return nil
 }
 
@@ -246,7 +381,7 @@ func (native *nativeGPU) encodePass(encoder webgpu.CommandEncoder, work encodeWo
 		Label: "wgpurender", Target: encoded.view, Load: encoded.load == loadKeep,
 	})
 	if err != nil {
-		return errors.Join(err, native.reported())
+		return err
 	}
 	defer native.library.ReleaseRenderPassEncoder(pass)
 	first := encoded.first
@@ -266,9 +401,11 @@ func (native *nativeGPU) encodePass(encoder webgpu.CommandEncoder, work encodeWo
 func (native *nativeGPU) read(buffer webgpu.Buffer, size uint64, timeout time.Duration) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	data, err := native.library.MapRead(ctx, native.device, buffer, 0, size)
-	if err != nil {
-		return nil, errors.Join(err, native.reported())
+	var data []byte
+	var failed error
+	caught := native.scoped(func() { data, failed = native.library.MapRead(ctx, native.device, buffer, 0, size) })
+	if err := errors.Join(failed, caught); err != nil {
+		return nil, err
 	}
 	return data, nil
 }

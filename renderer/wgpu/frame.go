@@ -14,7 +14,8 @@ import (
 // reference blends in gamma space.
 const offscreenFormat = webgpu.TextureFormatRGBA8Unorm
 
-// targetKind tells an offscreen from the view a frame ends on.
+// targetKind tells an offscreen from the main target of a frame: the view the
+// frame ends on, or the UI layer of an embedded frame.
 type targetKind uint8
 
 const (
@@ -37,7 +38,7 @@ const (
 type target struct {
 	kind  targetKind
 	state targetState
-	// texture is zero for the main target, whose view the host owns.
+	// texture is zero for a main target on a view that is not the renderer's.
 	texture webgpu.Texture
 	view    webgpu.TextureView
 	format  webgpu.TextureFormat
@@ -100,7 +101,7 @@ type pass struct {
 type frame struct {
 	offscreenPasses    []pass
 	offscreenInstances []instance
-	// main is the target of the open frame; nil when no frame is open.
+	// main is the target of the open frame; nil in every other phase.
 	main          *target
 	mainRuns      []run
 	mainInstances []instance
@@ -108,6 +109,33 @@ type frame struct {
 	// open frame it only advances, so what commands not yet submitted may read
 	// is never overwritten.
 	cursor uint64
+	phase  framePhase
+	// host is what the open frame is encoded into when it ends; it is zero in a
+	// frame that the renderer submits itself.
+	host hostFrame
+}
+
+// framePhase is where a Device is between the frames.
+type framePhase uint8
+
+const (
+	// phaseIdle has no frame open, and nothing the renderer has not submitted
+	// reads what it holds.
+	phaseIdle framePhase = iota
+	// phaseOpen has a frame open: frame.main is its target.
+	phaseOpen
+	// phaseEncoded is after End: the frame lies in an encoder that the host may
+	// not have submitted yet.
+	phaseEncoded
+	// phaseReleased is after Release.
+	phaseReleased
+)
+
+// hostFrame is the host's part of a frame: what Begin is given, borrowed until
+// End.
+type hostFrame struct {
+	encoder webgpu.CommandEncoder
+	view    webgpu.TextureView
 }
 
 // record adds one instance on a target, which samples from when that is not
@@ -148,9 +176,10 @@ func (frame *frame) clear(on *target) {
 // for each time the offscreen is written after the main pass sampled it, and is
 // released when the frame ends.
 //
-// The main pass was not split instead, since a host's own pass will hold it
-// (task 015), and a write was not refused, for a program that draws a picture,
-// then draws it anew is a valid one.
+// The main pass was not split instead: it is the frame's one pass on its main
+// target, in an embedded frame the pass of the UI layer, encoded after every
+// offscreen pass. A write was not refused either, for a program that draws a
+// picture, then draws it anew is a valid one.
 func (device *Device) snapshot(of *target) {
 	of.mainSampled = false
 	gone, made := device.newSampled(of.size, offscreenFormat)
@@ -167,7 +196,7 @@ func (device *Device) snapshot(of *target) {
 			device.frame.mainRuns[i].source = taken
 		}
 	}
-	// A frame is open, so this waits for its end.
+	// A frame is open, so this is released after it.
 	device.deferred = append(device.deferred, gone)
 }
 
@@ -182,34 +211,32 @@ func (device *Device) beforeWrite(on *target) {
 // returns the canvas of it. An sRGB format is refused.
 func (device *Device) beginFrame(view webgpu.TextureView, format webgpu.TextureFormat, size image.Point) (render.Canvas, error) {
 	switch {
-	case device.frame.main != nil:
+	case device.frame.phase == phaseOpen:
 		return nil, errors.New("begin frame: a frame is open")
 	case format == webgpu.TextureFormatRGBA8UnormSrgb || format == webgpu.TextureFormatBGRA8UnormSrgb:
 		return nil, fmt.Errorf("begin frame: format %d is sRGB; give a view that is not, the colors are blended as they are", format)
 	case size.X < 1 || size.Y < 1:
 		return nil, fmt.Errorf("begin frame: size %v is empty", size)
 	}
-	main := &target{kind: targetMain, view: view, format: format, size: size}
-	device.frame.main, device.frame.cursor = main, 0
-	return &canvas{device: device, target: main, clip: image.Rectangle{Max: size}}, nil
+	if device.frame.phase == phaseEncoded {
+		if err := device.settle(); err != nil {
+			return nil, fmt.Errorf("begin frame: %w", err)
+		}
+	}
+	return device.openFrame(&target{kind: targetMain, view: view, format: format, size: size}), nil
 }
 
-// endFrame submits the offscreen passes and the main pass of the open frame and
-// closes it. On an error nothing was submitted and what was recorded is gone.
-func (device *Device) endFrame() error {
-	main := device.frame.main
-	if main == nil {
-		return errors.New("end frame: no frame is open")
-	}
-	passes, instances := device.frame.offscreenPasses, device.frame.offscreenInstances
-	if len(device.frame.mainRuns) > 0 {
-		passes = append(passes, pass{target: main, first: uint32(len(instances)), runs: device.frame.mainRuns})
-		instances = append(instances, device.frame.mainInstances...)
-	}
-	err := device.encode(passes, instances, nil)
-	device.dropRecorded()
-	// Nothing recorded is left, submitted or not.
-	device.endEpoch()
+// openFrame makes main the target of a new frame and returns its canvas. All
+// that was submitted or encoded before may be written over: it has gone to the
+// queue.
+func (device *Device) openFrame(main *target) render.Canvas {
+	device.frame.main, device.frame.phase, device.frame.cursor = main, phaseOpen, 0
+	return &canvas{device: device, target: main, clip: image.Rectangle{Max: main.size}}
+}
+
+// closeFrame drops what was recorded on the main target of the open frame and
+// ends its canvas.
+func (device *Device) closeFrame() {
 	for _, one := range device.frame.mainRuns {
 		if one.source != nil && one.source.target != nil {
 			one.source.target.mainSampled = false
@@ -219,7 +246,37 @@ func (device *Device) endFrame() error {
 	clear(device.frame.mainRuns)
 	device.frame.mainRuns = device.frame.mainRuns[:0]
 	device.frame.mainInstances = device.frame.mainInstances[:0]
-	device.frame.main, main.state = nil, targetEnded
+	device.frame.main.state = targetEnded
+	device.frame.main, device.frame.host = nil, hostFrame{}
+}
+
+// settle ends what an encoded frame held back: the epoch of the glyph atlas, the
+// deferred releases and the place of the cursor. The host has by now submitted
+// the frame or dropped it. What was recorded since and is not yet submitted
+// names pages and views like any recorded pass, so it is submitted first.
+func (device *Device) settle() error {
+	device.frame.phase = phaseIdle
+	return device.flush(nil)
+}
+
+// endFrame submits the offscreen passes and the main pass of the open frame and
+// closes it. On an error nothing was submitted and what was recorded is gone.
+func (device *Device) endFrame() error {
+	main := device.frame.main
+	if device.frame.phase != phaseOpen || device.frame.host != (hostFrame{}) {
+		return errors.New("end frame: no frame is open")
+	}
+	passes, instances := device.frame.offscreenPasses, device.frame.offscreenInstances
+	if len(device.frame.mainRuns) > 0 {
+		passes = append(passes, pass{target: main, first: uint32(len(instances)), runs: device.frame.mainRuns})
+		instances = append(instances, device.frame.mainInstances...)
+	}
+	err := device.encode(passes, instances, nil, device.port.submit)
+	device.dropRecorded()
+	// Nothing recorded is left, submitted or not.
+	device.endEpoch()
+	device.closeFrame()
+	device.frame.phase = phaseIdle
 	if err != nil {
 		return fmt.Errorf("end frame: %w", err)
 	}
@@ -230,22 +287,23 @@ func (device *Device) endFrame() error {
 // flush submits the offscreen passes, and then the copy, without the main pass
 // of an open frame, which stays pending.
 func (device *Device) flush(copied *readbackCopy) error {
-	open := device.frame.main != nil
-	if !open {
+	// An open frame's main pass is still to come, and an encoded frame may not
+	// be submitted. Writes to the queue land before its next submit, whoever
+	// makes it, so what either reads is neither written over nor released.
+	pending := device.frame.phase != phaseIdle
+	if !pending {
 		device.frame.cursor = 0
 	}
-	err := device.encode(device.frame.offscreenPasses, device.frame.offscreenInstances, copied)
+	err := device.encode(device.frame.offscreenPasses, device.frame.offscreenInstances, copied, device.port.submit)
 	device.dropRecorded()
-	// In an open frame the main pass is still pending, and names pages.
-	if !open {
+	// What is pending names pages.
+	if !pending {
 		device.endEpoch()
 	}
 	if err != nil {
 		return err
 	}
-	// The pending main pass may name what was released, so an open frame
-	// releases nothing until it ends.
-	if !open {
+	if !pending {
 		device.releaseDeferred()
 	}
 	return nil
@@ -258,9 +316,9 @@ func (device *Device) dropRecorded() {
 	device.frame.offscreenInstances = device.frame.offscreenInstances[:0]
 }
 
-// encode submits passes over instances in one go, with one write of the
-// instance buffer at the cursor.
-func (device *Device) encode(passes []pass, instances []instance, copied *readbackCopy) error {
+// encode sends passes over instances in one go, to a submit or into an encoder
+// of the host's, with one write of the instance buffer at the cursor.
+func (device *Device) encode(passes []pass, instances []instance, copied *readbackCopy, send func(encodeWork) error) error {
 	if device.lost {
 		return errDeviceLost
 	}
@@ -283,7 +341,7 @@ func (device *Device) encode(passes []pass, instances []instance, copied *readba
 		}
 		work.buffer, work.offset = device.buffer, device.frame.cursor
 	}
-	if err := device.port.submit(work); err != nil {
+	if err := send(work); err != nil {
 		if device.checkLost(err) {
 			return fmt.Errorf("%w: %w", errDeviceLost, err)
 		}

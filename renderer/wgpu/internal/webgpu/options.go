@@ -49,14 +49,15 @@ func (err DeviceError) Error() string {
 	return fmt.Sprintf("wgpu device %s %d: %s", what, err.Code, err.Message)
 }
 
-// TextureOptions describes a two-dimensional texture of one mip level and one
-// sample.
+// TextureOptions describes a two-dimensional texture of one mip level.
 type TextureOptions struct {
 	Label  string
 	Width  uint32
 	Height uint32
 	Format TextureFormat
 	Usage  TextureUsage
+	// Samples is how many samples a texel has; zero is one.
+	Samples uint32
 }
 
 // BufferOptions describes a buffer.

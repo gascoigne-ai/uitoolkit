@@ -11,7 +11,8 @@ import (
 )
 
 // Library is a loaded wgpu-native: the dlopen handle, the table of its
-// functions and the handles it gave out, which are valid only with it.
+// functions and what it knows of the devices it waits on. Handles are valid only
+// in the copy of wgpu-native that made them.
 type Library struct {
 	handle    uintptr
 	functions functions
@@ -41,14 +42,22 @@ func Load(path string) (*Library, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load wgpu-native %s: %w", path, err)
 	}
+	library, err := bind(handle)
+	if err != nil {
+		// Nothing of the library was called, so it can go again.
+		return nil, fmt.Errorf("load wgpu-native %s: %w", path, errors.Join(err, purego.Dlclose(handle)))
+	}
+	return library, nil
+}
+
+// bind is the Library of a dlopen handle.
+func bind(handle uintptr) (*Library, error) {
 	library := &Library{handle: handle, devices: map[Device]deviceRecord{}}
 	for _, row := range library.functions.symbols() {
 		// RegisterLibFunc panics on a missing symbol, so each is looked up here.
 		address, err := purego.Dlsym(handle, row.name)
 		if err != nil {
-			// Nothing of the library was called, so it can go again.
-			return nil, fmt.Errorf("load wgpu-native %s: symbol %s: %w", path, row.name,
-				errors.Join(err, purego.Dlclose(handle)))
+			return nil, fmt.Errorf("symbol %s: %w", row.name, err)
 		}
 		purego.RegisterFunc(row.target, address)
 	}
@@ -58,6 +67,5 @@ func Load(path string) (*Library, error) {
 
 // Version is the release the library says it is, such as "v29.0.1.1".
 func (library *Library) Version() string {
-	packed := library.functions.getVersion()
-	return fmt.Sprintf("v%d.%d.%d.%d", packed>>24, packed>>16&0xff, packed>>8&0xff, packed&0xff)
+	return versionString(library.functions.getVersion())
 }

@@ -23,3 +23,9 @@ func pinnedVersion(t *testing.T) string {
 	t.Fatalf("%s has no version line", pinPath)
 	return ""
 }
+
+func TestPinnedVersionIsThePinFiles(t *testing.T) {
+	if got, want := PinnedVersion, pinnedVersion(t); got != want {
+		t.Errorf("PinnedVersion is %q, the pin file says %q", got, want)
+	}
+}

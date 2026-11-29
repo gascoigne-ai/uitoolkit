@@ -1,9 +1,9 @@
 package webgpu
 
 // A handle is the address of an object that wgpu-native owns. Go never
-// dereferences it. Zero means none. A handle is valid only with the Library that
-// returned it, until that library releases it; releasing it twice is a bug of
-// the caller.
+// dereferences it. Zero means none. A handle is valid only in the loaded
+// wgpu-native that made it, until it is released, which every Library of that
+// copy sees alike (Load, LoadLoaded); releasing it twice is a bug of the caller.
 type (
 	// Instance is a WGPUInstance.
 	Instance uintptr

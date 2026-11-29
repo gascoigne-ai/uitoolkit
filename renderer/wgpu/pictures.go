@@ -37,6 +37,7 @@ func (p *picture) Bounds() image.Rectangle { return image.Rectangle{Max: p.size}
 // NewImage implements render.Device. It panics when the picture is empty or has
 // a side past maxTextureSide, or the GPU makes no texture.
 func (device *Device) NewImage(img image.Image) render.Image {
+	device.use()
 	size := img.Bounds().Size()
 	if size.X < 1 || size.Y < 1 || size.X > maxTextureSide || size.Y > maxTextureSide {
 		panic(fmt.Sprintf("wgpurender: image of %d by %d pixels", size.X, size.Y))

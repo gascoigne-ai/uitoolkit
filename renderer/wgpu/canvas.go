@@ -21,6 +21,7 @@ var _ render.Canvas = (*canvas)(nil)
 
 // use panics when the target of the canvas may no longer be used.
 func (c *canvas) use() {
+	c.device.use()
 	switch c.target.state {
 	case targetReleased:
 		panic("wgpurender: offscreen used after Release")

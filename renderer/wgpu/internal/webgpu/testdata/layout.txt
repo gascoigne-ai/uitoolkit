@@ -15,6 +15,9 @@ enum WGPUCallbackMode_AllowProcessEvents 2
 enum WGPUColorWriteMask_All 15
 enum WGPUCompareFunction_Always 8
 enum WGPUCullMode_None 1
+enum WGPUErrorFilter_OutOfMemory 2
+enum WGPUErrorFilter_Validation 1
+enum WGPUErrorType_NoError 1
 enum WGPUErrorType_Validation 2
 enum WGPUFeatureLevel_Core 2
 enum WGPUFrontFace_CCW 1
@@ -26,6 +29,7 @@ enum WGPULoadOp_Load 1
 enum WGPUMapAsyncStatus_Success 1
 enum WGPUMapMode_Read 1
 enum WGPUOptionalBool_False 0
+enum WGPUPopErrorScopeStatus_Success 1
 enum WGPUPrimitiveTopology_TriangleList 4
 enum WGPUQueueWorkDoneStatus_Success 1
 enum WGPURequestAdapterStatus_Success 1
@@ -190,6 +194,11 @@ field WGPUPipelineLayoutDescriptor bindGroupLayouts 32 8
 field WGPUPipelineLayoutDescriptor immediateSize 40 4
 field WGPUPipelineLayoutDescriptor label 8 16
 field WGPUPipelineLayoutDescriptor nextInChain 0 8
+field WGPUPopErrorScopeCallbackInfo callback 16 8
+field WGPUPopErrorScopeCallbackInfo mode 8 4
+field WGPUPopErrorScopeCallbackInfo nextInChain 0 8
+field WGPUPopErrorScopeCallbackInfo userdata1 24 8
+field WGPUPopErrorScopeCallbackInfo userdata2 32 8
 field WGPUPrimitiveState cullMode 20 4
 field WGPUPrimitiveState frontFace 16 4
 field WGPUPrimitiveState nextInChain 0 8
@@ -324,6 +333,7 @@ struct WGPUMultisampleState 24 8
 struct WGPUNativeDisplayHandle 24 8
 struct WGPUOrigin3D 12 4
 struct WGPUPipelineLayoutDescriptor 48 8
+struct WGPUPopErrorScopeCallbackInfo 40 8
 struct WGPUPrimitiveState 32 8
 struct WGPUQueueDescriptor 24 8
 struct WGPUQueueWorkDoneCallbackInfo 40 8

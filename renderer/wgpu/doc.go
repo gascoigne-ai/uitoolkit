@@ -1,5 +1,9 @@
 // Package wgpurender draws the toolkit's render.Canvas with wgpu-native,
-// without cgo. So far it draws on offscreens: fills, gradients, rounded shapes,
+// without cgo. It opens no window. A program that draws with wgpu-native itself
+// embeds it: NewDevice takes the program's device and queue, Resize the size of
+// its view, and each frame Begin and End put the toolkit's UI over the view
+// through the program's command encoder (embed.go; examples/wgpu-embed). It
+// draws all of render.Canvas, on offscreens and on that UI: fills, gradients, rounded shapes,
 // borders, lines, paths, images, masks, text, offscreens and clips. The
 // pictures of the Ebitengine renderer are the contract of render/rendertest, so
 // it repeats that renderer's anti-aliasing for square shapes and lines. Rounded

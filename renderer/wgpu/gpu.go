@@ -101,6 +101,18 @@ type gpu interface {
 	// then the readback copy, and submits them, unless the device has reported an error: then it
 	// submits nothing and returns the errors.
 	submit(work encodeWork) error
+	// encodeInto writes the instances and encodes the passes and copies into an
+	// encoder of the host's.
+	encodeInto(encoder webgpu.CommandEncoder, work encodeWork) error
+	// tryOut records, in an encoder of the port's own, a pass on view that keeps
+	// what it holds, sets pipeline and draws nothing, and finishes it. The
+	// commands go to submitTrial. When wgpu-native refuses them they are
+	// released and the error is what they were refused for.
+	tryOut(view webgpu.TextureView, pipeline webgpu.RenderPipeline) (webgpu.CommandBuffer, error)
+	// submitTrial submits the commands of tryOut and releases them.
+	submitTrial(commands webgpu.CommandBuffer) error
+	// disown gives back the references held on the host's device and queue.
+	disown()
 	// read returns the first size bytes of a readback buffer.
 	read(buffer webgpu.Buffer, size uint64, timeout time.Duration) ([]byte, error)
 	release(gone release)

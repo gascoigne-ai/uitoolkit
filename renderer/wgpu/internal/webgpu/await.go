@@ -27,10 +27,19 @@ func (err statusError) Error() string {
 // callbacks use the mode AllowProcessEvents, so they fire only inside calls
 // made here or inside the call that started the work, never on a thread of their
 // own. A device, where there is one, is polled without waiting: a poll that
-// waits could not be ended by ctx.
+// waits could not be ended by ctx. A result that is already there is returned
+// without a poll.
 func (library *Library) await(ctx context.Context, instance Instance, device Device, results <-chan callResult) (callResult, error) {
+	select {
+	case result := <-results:
+		return result, nil
+	default:
+	}
 	for pause := minPollPause; ; pause = min(2*pause, maxPollPause) {
-		library.functions.instanceProcessEvents(instance)
+		// An adopted device has no instance.
+		if instance != 0 {
+			library.functions.instanceProcessEvents(instance)
+		}
 		if device != 0 {
 			library.functions.devicePoll(device, 0, nil)
 		}

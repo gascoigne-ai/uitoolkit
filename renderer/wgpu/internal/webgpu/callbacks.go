@@ -18,15 +18,18 @@ const (
 	kindDeviceLost     callbackKind = "device lost"
 	kindBufferMap      callbackKind = "buffer map"
 	kindWorkDone       callbackKind = "work done"
+	kindPopErrorScope  callbackKind = "pop error scope"
 )
 
 // callResult is what the callback of an asynchronous call brought, copied into
 // Go memory. panicked is set instead when the callback panicked.
 type callResult struct {
-	status   uint32
-	object   uintptr
-	message  string
-	panicked error
+	status  uint32
+	object  uintptr
+	message string
+	// errorType is the WGPUErrorType a popped error scope caught.
+	errorType uint32
+	panicked  error
 }
 
 // The state below belongs to the process and not to a Library. A trampoline is a
@@ -43,6 +46,7 @@ var (
 	deviceCalls  registry[callResult]
 	mapCalls     registry[callResult]
 	workCalls    registry[callResult]
+	scopeCalls   registry[callResult]
 	events       deviceEvents
 
 	// observeCallbacks runs at the start of every callback. Only tests set it,
@@ -57,6 +61,7 @@ type trampolineAddresses struct {
 	deviceLost     uintptr
 	bufferMap      uintptr
 	workDone       uintptr
+	popErrorScope  uintptr
 }
 
 // callbackTrampolines returns the C functions, making them the first time.
@@ -94,6 +99,11 @@ func callbackTrampolines() trampolineAddresses {
 			workDone: purego.NewCallback(func(status uint32, message stringView, userdata1, userdata2 uintptr) {
 				complete(&workCalls, kindWorkDone, userdata1, func() callResult {
 					return callResult{status: status, message: copyString(message)}
+				})
+			}),
+			popErrorScope: purego.NewCallback(func(status, errorType uint32, message stringView, userdata1, userdata2 uintptr) {
+				complete(&scopeCalls, kindPopErrorScope, userdata1, func() callResult {
+					return callResult{status: status, errorType: errorType, message: copyString(message)}
 				})
 			}),
 		}
