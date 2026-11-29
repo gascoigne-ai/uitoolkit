@@ -17,6 +17,8 @@ Goal: `New(device, queue, format, opts)`, `Resize(w, h, scale)`, `Begin(encoder,
 - `End(drew bool)` takes what `Host.Draw` returned. A drawn frame replaces the layer (cleared first); partial repaints are not supported.
 - The constructor is `NewDevice` (replaces `New` in the title and goal).
 - Scope widened as the `scope` line says.
+- `End` reports a bad view: every composited frame first submits a trial pass on it that draws nothing; a refused one is released unsubmitted (about 1 KB is kept per refusal, documented). A never-submitted command buffer is not an option on this wgpu-native: about 2047 of them lose a Metal device.
+- The Internal error scope is not pushed: this wgpu-native aborts on it.
 
 ## Model
 Model: renderer holds no surface; frame state is valid only between `Begin` and `End`.
