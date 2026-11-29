@@ -16,6 +16,9 @@ Goal: Shape with `render/text` (task 007), rasterize glyphs to an R8 atlas (shel
 - Subpixel bins follow the reference: 8, 4, 2 or 1 by line height (replaces "8 subpixel-x bins").
 - Color, bitmap and SVG glyphs: outlines only, drawn in the text color. The docs say so; task 014z holds the backlog entry.
 - Rasterization lives in `renderer/wgpu/internal/glyphmask`.
+- The `render/text` half is committed (`feat(text)`, with a `fix(text)` for a panic in `Measure`). What is left is the wgpu commit.
+- For a font with bitmap strikes a glyph's outline may not fit its mask box: the renderer checks it and draws such a glyph as a path. Matching the reference's box stays a documented limit. Test with a synthetic box.
+- A composite-glyph expansion bound is task 014y (backlog).
 
 ## Model
 Model: atlas entry = glyph id, face, size, scale, subpixel bin; eviction LRU; structure and the rejected alternative go in the doc comment.
