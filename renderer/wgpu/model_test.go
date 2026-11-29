@@ -2,6 +2,7 @@ package wgpurender
 
 import (
 	"errors"
+	"image"
 	"image/color"
 	"math"
 	"slices"
@@ -26,25 +27,51 @@ type cpuGPU struct {
 
 func (cpu *cpuGPU) newTexture(width, height int, format webgpu.TextureFormat) (webgpu.Texture, webgpu.TextureView, error) {
 	texture, view, err := cpu.fakeGPU.newTexture(width, height, format)
-	made := &cpuTarget{width: width, height: height, pixels: make([][4]uint8, width*height)}
+	made := &cpuTarget{width: width, height: height, pixels: make([][4]uint8, width*height), channels: 4}
+	if format == webgpu.TextureFormatR8Unorm {
+		made.channels = 1
+	}
 	cpu.targets[view], cpu.textures[texture] = made, made
 	return texture, view, err
 }
 
 // writeTexture keeps a texture of one channel in the first of the four.
-func (cpu *cpuGPU) writeTexture(texture webgpu.Texture, data []byte, bytesPerRow, width, height int) {
+func (cpu *cpuGPU) writeTexture(texture webgpu.Texture, data []byte, bytesPerRow int, region image.Rectangle) {
 	on := cpu.textures[texture]
-	channels := bytesPerRow / width
-	for y := range height {
-		for x := range width {
-			copy(on.pixels[y*on.width+x][:channels], data[y*bytesPerRow+x*channels:])
+	channels := on.channels
+	for y := range region.Dy() {
+		for x := range region.Dx() {
+			at := region.Min.Add(image.Pt(x, y))
+			copy(on.pixels[at.Y*on.width+at.X][:channels], data[y*bytesPerRow+x*channels:])
 		}
+	}
+}
+
+func TestTheModelWritesOnlyTheRegionOfAWrite(t *testing.T) {
+	cpu := newCPUGPU()
+	texture, _, err := cpu.newTexture(4, 3, webgpu.TextureFormatR8Unorm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cpu.writeTexture(texture, []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}, 4, image.Rect(0, 0, 4, 3))
+
+	// Rows 4 bytes apart for a region 2 wide.
+	cpu.writeTexture(texture, []byte{90, 91, 0, 0, 92, 93}, 4, image.Rect(1, 1, 3, 3))
+
+	var got []byte
+	for _, texel := range cpu.textures[texture].pixels {
+		got = append(got, texel[0])
+	}
+	if want := []byte{1, 2, 3, 4, 5, 90, 91, 8, 9, 92, 93, 12}; !slices.Equal(got, want) {
+		t.Errorf("texels %v, want %v", got, want)
 	}
 }
 
 type cpuTarget struct {
 	width, height int
-	pixels        [][4]uint8
+	// channels is how many bytes a write gives for each texel.
+	channels int
+	pixels   [][4]uint8
 }
 
 func newCPUGPU() *cpuGPU {
@@ -285,6 +312,11 @@ func shadePicture(one instance, centre point, sampled *cpuTarget) vec4 {
 		return scaled(unpack(one.top), texel(under(acrossBy, downBy))[3])
 	case shapePathMask:
 		return scaled(unpack(one.top), texel(under(acrossBy, downBy))[0])
+	case shapeGlyph:
+		// Cut to the slot: the texels around it are other glyphs'.
+		x := min(max(int(math.Floor(float64(acrossBy))), 0), int(one.params[2])-1)
+		y := min(max(int(math.Floor(float64(downBy))), 0), int(one.params[3])-1)
+		return scaled(unpack(one.top), texel(int(one.params[0])+x, int(one.params[1])+y)[0])
 	}
 	u, v := float32(acrossBy*one.params[0]), float32(downBy*one.params[1])
 	if render.Filter(one.params[2]) == render.FilterNearest {
@@ -337,7 +369,7 @@ func inside(one instance, spot point) bool {
 func eighths(count int) uint8 { return uint8((count*255 + 4) / 8) }
 
 // The model, before any GPU, draws the goldens of the reference for square
-// shapes and lines: no channel is more than one off. That one is how the blend
+// shapes, lines and text: no channel is more than one off. That one is how the blend
 // of the GPU rounds, which no formula here should chase; anything larger is a
 // shape or a sample point that the renderer has wrong. Rounded shapes are not
 // covered as the reference covers them (round_test.go checks them).
@@ -345,7 +377,7 @@ func TestModelDrawsTheGoldens(t *testing.T) {
 	roundingOnly := rendertest.Tolerance{MaxDelta: 1, MaxPixels: 128 * 96}
 	device := newDeviceOn(newCPUGPU(), deviceOptions{})
 	// The panel of draw-mask is a path on whole pixels, which is exact.
-	rendertest.RunSuite(t, device, roundingOnly, rendertest.Only(append(slices.Clone(squareScenes), "draw-image", "draw-mask")...))
+	rendertest.RunSuite(t, device, roundingOnly, rendertest.Only(slices.Concat(squareScenes, []string{"draw-image", "draw-mask"}, textScenes)...))
 }
 
 // The coverage of a path is not the reference's, so the scenes with one differ from the goldens by what suite_test.go says.

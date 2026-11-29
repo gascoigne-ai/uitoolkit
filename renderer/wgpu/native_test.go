@@ -3,9 +3,13 @@
 package wgpurender
 
 import (
+	"bytes"
 	"image"
 	"image/color"
+	"slices"
 	"testing"
+
+	"golang.org/x/image/font/gofont/gomono"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
@@ -243,14 +247,81 @@ func pictureShapes(device render.Device, canvas render.Canvas) []func() {
 	}
 }
 
+// textShapes draws text of each kind of glyph, on a transparent surface, with
+// a font of the canvas's device.
+func textShapes(t *testing.T, device render.Device, canvas render.Canvas) []func() {
+	t.Helper()
+	source, err := device.NewFontSource(gomono.TTF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	white := color.RGBA{255, 255, 255, 255}
+	tint := color.RGBA{120, 40, 10, 160}
+	small, large := render.Face{Source: source, Size: 12}, render.Face{Source: source, Size: 41}
+	// Past the largest mask of the atlas, so drawn as a path.
+	huge := render.Face{Source: source, Size: 900}
+	return []func(){
+		func() { canvas.DrawText(small, "Hamburgefons {0x1f} || !ok", 3, 4, white) },
+		// One blend a pixel: where two lie on each other, two roundings differ
+		// by up to 2.
+		func() { canvas.DrawText(small, "at 4.5, 17.25\ntwo lines", 4.5, 17.25, tint) },
+		func() { canvas.DrawText(large, "gypq@", -9.75, 22.5, white) },
+		func() { canvas.Sub(image.Rect(30, 20, 70, 40)).DrawText(large, "Clipped", 3, 10, tint) },
+		func() { canvas.DrawText(huge, "MM", -200, -500, tint) },
+	}
+}
+
+// A glyph is cut to its slot: the texels around it are other glyphs'. A box a
+// little larger than the slot stands for a pixel centre that rounding puts past
+// the last texel.
+func TestAGlyphSamplesOnlyItsSlot(t *testing.T) {
+	for name, device := range map[string]*Device{"the GPU": openDevice(t), "the model": newDeviceOn(newCPUGPU(), deviceOptions{})} {
+		t.Run(name, func(t *testing.T) {
+			// Three slots side by side, the middle one covered by 100 of 255
+			// and the others whole.
+			var page *atlasPage
+			var middle image.Rectangle
+			for i, coverage := range []byte{255, 100, 255} {
+				placed, at, ok := device.placeGlyph(image.Pt(4, 4))
+				if !ok {
+					t.Fatal("not placed")
+				}
+				device.port.writeTexture(placed.gone.texture, bytes.Repeat([]byte{coverage}, 16), 4, at)
+				if i == 1 {
+					page, middle = placed, at
+				}
+			}
+			offscreen := device.NewOffscreen(16, 16).(*offscreen)
+			defer offscreen.Release()
+			planned := pictured(shapeGlyph, [4]float32{2, 2, 9, 9},
+				[4]float32{float32(middle.Min.X), float32(middle.Min.Y), 4, 4}, color.RGBA{255, 255, 255, 255})
+
+			offscreen.recordFrom(planned, true, &page.source)
+
+			got := offscreen.ReadPixels()
+			for y := range 16 {
+				for x := range 16 {
+					want := uint8(0)
+					if (image.Point{x, y}).In(image.Rect(2, 2, 9, 9)) {
+						want = 100
+					}
+					if pixel := got.RGBAAt(x, y); pixel != (color.RGBA{want, want, want, want}) {
+						t.Fatalf("pixel %d,%d is %v, want %d in each channel", x, y, pixel, want)
+					}
+				}
+			}
+		})
+	}
+}
+
 // The shader and the sample model in Go shade alike: what then differs from a
 // golden is how the GPU blends, not what the shader covers.
 func TestGPUMatchesTheModel(t *testing.T) {
 	nativeDevice, modelDevice := openDevice(t), newDeviceOn(newCPUGPU(), deviceOptions{})
 	native := nativeDevice.NewOffscreen(128, 96)
 	model := modelDevice.NewOffscreen(128, 96)
-	nativeShapes := append(coverageShapes(native), pictureShapes(nativeDevice, native)...)
-	modelShapes := append(coverageShapes(model), pictureShapes(modelDevice, model)...)
+	nativeShapes := slices.Concat(coverageShapes(native), pictureShapes(nativeDevice, native), textShapes(t, nativeDevice, native))
+	modelShapes := slices.Concat(coverageShapes(model), pictureShapes(modelDevice, model), textShapes(t, modelDevice, model))
 	for i := range nativeShapes {
 		native.Clear()
 		model.Clear()
@@ -269,17 +340,24 @@ func TestGPUMatchesTheModel(t *testing.T) {
 			t.Errorf("shape %d: byte %d of pixel %d,%d is %d, the model %d", i, at%4, at/4%128, at/4/128, got.Pix[at], want.Pix[at])
 		}
 	}
-	// The scenes of pictures and paths too: what a golden then differs by is
-	// what the model does, not what a GPU makes of it.
-	for _, name := range pictureScenes {
+	// The scenes of pictures, paths and text too: what a golden then differs by
+	// is what the model does, not what a GPU makes of it.
+	for _, name := range slices.Concat(pictureScenes, textScenes) {
 		got, _ := drawnAndGolden(t, nativeDevice, name)
 		want, _ := drawnAndGolden(t, modelDevice, name)
 		found, err := rendertest.Compare(got, want)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if found.Worst > 1 {
-			t.Errorf("%s: %d pixels are more than 1 from the model, worst %d, first differing %v", name, found.Beyond(1), found.Worst, found.First)
+		// In draw-text glyphs lie on glyphs, which is two blends and may be 2
+		// apart: on Metal the 6 pixels that are, are each under two glyphs.
+		// This limit of 2 is approved by the user (2026-11-29).
+		limit := uint8(1)
+		if slices.Contains(textScenes, name) {
+			limit = noiseFloor
+		}
+		if found.Worst > limit {
+			t.Errorf("%s: %d pixels are more than %d from the model, worst %d, first differing %v", name, found.Beyond(limit), limit, found.Worst, found.First)
 		}
 	}
 }

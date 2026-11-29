@@ -496,8 +496,8 @@ func TestAMaskIsOneByteAPixelOfWhatThePathTouches(t *testing.T) {
 		t.Fatalf("%d writes, want 1", len(fake.writes))
 	}
 	write := fake.writes[0]
-	if write.width != 31 || write.height != 30 || write.bytesPerRow != 31 || len(write.data) != 31*30 {
-		t.Errorf("a write of %d by %d, %d a row, %d bytes; want 31 by 30", write.width, write.height, write.bytesPerRow, len(write.data))
+	if write.region != image.Rect(0, 0, 31, 30) || write.bytesPerRow != 31 || len(write.data) != 31*30 {
+		t.Errorf("a write of %v, %d a row, %d bytes; want 31 by 30", write.region, write.bytesPerRow, len(write.data))
 	}
 	offscreen.ReadPixels()
 	if got := onlySubmission(t, fake).instances[0].box; got != [4]float32{10, 20, 41, 50} {

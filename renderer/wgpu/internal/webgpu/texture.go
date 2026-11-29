@@ -5,7 +5,10 @@
 
 package webgpu
 
-import "unsafe"
+import (
+	"image"
+	"unsafe"
+)
 
 // CreateTextureBindGroupLayout makes the layout of a group of one binding, at
 // 0: a two-dimensional texture of floats, one sample a texel, that the fragment
@@ -52,17 +55,22 @@ func (library *Library) SetBindGroup(pass RenderPassEncoder, index uint32, group
 	library.functions.renderPassEncoderSetBindGroup(pass, index, group, 0, nil)
 }
 
-// WriteTexture queues a write of all of a texture of width by height texels,
-// whose rows lie bytesPerRow apart in data; unlike a copy from a buffer, that
-// need not be a multiple of 256. The write happens before the commands of the
-// next submit. Data is pinned for the call, which copies it.
-func (library *Library) WriteTexture(queue Queue, texture Texture, data []byte, bytesPerRow, width, height uint32) {
+// WriteTexture queues a write of the texels of region, which lies inside the
+// texture. Data starts at the first texel of region and its rows lie
+// bytesPerRow apart; unlike a copy from a buffer, that need not be a multiple of
+// 256. The write happens before the commands of the next submit. Data is pinned
+// for the call, which copies it.
+func (library *Library) WriteTexture(queue Queue, texture Texture, data []byte, bytesPerRow uint32, region image.Rectangle) {
+	width, height := uint32(region.Dx()), uint32(region.Dy())
 	if len(data) == 0 {
 		return
 	}
 	var frame callFrame
 	defer frame.release()
-	destination := &texelCopyTextureInfo{Texture: texture, Aspect: textureAspectAll}
+	destination := &texelCopyTextureInfo{
+		Texture: texture, Aspect: textureAspectAll,
+		Origin: origin3D{X: uint32(region.Min.X), Y: uint32(region.Min.Y)},
+	}
 	layout := &texelCopyBufferLayout{BytesPerRow: bytesPerRow, RowsPerImage: height}
 	size := &extent3D{Width: width, Height: height, DepthOrArrayLayers: 1}
 	frame.pin(destination)

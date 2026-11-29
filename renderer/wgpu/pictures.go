@@ -48,7 +48,7 @@ func (device *Device) NewImage(img image.Image) render.Image {
 	if !ok {
 		return made
 	}
-	device.port.writeTexture(gone.texture, pixels.Pix, pixels.Stride, size.X, size.Y)
+	device.port.writeTexture(gone.texture, pixels.Pix, pixels.Stride, pixels.Rect)
 	made.source.bind = gone.bind
 	// Neither the function nor the handles refer to the picture, or it would
 	// never be collected.

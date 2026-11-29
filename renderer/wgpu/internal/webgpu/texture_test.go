@@ -4,6 +4,8 @@ package webgpu
 
 import (
 	"bytes"
+	"image"
+	"slices"
 	"testing"
 )
 
@@ -27,6 +29,8 @@ const (
 	textureWidth  = 5
 	textureHeight = 3
 )
+
+var wholeTexture = image.Rect(0, 0, textureWidth, textureHeight)
 
 // texelBytes is a texture of distinct bytes, channels bytes a texel.
 func texelBytes(channels int) []byte {
@@ -109,7 +113,7 @@ func TestAWrittenTextureIsSampledThroughABindGroup(t *testing.T) {
 			library := gpu.library
 			source := gpu.texture(t, test.format, TextureUsageTextureBinding|TextureUsageCopyDst)
 			written := texelBytes(test.channels)
-			library.WriteTexture(gpu.queue, source, written, uint32(textureWidth*test.channels), textureWidth, textureHeight)
+			library.WriteTexture(gpu.queue, source, written, uint32(textureWidth*test.channels), wholeTexture)
 			layout, err := library.CreateTextureBindGroupLayout(gpu.device, "test")
 			if err != nil {
 				t.Fatal(err)
@@ -177,12 +181,39 @@ func TestAWrittenTextureIsSampledThroughABindGroup(t *testing.T) {
 	}
 }
 
+// A region is written where it lies and nothing else changes. Its rows come
+// from a wider picture, so they lie further apart than the region is wide.
+func TestWriteTextureWritesOnlyItsRegion(t *testing.T) {
+	gpu := openTestDevice(t, DeviceOptions{})
+	texture := gpu.texture(t, TextureFormatRGBA8Unorm, TextureUsageCopySrc|TextureUsageCopyDst)
+	before := texelBytes(4)
+	gpu.library.WriteTexture(gpu.queue, texture, before, textureWidth*4, wholeTexture)
+	patch := make([]byte, len(before))
+	for i := range patch {
+		patch[i] = byte(200 + i)
+	}
+	region := image.Rect(1, 1, 4, 3)
+
+	gpu.library.WriteTexture(gpu.queue, texture, patch, textureWidth*4, region)
+	got := gpu.readTexture(t, texture, func(CommandEncoder) {})
+
+	want := slices.Clone(before)
+	for y := range region.Dy() {
+		row := ((region.Min.Y+y)*textureWidth + region.Min.X) * 4
+		copy(want[row:row+region.Dx()*4], patch[y*textureWidth*4:])
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("read %v\nwant %v", got, want)
+	}
+	gpu.expectNoErrors(t)
+}
+
 func TestCopyTextureToTexture(t *testing.T) {
 	gpu := openTestDevice(t, DeviceOptions{})
 	from := gpu.texture(t, TextureFormatRGBA8Unorm, TextureUsageCopySrc|TextureUsageCopyDst)
 	to := gpu.texture(t, TextureFormatRGBA8Unorm, TextureUsageCopySrc|TextureUsageCopyDst)
 	written := texelBytes(4)
-	gpu.library.WriteTexture(gpu.queue, from, written, textureWidth*4, textureWidth, textureHeight)
+	gpu.library.WriteTexture(gpu.queue, from, written, textureWidth*4, wholeTexture)
 
 	got := gpu.readTexture(t, to, func(encoder CommandEncoder) {
 		gpu.library.CopyTextureToTexture(encoder, from, to, textureWidth, textureHeight)

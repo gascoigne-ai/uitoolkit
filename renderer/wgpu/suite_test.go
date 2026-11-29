@@ -11,7 +11,7 @@ import (
 
 // What the scenes may differ from the goldens by, measured by
 // TestSuiteDifferences with the pinned wgpu-native v29.0.1.1 on 2026-11-28 (the
-// scenes of geometry) and 2026-11-29 (those of pictures and paths), in
+// scenes of geometry) and 2026-11-29 (those of pictures, paths and text), in
 // pixels (of 12288) that differ at all, those beyond noiseFloor, and the worst
 // step of a channel:
 //
@@ -35,6 +35,8 @@ import (
 //	  draw-mask             1565      0     1         120      0     1
 //	  offscreen              224    115    32         221    120    32
 //	  sub-pictures           721    266    33         472    261    33
+//	text
+//	  draw-text             1315      0     2         138      0     1
 //
 // Noise, in every scene, is how a blend rounds. The goldens were drawn by
 // Mesa's OpenGL rasteriser; a pixel blended once differs by at most 1, and
@@ -98,6 +100,11 @@ import (
 // (approved by the user, 2026-11-29). That a path is covered right is for the
 // tests of internal/pathmask, against an analytic model.
 //
+// draw-text has nothing but noise either, and is held as the square group is:
+// the mask of each glyph is made as the reference makes it and drawn where it
+// draws it (internal/glyphmask), and the model draws the scene within 1. On
+// Metal 6 pixels are 2 off, each under two glyphs, which is two roundings.
+//
 // A failure is therefore a bug of the renderer, unless a new class is found,
 // written down here and approved by the user. Do not raise the numbers to pass.
 var squareTolerance = rendertest.Tolerance{NoiseFloor: noiseFloor}
@@ -143,6 +150,9 @@ func TestSuite(t *testing.T) {
 		for _, name := range pictureScenes {
 			rendertest.RunSuite(t, device, pictureTolerances[name], rendertest.Only(name))
 		}
+	})
+	t.Run("text", func(t *testing.T) {
+		rendertest.RunSuite(t, device, squareTolerance, rendertest.Only(textScenes...))
 	})
 }
 

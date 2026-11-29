@@ -74,7 +74,8 @@ FUZZ_TARGETS = \
 	./desktop/keyrepeat:FuzzParseWindows \
 	./render/text:FuzzNewFontSource \
 	./render/text:FuzzGlyphs \
-	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask
+	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask \
+	./renderer/wgpu/internal/glyphmask:FuzzGlyphMask
 fuzz:
 	@for target in $(FUZZ_TARGETS); do \
 		package=$${target%%:*}; name=$${target##*:}; \

@@ -167,14 +167,14 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
 
 `renderer/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/renderer/wgpu` (package
 `wgpurender`) and builds with `CGO_ENABLED=0`. It draws solid and gradient rects, rounded fills,
-rect and rounded outlines, lines, filled and stroked paths, images, masks, offscreens and clips on
-offscreens. `DrawText` panics, naming the task that brings it, and nothing exported makes a `Device`
-yet. What each directory may import beside the standard library is a table,
+rect and rounded outlines, lines, filled and stroked paths, images, masks, text, offscreens and
+clips on offscreens. Nothing exported makes a `Device` yet. What each directory may import beside the standard library is a table,
 `TestModuleImportsFollowThePerDirectoryTable`:
 
 | directory | may import |
 |---|---|
-| the root package | `internal/webgpu`, `internal/pathmask`, `render`, `render/text` (its tests also `render/rendertest`, `internal/webgputest`) |
+| the root package | `internal/webgpu`, `internal/pathmask`, `internal/glyphmask`, `render`, `render/text`, `golang.org/x/image/math/fixed` (its tests also `render/rendertest`, `internal/webgputest`, Go Mono) |
+| `internal/glyphmask` | `render/text`, `golang.org/x/image/math/fixed`, `golang.org/x/image/vector` (its tests also Go Mono and Go Regular) |
 | `internal/pathmask` | `render`, `golang.org/x/image/vector` |
 | `internal/webgpu` | purego |
 | `internal/webgputest` | `internal/webgpu` |
@@ -213,8 +213,8 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
   when the frame ends. Splitting the main pass was rejected (task 015 draws inside the host's pass),
   and so was a panic (the program is valid).
 - **Device loss.** One `Device` draws on one GPU device. When a submit (or the making of a texture)
-  reports its loss, the path cache, with its bind groups, and the pipelines are dropped, draws record
-  nothing, and every later submit and `endFrame` fails with `errDeviceLost`. The pinned release was
+  reports its loss, the path cache and the glyph atlas, with their bind groups, and the pipelines are
+  dropped, draws record nothing, and every later submit and `endFrame` fails with `errDeviceLost`. The pinned release was
   never seen to report a loss, so only the fake port tries this.
 - **Boundary.** `gpu` (`gpu.go`) is the port to wgpu-native; `gpu_webgpu.go` is its adapter. The
   tests have two more implementations: a recording fake for the frame, and `model_test.go`, which
@@ -224,9 +224,13 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
 |---|---|---|---|---|
 | offscreen passes | appended in record order, scanned once a submit | slice | map by target: loses the order | over about 100 passes a frame |
 | instances | appended per call, uploaded whole | a slice of offscreen ones and one of main ones | a slice per pass; one mixed list (the main range would not be contiguous) | over 1M instances, or an upload over 1 ms |
-| runs of a pass | appended in record order | slice | sorting by texture: changes the paint order | over about 500 bind switches a frame (then an atlas, shared with text) |
+| runs of a pass | appended in record order | slice | sorting by texture: changes the paint order | over about 500 bind switches a frame (then path masks in the glyph atlas) |
 | pipelines | looked up per run; a few keys | map, no eviction | slice scan | a host that keeps changing formats |
 | bind groups | one for each texture | a field of what owns the texture | a map by view | never |
+| glyph slots | looked up per glyph of each `DrawText` (thousands a frame), added on a miss, deleted by page | map by font, size, glyph and place in the mask | an order of use over single glyphs: a shelf packer cannot use one free hole again without a skyline or guillotine packer | a steady state evicts a page more than once a minute (then plots of 256 texels in a page) |
+| atlas pages | searched on a miss; at most 4 kept, and one epoch's overflow | slice, whole pages evicted by the epoch of their last use | growing one texture by copying (a copy in mid-frame); emptying the whole atlas when full (a frame that needs more would do it over and over) | a steady state makes any overflow page |
+| shelves of a page | searched on a miss, appended | slice, first fit among those of the glyph's height rounded up to 4 | a skyline packer: more code, no waste measured | a page under 60% used when it is evicted |
+| shaped lines | looked up per `DrawText`, added on a miss | map by font, size and text, dropped whole at 1024 lines or 64 Ki glyphs; a text over 4 KiB is not kept | shaping each call (each label twice a frame; the reference keeps its own); an order of use: no thrash measured | dropped more than once a second in a steady state |
 | path masks | looked up per path call, added on a miss | map by the bytes of what a mask is made of, dropped whole at 256 entries or 8 Mi texels | LRU: more code, and no thrash measured | a steady state drops it more than once a minute, or hits fall under 90% |
 | snapshots | made at a write after a main sample, gone with the frame | copy entries among the offscreen passes, and deferred releases | splitting the main pass; a panic | over about 8 a frame |
 | collected images | appended by cleanups, taken by each submit | slice under a mutex | releasing in the cleanup: another goroutine, and a recorded pass may name it | it grows past a frame's worth |
@@ -235,7 +239,8 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
 ### Images and masks
 
 `shaders/pictures.wgsl` has no sampler: it loads texels and blends them itself, so Metal, lavapipe
-and the Go model sample alike (the GPU stays within 1 of the model). A call covers the pixels whose
+and the Go model sample alike (the GPU stays within 1 of the model where one call covers a pixel).
+A call covers the pixels whose
 centres its box holds. `FilterNearest` takes the texel under the centre, in the box as it lies; an
 edge exactly on a centre is taken as just past it, on both axes, so that the left or top centre is
 out, the right or bottom one in, and a pixel takes the texel before a boundary it lies on. That
@@ -281,7 +286,51 @@ worst 39. Both rules are the reference's on its goldens' platform only.
   another color or moved by whole pixels (when its float32 coordinates move exactly) is a hit, which
   allocates nothing. A mask over 2048 a side or 1 Mi texels, or with a key over 64 KiB, is made for
   one call.
-- **Not done.** One texture a mask (an atlas comes with text), and the overlap excess above.
+- **Not done.** One texture a mask (the glyph atlas holds glyphs alone), and the overlap excess
+  above.
+
+### Text
+
+`DrawText` draws what the reference draws, so that `draw-text` differs by rounding alone.
+
+- **Layout.** `render/text` gives the glyphs (its section above): each has a mask rectangle from the
+  top left of the text and the place of its outline in it, the subpixel bin included. The shaped
+  lines are kept. Tabs are drawn as the font has them; `core` expands them before it draws.
+- **Mask.** `internal/glyphmask` fills the outline in float32 with `golang.org/x/image/vector` in a
+  rasteriser of the mask's own size: under 513 px that is its fixed point, whose drift is in the
+  goldens, so the padding `internal/pathmask` uses is not used here. It fills an RGBA picture and
+  takes the alpha, closes once at the end, and passes quadratic curves as they are. No gamma or stem
+  boost is applied: `core.Ctx.Text` draws two passes.
+- **Fit.** The box comes from the font's extents, which need not hold the outline. A mask is made
+  only when every point, control points included, lies in the box or at most 1/32 px outside it (a
+  box is cut to 1/64 px toward zero); every glyph of Liberation Sans, Go Regular and Go Mono does
+  at the sizes tried. This also bounds the work on a hostile outline (`FuzzGlyphMask`).
+- **Atlas.** Pages are 1024 by 1024 R8, at most 4 kept (4 MiB). An instance of `shapeGlyph` samples
+  its slot a texel a pixel, cut to the slot, so slots need no padding. It is placed as `DrawMask`
+  places a mask. A glyph is keyed by font, size, glyph number and place in the mask; color and
+  position are not part of it, and the size is in device pixels, so there is no scale. A glyph
+  with a box and no outline is remembered (these and the path glyphs are bounded at 4096).
+- **Epochs.** A texture write lands before the next submit, so a page drawn with since the last
+  submit that left nothing pending is never emptied or released. A miss takes room on a page that
+  has it, then a new kept page, then the kept page idle the longest, emptied, and else an overflow
+  page, released when the epoch ends. An epoch may have 16 MiB of overflow; a glyph past that is not
+  drawn, and logged at debug. An epoch that needed overflow also empties the kept page emptied the
+  longest ago: when each frame draws a glyph of every page, none is ever idle, and without this a
+  glyph with no room would be made again, with a page for it, in every frame.
+- **Culling.** A glyph whose mask box misses the clip is neither looked up nor rasterised.
+- **Paths.** A glyph whose mask would be over 512 px a side, or whose outline does not fit its box,
+  is filled as a path (quadratic curves raised to the same cubics) and cut to the clip, not to the
+  box. It is covered by area and placed to 1/64 px, unlike the reference; no golden covers it. The
+  second case is for fonts with bitmap strikes, whose box need not be the one the reference takes;
+  no test font has them, so a made box tests it. Such a glyph is not drawn when its box misses the
+  clip, even if its outline would reach in.
+- **Outline only.** A color, bitmap or SVG glyph is drawn as its plain outline in the color of the
+  call, which may be nothing; the reference draws it in color. There is no fallback font. Task 014z
+  is the backlog entry.
+- **Across machines.** `glyphmask` has no fused multiply and add on arm64, but `x/image/vector` has
+  some where it flattens curves: of 10998 masks of the three fonts at 10 sizes from 12 to 480 px,
+  119 differ between arm64 and amd64, no texel by more than 3. The model on arm64 draws `draw-text`
+  within 1 of its golden.
 
 ### Coverage: the reference's sampling, and a distance for rounded shapes
 
@@ -330,7 +379,7 @@ outlines are instead a signed distance field in the shader. `model_test.go` says
   All of them lie on rounded corners or straight edges between pixels. That is loose, so
   `round_test.go` holds rounded shapes to an analytic model pixel by pixel and by area.
 
-  `draw-image` and `draw-mask` have no pixel beyond the floor either. The other scenes of pictures
+  `draw-image`, `draw-mask` and `draw-text` have no pixel beyond the floor either. The other scenes of pictures
   and paths are held to the most measured on either platform, with no margin (approved by the user).
   Their pixels beyond the floor are anti-aliased edges of paths, but for 7 and 9 pixels (Metal,
   lavapipe; worst 10) of `offscreen`, on shape edges inside its linear draw at half size, which the

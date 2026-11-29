@@ -30,6 +30,9 @@ const (
 	// shapePathMask is the color times the coverage of a path mask, a texel a
 	// pixel.
 	shapePathMask
+	// shapeGlyph is the color times the coverage in a slot of an atlas page, a
+	// texel a pixel; params are the slot's left, top, width and height.
+	shapeGlyph
 )
 
 // aaRule is how a pixel is covered. The goldens hold Ebitengine's

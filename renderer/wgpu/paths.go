@@ -200,7 +200,7 @@ func (device *Device) maskOf(plan pathPlan, stroke *render.Stroke) *pathMask {
 	if !ok {
 		return nil
 	}
-	device.port.writeTexture(gone.texture, coverage.Pix, coverage.Stride, pixels.Dx(), pixels.Dy())
+	device.port.writeTexture(gone.texture, coverage.Pix, coverage.Stride, coverage.Rect)
 	made := &pathMask{source: source{bind: gone.bind}, gone: gone, window: pixels}
 	if pixels.Dx() > maxCachedSide || pixels.Dy() > maxCachedSide ||
 		pixels.Dx()*pixels.Dy() > maxCachedTexels || len(cache.key) > maxKeyBytes {

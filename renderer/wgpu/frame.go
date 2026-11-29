@@ -52,7 +52,7 @@ type target struct {
 }
 
 // source is a texture that instances of programPicture sample: a picture, a
-// path mask, an offscreen or a snapshot of one.
+// path mask, a page of the glyph atlas, an offscreen or a snapshot of one.
 type source struct {
 	bind webgpu.BindGroup
 	// target is the offscreen the texture is, and nil for a texture that
@@ -208,6 +208,8 @@ func (device *Device) endFrame() error {
 	}
 	err := device.encode(passes, instances, nil)
 	device.dropRecorded()
+	// Nothing recorded is left, submitted or not.
+	device.endEpoch()
 	for _, one := range device.frame.mainRuns {
 		if one.source != nil && one.source.target != nil {
 			one.source.target.mainSampled = false
@@ -234,6 +236,10 @@ func (device *Device) flush(copied *readbackCopy) error {
 	}
 	err := device.encode(device.frame.offscreenPasses, device.frame.offscreenInstances, copied)
 	device.dropRecorded()
+	// In an open frame the main pass is still pending, and names pages.
+	if !open {
+		device.endEpoch()
+	}
 	if err != nil {
 		return err
 	}
@@ -323,6 +329,12 @@ func (device *Device) reserve(need uint64) error {
 	}
 	device.buffer, device.capacity = buffer, capacity
 	return nil
+}
+
+// endEpoch ends the epoch of the glyph atlas: no recorded pass is left that
+// names a page of it. What it lets go is released with what else is deferred.
+func (device *Device) endEpoch() {
+	device.deferred = append(device.deferred, device.atlas.endEpoch()...)
 }
 
 func (device *Device) releaseDeferred() {

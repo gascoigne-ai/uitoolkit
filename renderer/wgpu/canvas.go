@@ -125,9 +125,3 @@ func (c *canvas) DrawMask(mask render.Image, left, top float64, clr color.RGBA) 
 		c.recordFrom(planned, drawn, from)
 	}
 }
-
-// DrawText implements render.Canvas.
-func (c *canvas) DrawText(render.Face, string, float64, float64, color.RGBA) {
-	c.use()
-	panic("wgpurender: DrawText comes with task 014")
-}

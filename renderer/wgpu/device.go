@@ -8,6 +8,7 @@ import (
 
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/render/text"
+	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/glyphmask"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 )
 
@@ -34,6 +35,12 @@ type Device struct {
 	// recorded: a recorded pass never names a view that is gone.
 	deferred []release
 	paths    pathCache
+	atlas    glyphAtlas
+	lines    lineCache
+	// masks rasterizes the glyphs the atlas misses, and outline is the scratch
+	// they are read into.
+	masks   glyphmask.Rasterizer
+	outline []text.OutlineSegment
 	// collected is the textures of the pictures the garbage collector took.
 	collected collector
 	// lost is whether the GPU device is gone: nothing is made or submitted
@@ -54,6 +61,8 @@ func newDeviceOn(port gpu, options deviceOptions) *Device {
 // their owner's.
 func (device *Device) release() {
 	device.deferred = append(device.deferred, device.paths.drop()...)
+	device.deferred = append(device.deferred, device.atlas.drop()...)
+	device.lines.drop()
 	device.deferred = append(device.deferred, device.collected.take()...)
 	device.releaseDeferred()
 	if device.buffer != 0 {
@@ -87,9 +96,9 @@ func (device *Device) NewOffscreen(width, height int) render.Offscreen {
 }
 
 // checkLost reports whether err says that the GPU device is lost. The first time
-// it does, what the device made to draw with is dropped: the path masks, with
-// their bind groups, and the pipelines. One Device draws on one GPU device, so
-// no mask outlives it.
+// it does, what the device made to draw with is dropped: the path masks and
+// the pages of the glyph atlas, with their bind groups, and the pipelines. One
+// Device draws on one GPU device, so no mask outlives it.
 func (device *Device) checkLost(err error) bool {
 	if !isLoss(err) {
 		return false
@@ -97,6 +106,7 @@ func (device *Device) checkLost(err error) bool {
 	if !device.lost {
 		device.lost = true
 		device.deferred = append(device.deferred, device.paths.drop()...)
+		device.deferred = append(device.deferred, device.atlas.drop()...)
 		// Nothing is submitted from now on, so no recorded pass is left to
 		// name what goes.
 		device.releaseDeferred()

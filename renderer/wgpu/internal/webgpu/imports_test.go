@@ -19,6 +19,9 @@ const (
 	renderModule = "github.com/gascoigne-ai/uitoolkit/render"
 	pathMasks    = ownModule + "/internal/pathmask"
 	vectorRaster = "golang.org/x/image/vector"
+	fixedPoint   = "golang.org/x/image/math/fixed"
+	glyphMasks   = ownModule + "/internal/glyphmask"
+	goFonts      = "golang.org/x/image/font/gofont/"
 )
 
 // importRule is what the files of one directory may import beside the standard
@@ -32,8 +35,12 @@ type importRule struct {
 // by its path from the module root.
 var importRules = map[string]importRule{
 	".": {
-		code:  []string{bindings, pathMasks, renderModule, renderModule + "/text"},
-		tests: []string{testHelpers, renderModule + "/rendertest"},
+		code:  []string{bindings, glyphMasks, pathMasks, renderModule, renderModule + "/text", fixedPoint},
+		tests: []string{testHelpers, renderModule + "/rendertest", goFonts + "gomono"},
+	},
+	"internal/glyphmask": {
+		code:  []string{renderModule + "/text", fixedPoint, vectorRaster},
+		tests: []string{goFonts + "gomono", goFonts + "goregular"},
 	},
 	"internal/pathmask":   {code: []string{renderModule, vectorRaster}},
 	"internal/webgpu":     {code: []string{puregoModule}},

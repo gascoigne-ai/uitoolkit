@@ -3,6 +3,7 @@ package wgpurender
 import (
 	"errors"
 	"fmt"
+	"image"
 	"slices"
 	"time"
 	"unsafe"
@@ -128,8 +129,8 @@ func (fake *fakeGPU) newTexture(width, height int, format webgpu.TextureFormat) 
 	return texture, view, nil
 }
 
-func (fake *fakeGPU) writeTexture(texture webgpu.Texture, data []byte, bytesPerRow, width, height int) {
-	fake.writes = append(fake.writes, textureWrite{texture, slices.Clone(data), bytesPerRow, width, height})
+func (fake *fakeGPU) writeTexture(texture webgpu.Texture, data []byte, bytesPerRow int, region image.Rectangle) {
+	fake.writes = append(fake.writes, textureWrite{texture, slices.Clone(data), bytesPerRow, region})
 }
 
 func (fake *fakeGPU) bindGroup(view webgpu.TextureView) (webgpu.BindGroup, error) {
@@ -140,7 +141,8 @@ func (fake *fakeGPU) bindGroup(view webgpu.TextureView) (webgpu.BindGroup, error
 
 // textureWrite is one call of writeTexture.
 type textureWrite struct {
-	texture                    webgpu.Texture
-	data                       []byte
-	bytesPerRow, width, height int
+	texture     webgpu.Texture
+	data        []byte
+	bytesPerRow int
+	region      image.Rectangle
 }

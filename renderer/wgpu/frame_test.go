@@ -314,20 +314,6 @@ func TestAMainCanvasOfAClosedFramePanics(t *testing.T) {
 	expectPanic(t, "wgpurender: the frame of this canvas has ended", func() { mark(main, 0) })
 }
 
-func TestOperationsOfLaterTasksPanicNamingThem(t *testing.T) {
-	device, _ := fakeDevice()
-	offscreen := device.NewOffscreen(8, 8)
-	tests := map[string]struct {
-		call func()
-		task string
-	}{
-		"DrawText": {func() { offscreen.DrawText(render.Face{}, "a", 0, 0, opaque) }, "task 014"},
-	}
-	for name, test := range tests {
-		t.Run(name, func(t *testing.T) { expectPanic(t, test.task, test.call) })
-	}
-}
-
 func TestDeviceErrorsStopTheSubmit(t *testing.T) {
 	broken := errors.New("validation failed")
 

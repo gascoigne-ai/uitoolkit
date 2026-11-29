@@ -1,12 +1,13 @@
 // The shader of programPicture: each quad covers the pixels whose centres the
 // box of its instance holds, and samples the one texture of the pass's bind
-// group: a picture, a mask or the coverage of a path. There is no sampler: the
+// group: a picture, a mask, the coverage of a path or a page of glyphs. There is no sampler: the
 // texels are loaded one by one and blended here, so that Metal, lavapipe and
 // the model of the tests (model_test.go) sample alike. The instances and their
 // attributes are those of geometry.wgsl.
 
 const SHAPE_MASK: u32 = 6u;
 const SHAPE_PATH_MASK: u32 = 7u;
+const SHAPE_GLYPH: u32 = 8u;
 
 const FILTER_NEAREST: f32 = 0.0;
 
@@ -86,6 +87,12 @@ fn fragment_main(shape: Varying) -> @location(0) vec4f {
         }
         case SHAPE_PATH_MASK: {
             return shape.top * under(aside).r;
+        }
+        case SHAPE_GLYPH: {
+            // params are the slot's left, top, width and height. The texel is
+            // cut to the slot: those around it are other glyphs'.
+            let texel = clamp(vec2i(floor(aside)), vec2i(0), vec2i(shape.params.zw) - 1);
+            return shape.top * textureLoad(picture, vec2i(shape.params.xy) + texel, 0).r;
         }
         default: {
             let at = aside * shape.params.xy;

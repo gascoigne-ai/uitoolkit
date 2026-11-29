@@ -1,6 +1,7 @@
 package wgpurender
 
 import (
+	"image"
 	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
@@ -87,10 +88,11 @@ type gpu interface {
 	// newTexture makes a texture that is sampled, and written or copied into,
 	// and its view.
 	newTexture(width, height int, format webgpu.TextureFormat) (webgpu.Texture, webgpu.TextureView, error)
-	// writeTexture queues a write of all of a texture, whose rows lie
-	// bytesPerRow apart in data. It happens before the commands of the next
-	// submit, and data is the caller's again when it returns.
-	writeTexture(texture webgpu.Texture, data []byte, bytesPerRow, width, height int)
+	// writeTexture queues a write of the texels of region, which lies inside
+	// the texture. Data starts at the first texel of region and its rows lie
+	// bytesPerRow apart. It happens before the commands of the next submit, and
+	// data is the caller's again when it returns.
+	writeTexture(texture webgpu.Texture, data []byte, bytesPerRow int, region image.Rectangle)
 	// bindGroup makes what a pipeline of programPicture samples a view with.
 	bindGroup(view webgpu.TextureView) (webgpu.BindGroup, error)
 	newBuffer(size uint64, kind bufferKind) (webgpu.Buffer, error)

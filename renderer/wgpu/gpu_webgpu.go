@@ -9,6 +9,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"image"
 	"slices"
 	"time"
 	"unsafe"
@@ -99,8 +100,8 @@ func (native *nativeGPU) createTexture(label string, width, height int, format w
 	return texture, view, nil
 }
 
-func (native *nativeGPU) writeTexture(texture webgpu.Texture, data []byte, bytesPerRow, width, height int) {
-	native.library.WriteTexture(native.queue, texture, data, uint32(bytesPerRow), uint32(width), uint32(height))
+func (native *nativeGPU) writeTexture(texture webgpu.Texture, data []byte, bytesPerRow int, region image.Rectangle) {
+	native.library.WriteTexture(native.queue, texture, data, uint32(bytesPerRow), region)
 }
 
 // layouts makes the layouts of programPicture, once.
