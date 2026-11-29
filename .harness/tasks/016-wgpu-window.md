@@ -12,6 +12,7 @@ Goal: Window and surface without CGO: start with X11 (works under XWayland); sta
 ## Decisions (user, 2026-11-28)
 - macOS is supported: this task delivers a macOS (Cocoa, no CGO) window as well as the X11 one.
 - It also does the live surface Outdated/Lost check, moved from `011`, on both.
+- From 015 (user, 2026-11-29): the renderer keeps the UI in a layer. The window clears the surface and composites the layer on every frame it presents, through `Begin`/`End(drew)`; add a direct path only if a measured cost asks for it.
 
 ## Model
 Model: window state machine is a table of events to transitions.
