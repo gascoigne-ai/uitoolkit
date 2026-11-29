@@ -17,6 +17,11 @@ Decision (user, 2026-11-26): the stroker is decided when this task is reached: c
 - The path cache is built: 256 entries or 8 Mi texels, dropped whole when full.
 - If the linear-filtered scenes cannot reach noise floor 2, their measured limits are brought to the user as a new class.
 
+## Decisions (user, 2026-11-29)
+- Scene limits approved as measured, noise floor 2, no margin (pixels beyond / worst gap): fill-path 458/36, stroke-path-caps 752/34, stroke-path-joins 744/28, offscreen 120/32, sub-pictures 266/33.
+- Linear filtering copies where the reference moves image edges (up to 3/16 px), not their true positions.
+- `golang.org/x/sys` as an indirect requirement of `x/image/vector` is accepted.
+
 ## Model
 Model: texture cache keyed by device; dropped on device loss.
 
