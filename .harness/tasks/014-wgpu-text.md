@@ -19,6 +19,7 @@ Goal: Shape with `render/text` (task 007), rasterize glyphs to an R8 atlas (shel
 - The `render/text` half is committed (`feat(text)`, with a `fix(text)` for a panic in `Measure`). What is left is the wgpu commit.
 - For a font with bitmap strikes a glyph's outline may not fit its mask box: the renderer checks it and draws such a glyph as a path. Matching the reference's box stays a documented limit. Test with a synthetic box.
 - A composite-glyph expansion bound is task 014y (backlog).
+- Approved: draw-text may be 2 from the CPU model (two glyphs on one pixel; Metal). The glyph mask tests allow 0.67% of total area and 37 of 255 a pixel for the library's curve flattening.
 
 ## Model
 Model: atlas entry = glyph id, face, size, scale, subpixel bin; eviction LRU; structure and the rejected alternative go in the doc comment.
