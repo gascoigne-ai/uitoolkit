@@ -20,6 +20,19 @@ type AdapterOptions struct {
 	// ForceFallback asks for the software adapter.
 	ForceFallback bool
 	Backend       BackendType
+	// CompatibleSurface, when set, asks for an adapter that can present to it.
+	CompatibleSurface Surface
+}
+
+// adapterRequest is what wgpu-native reads of the options.
+func adapterRequest(options AdapterOptions) *requestAdapterOptions {
+	request := &requestAdapterOptions{
+		FeatureLevel: featureLevelCore, BackendType: options.Backend, CompatibleSurface: options.CompatibleSurface,
+	}
+	if options.ForceFallback {
+		request.ForceFallbackAdapter = 1
+	}
+	return request
 }
 
 // DeviceOptions describes a device. The device always gets the handlers for

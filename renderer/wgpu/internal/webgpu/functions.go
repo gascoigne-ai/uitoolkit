@@ -34,7 +34,7 @@ type functions struct {
 	devicePopErrorScope  func(Device, callbackInfo) uint64
 
 	deviceCreateTexture        func(Device, *textureDescriptor) Texture
-	textureCreateView          func(Texture, unsafe.Pointer) TextureView
+	textureCreateView          func(Texture, *textureViewDescriptor) TextureView
 	deviceCreateBuffer         func(Device, *bufferDescriptor) Buffer
 	deviceCreateCommandEncoder func(Device, unsafe.Pointer) CommandEncoder
 	textureRelease             func(Texture)
@@ -44,6 +44,14 @@ type functions struct {
 	commandBufferRelease       func(CommandBuffer)
 	renderPassEncoderRelease   func(RenderPassEncoder)
 	surfaceRelease             func(Surface)
+
+	instanceCreateSurface          func(Instance, *surfaceDescriptor) Surface
+	surfaceGetCapabilities         func(Surface, Adapter, *surfaceCapabilities) uint32
+	surfaceCapabilitiesFreeMembers func(surfaceCapabilities)
+	surfaceConfigure               func(Surface, *surfaceConfiguration)
+	surfaceUnconfigure             func(Surface)
+	surfaceGetCurrentTexture       func(Surface, *surfaceTexture)
+	surfacePresent                 func(Surface) uint32
 
 	deviceCreateShaderModule         func(Device, *shaderModuleDescriptor) ShaderModule
 	shaderModuleRelease              func(ShaderModule)
@@ -112,6 +120,13 @@ func (table *functions) symbols() []symbol {
 		{"wgpuCommandBufferRelease", &table.commandBufferRelease},
 		{"wgpuRenderPassEncoderRelease", &table.renderPassEncoderRelease},
 		{"wgpuSurfaceRelease", &table.surfaceRelease},
+		{"wgpuInstanceCreateSurface", &table.instanceCreateSurface},
+		{"wgpuSurfaceGetCapabilities", &table.surfaceGetCapabilities},
+		{"wgpuSurfaceCapabilitiesFreeMembers", &table.surfaceCapabilitiesFreeMembers},
+		{"wgpuSurfaceConfigure", &table.surfaceConfigure},
+		{"wgpuSurfaceUnconfigure", &table.surfaceUnconfigure},
+		{"wgpuSurfaceGetCurrentTexture", &table.surfaceGetCurrentTexture},
+		{"wgpuSurfacePresent", &table.surfacePresent},
 		{"wgpuCommandEncoderBeginRenderPass", &table.commandEncoderBeginRenderPass},
 		{"wgpuRenderPassEncoderSetViewport", &table.renderPassEncoderSetViewport},
 		{"wgpuRenderPassEncoderEnd", &table.renderPassEncoderEnd},

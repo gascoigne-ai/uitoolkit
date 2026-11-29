@@ -544,8 +544,32 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
 - **What the pinned release does not do.** It was not seen to call the device-lost callback, after
   a release or after `wgpuDeviceDestroy` and a poll. It aborts the process on a submit of commands
   that failed to encode, or to a destroyed device, so errors are read before `Submit`.
-- **Surface statuses** map to what a frame does through one table (`surface.go`). Only the table is
-  tested; there is no window yet.
+- **Surfaces** (`surface.go`, `present.go`). `CreateSurface` takes a `SurfaceSource`, an `XlibWindow`
+  (Linux) or a `MetalLayer` (macOS), whose C pointers stay `uintptr`; `AdapterOptions.CompatibleSurface`
+  asks for an adapter that presents to it. `SurfaceCapabilities` copies the lists (at most 256 entries)
+  and frees wgpu-native's. `ConfigureSurface` always presents first in, first out, and lists a view
+  format only when it differs from the surface's; `CreateViewAs` views a texture in it. The statuses of
+  `CurrentTexture` map to a `SurfaceAction` through one table, and a texture the frame does not draw
+  into is released there.
+- **Surface misuse ends the process**, with the pinned release on Metal and on Vulkan over X11. The
+  bindings return an error in these cases: a source that is nil, zero or of another platform, and a
+  configuration with a zero format or a side that is 0 or over 8192 (the default limit).
+  `CreateViewAs` never sends a zero count of levels. The caller holds to the rest:
+  - configure only with a format, alpha mode (or `Auto`) and view format (the format's sRGB or
+    non-sRGB twin) the surface takes, and never a surface that lists no format. A destroyed X window
+    leaves such a surface: it may still give textures or `SurfaceReconfigureThenSkip` (Lost), and
+    configuring it then ends the process, so the capabilities are read before a configure;
+  - acquire only from a configured surface, and not while a texture is neither presented nor released;
+  - present, then release the texture, then configure again or release the surface. Configuring while
+    an unpresented texture is held ends the process, and so does releasing a presented one after the
+    surface was configured again;
+  - a texture released without a present keeps its image on Vulkan until the next configure: after
+    three on lavapipe, every acquire times out.
+
+  A present with nothing acquired is only an error, unconfiguring twice does nothing, and a view in a
+  format the texture does not list is a validation error of the device.
+- **Surfaces have no committed live test.** The pure parts and `CreateViewAs` are tested; the calls
+  on a surface need a window, which the toolkit does not open yet.
 - **Tests.** `make wgpu-test` (part of `make check`) runs them with `CGO_ENABLED=0`, so without the
   race detector, which needs cgo on Linux. Without the library the native tests skip; once
   `make wgpu-native` has run, the Makefile sets `UITOOLKIT_WGPU_LIB` and `UITOOLKIT_WGPU_REQUIRED=1`,

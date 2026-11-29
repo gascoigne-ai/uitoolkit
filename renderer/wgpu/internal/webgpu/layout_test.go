@@ -58,6 +58,13 @@ var mirrors = map[string]reflect.Type{
 	"WGPUColorTargetState":            reflect.TypeFor[colorTargetState](),
 	"WGPUBlendState":                  reflect.TypeFor[blendState](),
 	"WGPUBlendComponent":              reflect.TypeFor[blendComponent](),
+	"WGPUSurfaceDescriptor":           reflect.TypeFor[surfaceDescriptor](),
+	"WGPUSurfaceSourceXlibWindow":     reflect.TypeFor[surfaceSourceXlibWindow](),
+	"WGPUSurfaceSourceMetalLayer":     reflect.TypeFor[surfaceSourceMetalLayer](),
+	"WGPUSurfaceCapabilities":         reflect.TypeFor[surfaceCapabilities](),
+	"WGPUSurfaceConfiguration":        reflect.TypeFor[surfaceConfiguration](),
+	"WGPUSurfaceTexture":              reflect.TypeFor[surfaceTexture](),
+	"WGPUTextureViewDescriptor":       reflect.TypeFor[textureViewDescriptor](),
 	"WGPUStringView":                  reflect.TypeFor[stringView](),
 	"WGPUChainedStruct":               reflect.TypeFor[chainedStruct](),
 	"WGPUNativeDisplayHandle":         reflect.TypeFor[nativeDisplayHandle](),
@@ -156,6 +163,13 @@ var constants = map[string]uint64{
 	"WGPUVertexFormat_Uint32":                              uint64(VertexFormatUint32),
 	"WGPUVertexFormat_Unorm8x4":                            uint64(VertexFormatUnorm8x4),
 	"WGPUVertexStepMode_Instance":                          uint64(vertexStepModeInstance),
+	"WGPU_ARRAY_LAYER_COUNT_UNDEFINED":                     uint64(arrayLayerCountUndefined),
+	"WGPU_MIP_LEVEL_COUNT_UNDEFINED":                       uint64(mipLevelCountUndefined),
+	"WGPUCompositeAlphaMode_Auto":                          uint64(CompositeAlphaModeAuto),
+	"WGPUCompositeAlphaMode_Opaque":                        uint64(CompositeAlphaModeOpaque),
+	"WGPUPresentMode_Fifo":                                 uint64(presentModeFifo),
+	"WGPUSType_SurfaceSourceMetalLayer":                    uint64(sTypeSurfaceSourceMetalLayer),
+	"WGPUSType_SurfaceSourceXlibWindow":                    uint64(sTypeSurfaceSourceXlibWindow),
 }
 
 type extent struct{ size, align uintptr }

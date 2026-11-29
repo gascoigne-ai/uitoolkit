@@ -393,3 +393,69 @@ type bindGroupEntry struct {
 	Sampler     uintptr
 	TextureView TextureView
 }
+
+type surfaceDescriptor struct {
+	NextInChain *chainedStruct
+	Label       stringView
+}
+
+// The C pointers a surface is made from, Display and Layer, are not Go's and are
+// never read here, so they stay uintptr, as handles do.
+type surfaceSourceXlibWindow struct {
+	Chain   chainedStruct
+	Display uintptr
+	Window  uint64
+}
+
+type surfaceSourceMetalLayer struct {
+	Chain chainedStruct
+	Layer uintptr
+}
+
+// surfaceCapabilities holds arrays that wgpu-native allocates and
+// wgpuSurfaceCapabilitiesFreeMembers frees.
+type surfaceCapabilities struct {
+	NextInChain      *chainedStruct
+	Usages           TextureUsage
+	FormatCount      uintptr
+	Formats          unsafe.Pointer
+	PresentModeCount uintptr
+	PresentModes     unsafe.Pointer
+	AlphaModeCount   uintptr
+	AlphaModes       unsafe.Pointer
+}
+
+type surfaceConfiguration struct {
+	NextInChain     *chainedStruct
+	Device          Device
+	Format          TextureFormat
+	_               [4]byte
+	Usage           TextureUsage
+	Width           uint32
+	Height          uint32
+	ViewFormatCount uintptr
+	ViewFormats     *TextureFormat
+	AlphaMode       CompositeAlphaMode
+	PresentMode     uint32
+}
+
+type surfaceTexture struct {
+	NextInChain *chainedStruct
+	Texture     Texture
+	Status      surfaceStatus
+	_           [4]byte
+}
+
+type textureViewDescriptor struct {
+	NextInChain     *chainedStruct
+	Label           stringView
+	Format          TextureFormat
+	Dimension       uint32
+	BaseMipLevel    uint32
+	MipLevelCount   uint32
+	BaseArrayLayer  uint32
+	ArrayLayerCount uint32
+	Aspect          uint32
+	_               [4]byte
+	Usage           TextureUsage
+}

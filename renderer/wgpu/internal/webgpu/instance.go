@@ -29,10 +29,7 @@ func (library *Library) CreateInstance(backends InstanceBackend) (Instance, erro
 func (library *Library) RequestAdapter(ctx context.Context, instance Instance, options AdapterOptions) (Adapter, AdapterInfo, error) {
 	var frame callFrame
 	defer frame.release()
-	request := &requestAdapterOptions{FeatureLevel: featureLevelCore, BackendType: options.Backend}
-	if options.ForceFallback {
-		request.ForceFallbackAdapter = 1
-	}
+	request := adapterRequest(options)
 	frame.pin(request)
 
 	result, err := library.call(ctx, instance, 0, &adapterCalls, library.callbacks.requestAdapter, requestAdapterSuccess,

@@ -14,6 +14,8 @@ enum WGPUBufferUsage_Vertex 32
 enum WGPUCallbackMode_AllowProcessEvents 2
 enum WGPUColorWriteMask_All 15
 enum WGPUCompareFunction_Always 8
+enum WGPUCompositeAlphaMode_Auto 0
+enum WGPUCompositeAlphaMode_Opaque 1
 enum WGPUCullMode_None 1
 enum WGPUErrorFilter_OutOfMemory 2
 enum WGPUErrorFilter_Validation 1
@@ -30,12 +32,15 @@ enum WGPUMapAsyncStatus_Success 1
 enum WGPUMapMode_Read 1
 enum WGPUOptionalBool_False 0
 enum WGPUPopErrorScopeStatus_Success 1
+enum WGPUPresentMode_Fifo 1
 enum WGPUPrimitiveTopology_TriangleList 4
 enum WGPUQueueWorkDoneStatus_Success 1
 enum WGPURequestAdapterStatus_Success 1
 enum WGPURequestDeviceStatus_Success 1
 enum WGPUSType_InstanceExtras 196612
 enum WGPUSType_ShaderSourceWGSL 2
+enum WGPUSType_SurfaceSourceMetalLayer 4
+enum WGPUSType_SurfaceSourceXlibWindow 6
 enum WGPUShaderStage_Fragment 2
 enum WGPUStatus_Success 1
 enum WGPUStoreOp_Store 1
@@ -65,7 +70,9 @@ enum WGPUVertexFormat_Float32x4 31
 enum WGPUVertexFormat_Uint32 32
 enum WGPUVertexFormat_Unorm8x4 9
 enum WGPUVertexStepMode_Instance 2
+enum WGPU_ARRAY_LAYER_COUNT_UNDEFINED 4294967295
 enum WGPU_DEPTH_SLICE_UNDEFINED 4294967295
+enum WGPU_MIP_LEVEL_COUNT_UNDEFINED 4294967295
 field WGPUAdapterInfo adapterType 76 4
 field WGPUAdapterInfo architecture 24 16
 field WGPUAdapterInfo backendType 72 4
@@ -266,6 +273,34 @@ field WGPUStorageTextureBindingLayout nextInChain 0 8
 field WGPUStorageTextureBindingLayout viewDimension 16 4
 field WGPUStringView data 0 8
 field WGPUStringView length 8 8
+field WGPUSurfaceCapabilities alphaModeCount 48 8
+field WGPUSurfaceCapabilities alphaModes 56 8
+field WGPUSurfaceCapabilities formatCount 16 8
+field WGPUSurfaceCapabilities formats 24 8
+field WGPUSurfaceCapabilities nextInChain 0 8
+field WGPUSurfaceCapabilities presentModeCount 32 8
+field WGPUSurfaceCapabilities presentModes 40 8
+field WGPUSurfaceCapabilities usages 8 8
+field WGPUSurfaceConfiguration alphaMode 56 4
+field WGPUSurfaceConfiguration device 8 8
+field WGPUSurfaceConfiguration format 16 4
+field WGPUSurfaceConfiguration height 36 4
+field WGPUSurfaceConfiguration nextInChain 0 8
+field WGPUSurfaceConfiguration presentMode 60 4
+field WGPUSurfaceConfiguration usage 24 8
+field WGPUSurfaceConfiguration viewFormatCount 40 8
+field WGPUSurfaceConfiguration viewFormats 48 8
+field WGPUSurfaceConfiguration width 32 4
+field WGPUSurfaceDescriptor label 8 16
+field WGPUSurfaceDescriptor nextInChain 0 8
+field WGPUSurfaceSourceMetalLayer chain 0 16
+field WGPUSurfaceSourceMetalLayer layer 16 8
+field WGPUSurfaceSourceXlibWindow chain 0 16
+field WGPUSurfaceSourceXlibWindow display 16 8
+field WGPUSurfaceSourceXlibWindow window 24 8
+field WGPUSurfaceTexture nextInChain 0 8
+field WGPUSurfaceTexture status 16 4
+field WGPUSurfaceTexture texture 8 8
 field WGPUTexelCopyBufferInfo buffer 16 8
 field WGPUTexelCopyBufferInfo layout 0 16
 field WGPUTexelCopyBufferLayout bytesPerRow 8 4
@@ -289,6 +324,16 @@ field WGPUTextureDescriptor size 36 12
 field WGPUTextureDescriptor usage 24 8
 field WGPUTextureDescriptor viewFormatCount 64 8
 field WGPUTextureDescriptor viewFormats 72 8
+field WGPUTextureViewDescriptor arrayLayerCount 44 4
+field WGPUTextureViewDescriptor aspect 48 4
+field WGPUTextureViewDescriptor baseArrayLayer 40 4
+field WGPUTextureViewDescriptor baseMipLevel 32 4
+field WGPUTextureViewDescriptor dimension 28 4
+field WGPUTextureViewDescriptor format 24 4
+field WGPUTextureViewDescriptor label 8 16
+field WGPUTextureViewDescriptor mipLevelCount 36 4
+field WGPUTextureViewDescriptor nextInChain 0 8
+field WGPUTextureViewDescriptor usage 56 8
 field WGPUUncapturedErrorCallbackInfo callback 8 8
 field WGPUUncapturedErrorCallbackInfo nextInChain 0 8
 field WGPUUncapturedErrorCallbackInfo userdata1 16 8
@@ -349,11 +394,18 @@ struct WGPUShaderSourceWGSL 32 8
 struct WGPUStencilFaceState 16 4
 struct WGPUStorageTextureBindingLayout 24 8
 struct WGPUStringView 16 8
+struct WGPUSurfaceCapabilities 64 8
+struct WGPUSurfaceConfiguration 64 8
+struct WGPUSurfaceDescriptor 24 8
+struct WGPUSurfaceSourceMetalLayer 24 8
+struct WGPUSurfaceSourceXlibWindow 32 8
+struct WGPUSurfaceTexture 24 8
 struct WGPUTexelCopyBufferInfo 24 8
 struct WGPUTexelCopyBufferLayout 16 8
 struct WGPUTexelCopyTextureInfo 32 8
 struct WGPUTextureBindingLayout 24 8
 struct WGPUTextureDescriptor 80 8
+struct WGPUTextureViewDescriptor 64 8
 struct WGPUUncapturedErrorCallbackInfo 32 8
 struct WGPUVertexAttribute 32 8
 struct WGPUVertexBufferLayout 40 8

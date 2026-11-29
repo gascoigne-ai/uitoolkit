@@ -30,6 +30,23 @@ func (library *Library) CreateView(texture Texture) (TextureView, error) {
 	return created("texture view", library.functions.textureCreateView(texture, nil))
 }
 
+// CreateViewAs makes a view of a whole two-dimensional texture of one mip level
+// in format: its own, or one it lists as a view format. Another format is an
+// error of the device, which a Scoped call catches, and the view that comes back
+// is not to be drawn into.
+func (library *Library) CreateViewAs(texture Texture, format TextureFormat) (TextureView, error) {
+	var frame callFrame
+	defer frame.release()
+	// A zero count of levels or layers ends the process, so both say that the
+	// rest of the texture is meant.
+	descriptor := &textureViewDescriptor{
+		Format: format, Aspect: textureAspectAll,
+		MipLevelCount: mipLevelCountUndefined, ArrayLayerCount: arrayLayerCountUndefined,
+	}
+	frame.pin(descriptor)
+	return created("texture view", library.functions.textureCreateView(texture, descriptor))
+}
+
 // CreateBuffer makes a buffer.
 func (library *Library) CreateBuffer(device Device, options BufferOptions) (Buffer, error) {
 	var frame callFrame
@@ -147,6 +164,3 @@ func (library *Library) ReleaseCommandBuffer(commands CommandBuffer) {
 func (library *Library) ReleaseRenderPassEncoder(pass RenderPassEncoder) {
 	library.functions.renderPassEncoderRelease(pass)
 }
-
-// ReleaseSurface releases a surface. The package makes none yet.
-func (library *Library) ReleaseSurface(surface Surface) { library.functions.surfaceRelease(surface) }

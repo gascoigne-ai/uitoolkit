@@ -383,6 +383,58 @@ int main(void) {
     FIELD(WGPUBindGroupEntry, sampler);
     FIELD(WGPUBindGroupEntry, textureView);
 
+    STRUCT(WGPUSurfaceDescriptor);
+    FIELD(WGPUSurfaceDescriptor, nextInChain);
+    FIELD(WGPUSurfaceDescriptor, label);
+
+    STRUCT(WGPUSurfaceSourceXlibWindow);
+    FIELD(WGPUSurfaceSourceXlibWindow, chain);
+    FIELD(WGPUSurfaceSourceXlibWindow, display);
+    FIELD(WGPUSurfaceSourceXlibWindow, window);
+
+    STRUCT(WGPUSurfaceSourceMetalLayer);
+    FIELD(WGPUSurfaceSourceMetalLayer, chain);
+    FIELD(WGPUSurfaceSourceMetalLayer, layer);
+
+    STRUCT(WGPUSurfaceCapabilities);
+    FIELD(WGPUSurfaceCapabilities, nextInChain);
+    FIELD(WGPUSurfaceCapabilities, usages);
+    FIELD(WGPUSurfaceCapabilities, formatCount);
+    FIELD(WGPUSurfaceCapabilities, formats);
+    FIELD(WGPUSurfaceCapabilities, presentModeCount);
+    FIELD(WGPUSurfaceCapabilities, presentModes);
+    FIELD(WGPUSurfaceCapabilities, alphaModeCount);
+    FIELD(WGPUSurfaceCapabilities, alphaModes);
+
+    STRUCT(WGPUSurfaceConfiguration);
+    FIELD(WGPUSurfaceConfiguration, nextInChain);
+    FIELD(WGPUSurfaceConfiguration, device);
+    FIELD(WGPUSurfaceConfiguration, format);
+    FIELD(WGPUSurfaceConfiguration, usage);
+    FIELD(WGPUSurfaceConfiguration, width);
+    FIELD(WGPUSurfaceConfiguration, height);
+    FIELD(WGPUSurfaceConfiguration, viewFormatCount);
+    FIELD(WGPUSurfaceConfiguration, viewFormats);
+    FIELD(WGPUSurfaceConfiguration, alphaMode);
+    FIELD(WGPUSurfaceConfiguration, presentMode);
+
+    STRUCT(WGPUSurfaceTexture);
+    FIELD(WGPUSurfaceTexture, nextInChain);
+    FIELD(WGPUSurfaceTexture, texture);
+    FIELD(WGPUSurfaceTexture, status);
+
+    STRUCT(WGPUTextureViewDescriptor);
+    FIELD(WGPUTextureViewDescriptor, nextInChain);
+    FIELD(WGPUTextureViewDescriptor, label);
+    FIELD(WGPUTextureViewDescriptor, format);
+    FIELD(WGPUTextureViewDescriptor, dimension);
+    FIELD(WGPUTextureViewDescriptor, baseMipLevel);
+    FIELD(WGPUTextureViewDescriptor, mipLevelCount);
+    FIELD(WGPUTextureViewDescriptor, baseArrayLayer);
+    FIELD(WGPUTextureViewDescriptor, arrayLayerCount);
+    FIELD(WGPUTextureViewDescriptor, aspect);
+    FIELD(WGPUTextureViewDescriptor, usage);
+
     VALUE(WGPU_DEPTH_SLICE_UNDEFINED);
     VALUE(WGPUAdapterType_CPU);
     VALUE(WGPUAdapterType_DiscreteGPU);
@@ -451,5 +503,12 @@ int main(void) {
     VALUE(WGPUTextureUsage_CopyDst);
     VALUE(WGPUTextureUsage_TextureBinding);
     VALUE(WGPUTextureViewDimension_2D);
+    VALUE(WGPU_ARRAY_LAYER_COUNT_UNDEFINED);
+    VALUE(WGPU_MIP_LEVEL_COUNT_UNDEFINED);
+    VALUE(WGPUCompositeAlphaMode_Auto);
+    VALUE(WGPUCompositeAlphaMode_Opaque);
+    VALUE(WGPUPresentMode_Fifo);
+    VALUE(WGPUSType_SurfaceSourceMetalLayer);
+    VALUE(WGPUSType_SurfaceSourceXlibWindow);
     return 0;
 }

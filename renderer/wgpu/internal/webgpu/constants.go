@@ -73,6 +73,18 @@ const (
 	TextureFormatDepth32Float   TextureFormat = 48
 )
 
+// CompositeAlphaMode is how the window system blends a presented surface with
+// what lies behind the window.
+type CompositeAlphaMode uint32
+
+// The alpha modes a window asks for. A surface may list others.
+const (
+	// CompositeAlphaModeAuto leaves the mode to wgpu-native.
+	CompositeAlphaModeAuto CompositeAlphaMode = 0
+	// CompositeAlphaModeOpaque ignores the alpha of the surface.
+	CompositeAlphaModeOpaque CompositeAlphaMode = 1
+)
+
 // VertexFormat is the type of one attribute of a vertex buffer.
 type VertexFormat uint32
 
@@ -92,6 +104,11 @@ const (
 	loadOpLoad                     uint32 = 1
 	loadOpClear                    uint32 = 2
 	sTypeShaderSourceWGSL          uint32 = 2
+	sTypeSurfaceSourceMetalLayer   uint32 = 4
+	sTypeSurfaceSourceXlibWindow   uint32 = 6
+	presentModeFifo                uint32 = 1
+	mipLevelCountUndefined         uint32 = 1<<32 - 1
+	arrayLayerCountUndefined       uint32 = 1<<32 - 1
 	vertexStepModeInstance         uint32 = 2
 	primitiveTopologyTriangleList  uint32 = 4
 	frontFaceCCW                   uint32 = 1
