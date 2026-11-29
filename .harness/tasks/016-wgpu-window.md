@@ -24,6 +24,7 @@ Goal: Window and surface without CGO: start with X11 (works under XWayland); sta
 - macOS redraws live while the window is resized.
 - The showcase's wgpu tolerances are measured and approved by the user before any is committed. Goldens are not regenerated.
 - Wayland is task 016z (backlog).
+- Found in step 1: configuring the surface of a destroyed X window aborts the process, and the dead surface can still acquire for a few frames. Its capabilities then list no format: the window reads them before every configure and ends `Run` with an error on an empty list. A frame that is not presented after an acquire is followed by a reconfigure (lavapipe times out otherwise).
 
 ## Model
 Model: window state machine is a table of events to transitions.
