@@ -1,11 +1,14 @@
-// Package text measures text with go-text/typesetting, without a GPU or a
-// window. Layout that wraps, ellipsizes or places a caret gets the same
-// widths from it on every renderer.
+// Package text measures and shapes text with go-text/typesetting, without a
+// GPU or a window. Layout that wraps, ellipsizes or places a caret gets the
+// same widths from it on every renderer, and a renderer that draws its own
+// glyphs gets their places and outlines.
 //
 // A FontSource is a render.FontSource: render.Face{Source, Size} stays the
 // only face type. Measure follows the Ebitengine text/v2 face byte for byte
 // (same shaper, same chunk cuts, same sizes), so the two renderers agree
-// within 0.01 px; the conformance test pins that against it.
+// within 0.01 px; the conformance test pins that against it. AppendGlyphs puts
+// each glyph on the same pixels and subpixel as text/v2, which a second
+// conformance test pins, and AppendOutline gives its shape.
 package text
 
 import (
@@ -51,7 +54,9 @@ type FontSource struct {
 	segment   shaping.Segmenter
 	paragraph bidi.Paragraph
 	runes     []rune
-	cuts      []int
+	cuts      []chunkCut
+	spans     []span
+	runs      []levelledRun
 }
 
 var _ render.FontSource = (*FontSource)(nil)
@@ -148,20 +153,30 @@ func (f *FontSource) lineAdvance(line string, size fixed.Int26_6) fixed.Int26_6 
 	f.cuts = appendCuts(f.cuts[:0], line, &f.paragraph)
 	var total fixed.Int26_6
 	start := 0
-	for _, end := range f.cuts {
-		if end > start {
-			total += f.chunkAdvance(line[start:end], size)
+	for _, cut := range f.cuts {
+		if cut.end > start {
+			total += f.chunkAdvance(line[start:cut.end], size)
 		}
-		start = end
+		start = cut.end
 	}
 	return total
 }
 
-// chunkAdvance shapes one chunk and sums its glyph advances. Script and
-// language are what a zero language tag gives: the segmenter picks the real
-// script of each run, and "und" is a language the shaper does not know.
-// Callers hold f.mutex.
+// chunkAdvance shapes one chunk and sums its glyph advances. Callers hold
+// f.mutex.
 func (f *FontSource) chunkAdvance(chunk string, size fixed.Int26_6) fixed.Int26_6 {
+	var total fixed.Int26_6
+	for _, run := range f.split(chunk, size) {
+		total += f.shaper.ShapeNoExtents(run).Advance
+	}
+	return total
+}
+
+// split cuts one chunk into the runs the shaper takes, in the order of the
+// text, and leaves the chunk in f.runes. Script and language are what a zero
+// language tag gives: the segmenter picks the real script of each run, and
+// "und" is a language the shaper does not know. Callers hold f.mutex.
+func (f *FontSource) split(chunk string, size fixed.Int26_6) []shaping.Input {
 	f.runes = f.runes[:0]
 	for _, char := range chunk {
 		f.runes = append(f.runes, char)
@@ -176,11 +191,7 @@ func (f *FontSource) chunkAdvance(chunk string, size fixed.Int26_6) fixed.Int26_
 		Script:    language.Unknown,
 		Language:  "und",
 	}
-	var total fixed.Int26_6
-	for _, run := range f.segment.Split(input, singleFont{f.face}) {
-		total += f.shaper.ShapeNoExtents(run).Advance
-	}
-	return total
+	return f.segment.Split(input, singleFont{f.face})
 }
 
 // singleFont maps every rune to one face: no fallback fonts.

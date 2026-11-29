@@ -73,6 +73,7 @@ FUZZ_TARGETS = \
 	./desktop/keyrepeat:FuzzParseMac \
 	./desktop/keyrepeat:FuzzParseWindows \
 	./render/text:FuzzNewFontSource \
+	./render/text:FuzzGlyphs \
 	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask
 fuzz:
 	@for target in $(FUZZ_TARGETS); do \

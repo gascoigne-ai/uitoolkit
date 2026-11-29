@@ -77,7 +77,7 @@ to, whole widgets, is the section goldens of `examples/showcase`, which share `T
   whole widths, `Ctx.LineWidth`). The goldens pin this, so fixing it changes `stroke-round-rect`.
   The wgpu renderer keeps the width.
 
-## render/text: measuring without a GPU
+## render/text: measuring and shaping without a GPU
 
 `render/text` implements `render.FontSource` over go-text/typesetting, so layout (wrap, ellipsis,
 caret) gets the same widths on every renderer and in tests. Non-test code imports only `render`,
@@ -86,7 +86,8 @@ go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.
 
 - **Source.** `NewFontSource(data)` parses one font file; a collection or corrupt data is an error,
   never a panic (`FuzzNewFontSource`). Ascent and descent come from the horizontal extents.
-- **Hostile fonts.** A file that parses can still make go-text panic later: `Measure` then gives 0.
+- **Hostile fonts.** A file that parses can still make go-text panic later: `Measure` then gives 0,
+  and `AppendGlyphs` and `AppendOutline` append nothing (`FuzzGlyphs`).
 - **Measure.** The widest line, lines split at `\n \v \f \r`, NEL, LS and PS (CRLF is one break).
   Widths are summed in 26.6 fixed point at a size truncated to 1/64 px, as Ebitengine's `text/v2`
   does, and bidi runs are not reordered, which cannot change a width.
@@ -94,8 +95,33 @@ go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.
   at bidi level changes, and after 4 KiB at a space or tab, because that is where Ebitengine cuts and
   a cut drops kerning across it. `chunks.go` is our own code for the same rule; it is checked
   against Ebitengine's STerm and ATerm tables (two characters newer than Go's Unicode tables are
-  added by hand).
-- **Concurrency.** One mutex guards the shaper, segmenter and buffers.
+  added by hand). Each chunk keeps its bidi level.
+- **Glyphs.** `AppendGlyphs` is for a renderer that draws its own glyphs. For each it gives the
+  `GlyphID`, `Mask` (the pixels its coverage mask covers, from the top left of the line box) and
+  `Pen` (the outline's origin inside the mask). They are what Ebitengine's `text/v2` draws for a
+  string at the origin with no line spacing, so every line starts at x 0 on one baseline, the ascent
+  below the top.
+  - *Order.* Left to right as shown: the chunks of a line are reordered by their levels (UAX #9,
+    L2), then the runs inside a chunk by theirs. A chunk is shaped on its own, so a space at the
+    edge of a right-to-left chunk takes the line's left-to-right direction, as in `text/v2`.
+  - *Sizes.* Shaping and glyph boxes use the size cut to 1/64 px; the baseline (cut to 1/64 px) and
+    the subpixel bins come from the size as asked for.
+  - *Subpixel.* The origin's x is cut toward zero to one of 8, 4, 2 or 1 places a pixel (line
+    height below 20, below 40, below 80, 80 px and more); its y is cut downward to a whole pixel.
+  - *Box.* The font's extents of the glyph, scaled in `float32` and cut to 1/64 px. The mask has a
+    column and a row more. A glyph with an empty box, or a corner past 2^23 px, has no mask.
+- **Outlines.** `AppendOutline` gives a glyph's outline in pixels from its origin, y down.
+  `OutlineSegment` keeps quadratic curves, which `render.Segment` has none of, because raising one to
+  a cubic changes its flattening. Past 65536 segments, with a point that is not finite or with a
+  number above 16 bits (go-text would wrap it) nothing is appended. The cap bounds what is
+  returned, not go-text's own work: it expands the components of a composite `glyf` glyph, and the
+  subroutines of a CFF one, before the length is known.
+- **Plain outlines only.** There is no fallback font. A color (COLR), bitmap or SVG glyph has the
+  box and outline of its plain glyph, which may be empty, while `text/v2` draws it in color (a COLR
+  glyph in the union of its layers' boxes). In a font with bitmap strikes the box is a strike's, and
+  `text/v2` also picks a strike by the size, which `render/text` does not: the two may differ there,
+  and the mask may not hold the outline. No test font has these tables.
+- **Concurrency.** One mutex guards the shaper, segmenter, buffers and go-text's extents cache.
 
 ## renderer/ebiten: the Ebitengine renderer (own module)
 
@@ -130,6 +156,9 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
   0.01 px over a corpus, three Go fonts and `renderer/ebiten/testdata/LiberationSans-Regular.ttf`. The Go fonts have
   no kerning, so the cut cases only show on Liberation Sans (SIL OFL 1.1, licence in
   `renderer/ebiten/testdata/LiberationSans-LICENSE.txt`); a guard fails the test if either side stops kerning "AV".
+  `TestGlyphsMatchEbitenText` holds `AppendGlyphs` to `text.AppendLazyGlyphs` over the same fonts
+  and corpus: the same glyph IDs in order, `Mask` equal to each `ImageBounds` and the same cut
+  origin, at sizes that use 8, 4, 2 and 1 subpixel places. It compares no coverage bytes.
 - **Key tables.** `KeyFromEbiten` and `KeyToEbiten` read tables built once at start by matching the
   `String()` names of `ebiten.Key` and `render.Key`, because users store shortcuts by name.
   `TestKeyNamesRoundTripEveryEbitenKey` fails when either side gains a name the other lacks.

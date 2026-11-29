@@ -106,9 +106,16 @@ func TestFontSourceIsSafeForConcurrentUse(t *testing.T) {
 	}
 	inputs := []string{"Hello. World", "AV\nTo", "שלום abc", "x"}
 	want := make([]float64, len(inputs))
+	wantGlyphs := make([][]text.Glyph, len(inputs))
 	for i, in := range inputs {
 		want[i] = source.Measure(in, 14)
+		wantGlyphs[i] = source.AppendGlyphs(nil, in, 14)
 	}
+	if len(wantGlyphs[0]) == 0 {
+		t.Fatalf("AppendGlyphs(%q) gave no glyphs", inputs[0])
+	}
+	outlined := wantGlyphs[0][0].ID
+	wantOutline := source.AppendOutline(nil, outlined, 14)
 	var group sync.WaitGroup
 	for worker := range 8 {
 		group.Add(1)
@@ -120,6 +127,12 @@ func TestFontSourceIsSafeForConcurrentUse(t *testing.T) {
 					t.Errorf("Measure(%q) = %v, want %v", inputs[i], got, want[i])
 				}
 				_ = source.Metrics(14)
+				if got := source.AppendGlyphs(nil, inputs[i], 14); !slices.Equal(got, wantGlyphs[i]) {
+					t.Errorf("AppendGlyphs(%q) = %v, want %v", inputs[i], got, wantGlyphs[i])
+				}
+				if got := source.AppendOutline(nil, outlined, 14); !slices.Equal(got, wantOutline) {
+					t.Errorf("AppendOutline = %v, want %v", got, wantOutline)
+				}
 			}
 		}()
 	}
@@ -155,6 +168,9 @@ func TestMeasureOfAFontThatMakesTheShaperPanicIsZero(t *testing.T) {
 	}
 	if got := source.Measure("abc", 16); got != 0 {
 		t.Errorf("Measure = %v, want 0", got)
+	}
+	if got := source.AppendGlyphs(nil, "abc", 16); len(got) != 0 {
+		t.Errorf("AppendGlyphs = %v, want nothing", got)
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"golang.org/x/image/font/gofont/gobold"
 	"golang.org/x/image/font/gofont/gomono"
 	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/math/fixed"
 
 	"github.com/gascoigne-ai/uitoolkit/render/text"
 )
@@ -102,5 +103,106 @@ func TestMeasureAndMetricsMatchEbitenText(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// glyphSizes hit every number of subpixel bins: the line heights of Liberation
+// Sans at them are about 13, 18, 29, 46 and 84 px.
+var glyphSizes = []struct {
+	size float64
+	bins int
+}{
+	{12, 8}, {16.5, 8}, {26, 4}, {41, 2}, {75, 1},
+}
+
+// glyphCorpus adds to corpus what only the placement of glyphs shows.
+func glyphCorpus() []string {
+	return append(corpus(),
+		// A mark with nothing before it is offset to the left of the line, where
+		// the cut to a subpixel bin goes toward zero, not down.
+		"\u0301abc\n\u0308\u0301x",
+		"\u05d0\u05d1 123 \u05d2\u05d3\u05d4\u05d5",
+		"\u05d0\u05d1 abc 123. \u05d2! 45 \u05d3 def.",
+		"\u05d0\u05d1 \u0627\u0628\u062c \u05d2",
+		"\u0645\u0631\u062d\u0628\u0627 12.5! \u05e9 x",
+	)
+}
+
+// TestGlyphsMatchEbitenText holds render/text to where text/v2 puts every glyph
+// of a string drawn at the origin: the same glyphs in the same order, each mask
+// on the pixels of its glyph image, with the origin cut to the same subpixel.
+func TestGlyphsMatchEbitenText(t *testing.T) {
+	for _, font := range testFonts {
+		t.Run(font.name, func(t *testing.T) {
+			ours, err := text.NewFontSource(font.data)
+			if err != nil {
+				t.Fatalf("NewFontSource: %v", err)
+			}
+			theirs, err := ebitentext.NewGoTextFaceSource(strings.NewReader(string(font.data)))
+			if err != nil {
+				t.Fatalf("ebiten source: %v", err)
+			}
+			for _, sized := range glyphSizes {
+				face := &ebitentext.GoTextFace{Source: theirs, Size: sized.size}
+				if font.name == "liberationsans" {
+					metrics := face.Metrics()
+					if got := binsFor(metrics.HAscent + metrics.HDescent); got != sized.bins {
+						t.Fatalf("size %v has %d bins, want %d: the sizes no longer cover them", sized.size, got, sized.bins)
+					}
+				}
+				for _, content := range glyphCorpus() {
+					compareGlyphs(t, ours.AppendGlyphs(nil, content, sized.size), face, content)
+					if t.Failed() {
+						return
+					}
+				}
+			}
+		})
+	}
+}
+
+// binsFor is the number of subpixel positions text/v2 uses for a line height,
+// as the doc of render/text says it.
+func binsFor(lineHeight float64) int {
+	switch {
+	case lineHeight < 20:
+		return 8
+	case lineHeight < 40:
+		return 4
+	case lineHeight < 80:
+		return 2
+	}
+	return 1
+}
+
+func compareGlyphs(t *testing.T, got []text.Glyph, face *ebitentext.GoTextFace, content string) {
+	t.Helper()
+	want := ebitentext.AppendLazyGlyphs(nil, content, face, nil)
+	if len(got) != len(want) {
+		t.Errorf("size %v: %.40q has %d glyphs, ebiten %d", face.Size, content, len(got), len(want))
+		return
+	}
+	metrics := face.Metrics()
+	step := fixed.Int26_6(64 / binsFor(metrics.HAscent+metrics.HDescent))
+	for i, glyph := range got {
+		reference := want[i]
+		if uint32(glyph.ID) != reference.GID || glyph.Mask != reference.ImageBounds {
+			t.Errorf("size %v: %.40q glyph %d is %d at %v, ebiten %d at %v",
+				face.Size, content, i, glyph.ID, glyph.Mask, reference.GID, reference.ImageBounds)
+			return
+		}
+		if glyph.Mask.Empty() {
+			continue
+		}
+		// Two bins can give one Mask, so the origin is compared as well. Both
+		// of ebiten's parts are multiples of 1/64, so the sum is exact.
+		originX := fixed.Int26_6((reference.OriginX + reference.OriginOffsetX) * 64)
+		originY := fixed.Int26_6((reference.OriginY + reference.OriginOffsetY) * 64)
+		snapped := fixed.Point26_6{X: originX / step * step, Y: originY &^ 63}
+		origin := fixed.P(glyph.Mask.Min.X, glyph.Mask.Min.Y).Add(glyph.Pen)
+		if origin != snapped {
+			t.Errorf("size %v: %.40q glyph %d has its origin at %v, ebiten at %v", face.Size, content, i, origin, snapped)
+			return
+		}
 	}
 }

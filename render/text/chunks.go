@@ -11,13 +11,21 @@ import (
 // the next space or tab cuts it.
 const fallbackBytes = 4 * 1024
 
+// chunkCut is where one chunk of a line ends and its bidi level, odd for right
+// to left, which orders the chunks on screen.
+type chunkCut struct {
+	end   int
+	level bidi.Level
+}
+
 // firstRTLRune is the first code point that can be strong right-to-left or
 // an explicit bidi control (Hebrew starts at U+0590). A line of smaller runes
 // is one level-0 run and skips the bidi pass.
 const firstRTLRune = 0x0590
 
-// appendCuts appends to cuts the end offset of every chunk of line, in order;
-// the last is len(line). The rule is the one Ebitengine's text/v2 shapes by,
+// appendCuts appends to cuts one chunkCut for every chunk of line, in the order
+// of the text: its end offset and the level of the bidi run it is in. The last
+// end is len(line). The rule is the one Ebitengine's text/v2 shapes by,
 // which this package matches on purpose:
 //   - a run whose bidi level is odd (right to left under our left-to-right
 //     base) is one chunk, since cutting it would let its edges re-resolve;
@@ -28,16 +36,16 @@ const firstRTLRune = 0x0590
 //     space or tab and the marks that follow it.
 //
 // line holds no line break.
-func appendCuts(cuts []int, line string, paragraph *bidi.Paragraph) []int {
+func appendCuts(cuts []chunkCut, line string, paragraph *bidi.Paragraph) []chunkCut {
 	if line == "" {
 		return cuts
 	}
 	if !mayBeBidi(line) {
-		return appendRunCuts(cuts, line, 0)
+		return appendRunCuts(cuts, line, 0, 0)
 	}
 	runs := paragraph.SegmentString(line, bidi.LeftToRight)
 	if runs.NumRuns() == 0 {
-		return append(cuts, len(line))
+		return append(cuts, chunkCut{end: len(line)})
 	}
 	var byteIndex, runeIndex int
 	advanceTo := func(runeEnd int) int {
@@ -53,10 +61,10 @@ func appendCuts(cuts []int, line string, paragraph *bidi.Paragraph) []int {
 		start := advanceTo(run.Start)
 		end := advanceTo(run.End)
 		if run.Level%2 == 1 {
-			cuts = append(cuts, end)
+			cuts = append(cuts, chunkCut{end: end, level: run.Level})
 			continue
 		}
-		cuts = appendRunCuts(cuts, line[start:end], start)
+		cuts = appendRunCuts(cuts, line[start:end], start, run.Level)
 	}
 	return cuts
 }
@@ -70,15 +78,15 @@ func mayBeBidi(line string) bool {
 	return false
 }
 
-// appendRunCuts cuts one run of a single even level; offset puts the cuts in
-// the coordinates of the whole line.
-func appendRunCuts(cuts []int, run string, offset int) []int {
+// appendRunCuts cuts one run of a single even level, which every cut carries;
+// offset puts the cuts in the coordinates of the whole line.
+func appendRunCuts(cuts []chunkCut, run string, offset int, level bidi.Level) []chunkCut {
 	chunkStart := 0
 	for index := 0; index < len(run); {
 		char, width := utf8.DecodeRuneInString(run[index:])
 		if (char == ' ' || char == '\t') && index-chunkStart >= fallbackBytes {
 			index = skipMarks(run, index+width)
-			cuts = append(cuts, offset+index)
+			cuts = append(cuts, chunkCut{end: offset + index, level: level})
 			chunkStart = index
 			continue
 		}
@@ -89,12 +97,12 @@ func appendRunCuts(cuts []int, run string, offset int) []int {
 		clusterEnd, hasSentenceEnd := terminatorCluster(run, index)
 		if hasSentenceEnd || endsSentenceAfterSpace(run, clusterEnd) {
 			clusterEnd = skipMarks(run, clusterEnd)
-			cuts = append(cuts, offset+clusterEnd)
+			cuts = append(cuts, chunkCut{end: offset + clusterEnd, level: level})
 			chunkStart = clusterEnd
 		}
 		index = clusterEnd
 	}
-	return append(cuts, offset+len(run))
+	return append(cuts, chunkCut{end: offset + len(run), level: level})
 }
 
 // terminatorCluster is the end of the run of terminators that starts at

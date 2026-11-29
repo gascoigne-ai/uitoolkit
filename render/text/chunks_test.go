@@ -32,9 +32,40 @@ func TestAppendCutsFollowTheChunkRule(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			var paragraph bidi.Paragraph
-			got := appendCuts(nil, testCase.line, &paragraph)
+			var got []int
+			for _, cut := range appendCuts(nil, testCase.line, &paragraph) {
+				got = append(got, cut.end)
+			}
 			if !slices.Equal(got, testCase.want) {
 				t.Errorf("appendCuts(%.30q) = %v, want %v", testCase.line, got, testCase.want)
+			}
+		})
+	}
+}
+
+func TestAppendCutsKeepTheBidiLevelOfEachChunk(t *testing.T) {
+	cases := []struct {
+		name string
+		line string
+		want []bidi.Level
+	}{
+		{"left to right", "Hi! There", []bidi.Level{0, 0}},
+		{"right to left inside", "ab \u05d0\u05d1 cd", []bidi.Level{0, 1, 0}},
+		// Digits between right to left letters are level 2, not 0: both are
+		// even, and only the number orders them inside the surrounding run.
+		{"digits between right to left runs", "\u05d0\u05d1 123 \u05d2", []bidi.Level{1, 2, 1}},
+		// The "!" between two numbers takes the direction of the letters.
+		{"two numbers among right to left letters", "\u05d0 1! 2 \u05d1", []bidi.Level{1, 2, 1, 2, 1}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			var paragraph bidi.Paragraph
+			var got []bidi.Level
+			for _, cut := range appendCuts(nil, testCase.line, &paragraph) {
+				got = append(got, cut.level)
+			}
+			if !slices.Equal(got, testCase.want) {
+				t.Errorf("levels of %q = %v, want %v", testCase.line, got, testCase.want)
 			}
 		})
 	}
