@@ -1,0 +1,4 @@
+Xcursor.theme:	Adwaita
+Xft.antialias:	1
+Xft.dpi:	144
+Xft.hintstyle:	hintslight

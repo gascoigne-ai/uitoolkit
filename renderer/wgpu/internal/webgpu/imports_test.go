@@ -22,6 +22,8 @@ const (
 	fixedPoint   = "golang.org/x/image/math/fixed"
 	glyphMasks   = ownModule + "/internal/glyphmask"
 	goFonts      = "golang.org/x/image/font/gofont/"
+	xlib         = ownModule + "/window/internal/x11"
+	xTest        = ownModule + "/window/internal/x11test"
 )
 
 // importRule is what the files of one directory may import beside the standard
@@ -45,6 +47,12 @@ var importRules = map[string]importRule{
 	"internal/pathmask":   {code: []string{renderModule, vectorRaster}},
 	"internal/webgpu":     {code: []string{puregoModule}},
 	"internal/webgputest": {code: []string{bindings}},
+	"window": {
+		code:  []string{ownModule, bindings, xlib, renderModule},
+		tests: []string{testHelpers, xTest},
+	},
+	"window/internal/x11":     {code: []string{puregoModule}, tests: []string{xTest}},
+	"window/internal/x11test": {code: []string{puregoModule}},
 }
 
 // Every file of the module counts, whatever its build tags, so the files are

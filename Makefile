@@ -1,4 +1,4 @@
-.PHONY: check bench fuzz fmt-check vet test deps-check wgpu-native wgpu-layout wgpu-test
+.PHONY: check bench fuzz fmt-check vet test deps-check wgpu-native wgpu-layout wgpu-test x11-layout
 
 # The pinned wgpu-native release (renderer/wgpu). `make wgpu-native` fetches it
 # into .cache, which git ignores.
@@ -33,7 +33,9 @@ test: wgpu-test
 	go test -run '^TestTextCallsAllocate' ./renderer/ebiten
 
 # Without cgo and so without the race detector, which needs it on Linux. Not
-# cached: the test cache does not see the shared library the tests load.
+# cached: the test cache does not see the shared library the tests load. On
+# Linux, once the library is there, the tests of renderer/wgpu/window need an X
+# server (xvfb-run) and libXtst.
 wgpu-test:
 	CGO_ENABLED=0 $(WGPU_ENV) go test -count=1 ./renderer/wgpu/... ./examples/wgpu-embed
 
@@ -80,7 +82,9 @@ FUZZ_TARGETS = \
 	./render/text:FuzzNewFontSource \
 	./render/text:FuzzGlyphs \
 	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask \
-	./renderer/wgpu/internal/glyphmask:FuzzGlyphMask
+	./renderer/wgpu/internal/glyphmask:FuzzGlyphMask \
+	./renderer/wgpu/window:FuzzParseXftDPI \
+	./renderer/wgpu/window/internal/x11:FuzzDecode
 fuzz:
 	@for target in $(FUZZ_TARGETS); do \
 		package=$${target%%:*}; name=$${target##*:}; \
@@ -101,3 +105,13 @@ wgpu-layout:
 		-o $(WGPU_DIR)/layout $(WGPU_TESTDATA)/layout.c
 	$(WGPU_DIR)/layout > $(WGPU_DIR)/layout.unsorted
 	LC_ALL=C sort $(WGPU_DIR)/layout.unsorted > $(WGPU_TESTDATA)/layout.txt
+
+# Regenerates the table the Go code of the Xlib calls is tested against from the
+# headers of libx11-dev, with the C compiler; Linux only. CI fails when it
+# differs from the file.
+X11_TESTDATA := renderer/wgpu/window/internal/x11/testdata
+x11-layout:
+	@mkdir -p .cache
+	$(CC) -o .cache/x11-layout $(X11_TESTDATA)/x11-layout.c
+	.cache/x11-layout > .cache/x11-layout.unsorted
+	LC_ALL=C sort .cache/x11-layout.unsorted > $(X11_TESTDATA)/x11-layout.txt

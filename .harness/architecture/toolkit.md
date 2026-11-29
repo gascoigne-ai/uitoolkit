@@ -168,7 +168,8 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
 `renderer/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/renderer/wgpu` (package
 `wgpurender`) and builds with `CGO_ENABLED=0`. It draws solid and gradient rects, rounded fills,
 rect and rounded outlines, lines, filled and stroked paths, images, masks, text, offscreens and
-clips on offscreens and on the UI of a program that embeds it. It opens no window. What each directory may import beside the standard library is a table,
+clips on offscreens and on the UI of a program that embeds it. Its package `window` opens a window
+of its own on X11 ([the window](#the-window-package-window)). What each directory may import beside the standard library is a table,
 `TestModuleImportsFollowThePerDirectoryTable`:
 
 | directory | may import |
@@ -178,6 +179,9 @@ clips on offscreens and on the UI of a program that embeds it. It opens no windo
 | `internal/pathmask` | `render`, `golang.org/x/image/vector` |
 | `internal/webgpu` | purego |
 | `internal/webgputest` | `internal/webgpu` |
+| `window` | `render`, the root package, `internal/webgpu`, `window/internal/x11` (its tests also `internal/webgputest`, `window/internal/x11test`) |
+| `window/internal/x11` | purego (its tests also `window/internal/x11test`) |
+| `window/internal/x11test` | purego |
 
 `golang.org/x/image/vector` uses `golang.org/x/sys/cpu` on amd64, so `go.mod` requires that
 indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-version with `../..`.
@@ -568,14 +572,119 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
 
   A present with nothing acquired is only an error, unconfiguring twice does nothing, and a view in a
   format the texture does not list is a validation error of the device.
-- **Surfaces have no committed live test.** The pure parts and `CreateViewAs` are tested; the calls
-  on a surface need a window, which the toolkit does not open yet.
+- **Surfaces are tested live through the window** (`window/live_linux_test.go`, Vulkan on Xvfb).
+  The bindings' own tests cover the pure parts and `CreateViewAs`. On macOS the calls on a surface
+  have no live test yet.
 - **Tests.** `make wgpu-test` (part of `make check`) runs them with `CGO_ENABLED=0`, so without the
   race detector, which needs cgo on Linux. Without the library the native tests skip; once
   `make wgpu-native` has run, the Makefile sets `UITOOLKIT_WGPU_LIB` and `UITOOLKIT_WGPU_REQUIRED=1`,
   and they fail instead. Required mode also fails on a cgo build and, on Linux, on any adapter that
   is not a software one (Mesa's lavapipe, from `mesa-vulkan-drivers` and `libvulkan1`). On macOS
   they run on Metal.
+
+### The window: package `window`
+
+`renderer/wgpu/window` runs a `render.Host` in a window of its own, without cgo. `New(opts...)`
+(`Title`, `Size` in logical pixels, `Resizable`, `LibraryPath`) makes the window and its
+`Device`, which is there before `Run(host)` shows it; `ReadInput` is called from `Host.Update`;
+`Run` returns nil when the window is asked to close and an error when the host, the window, the
+surface or the device fails; `Close` releases all of it. One goroutine uses a `Window`. It is an
+X11 window (Wayland through XWayland); elsewhere, macOS included, `New` returns an error that
+wraps `errors.ErrUnsupported`.
+
+It has a pure core, built and tested on every system, between two ports:
+
+- `platform` (poll, show, setCursor, close): the X11 window, over `window/internal/x11`, which is
+  Xlib through purego and gives wire records; `x11Translator` says what they mean.
+- `presenter` (configure, acquire, present, close): the surface of wgpu-native. The window makes
+  the instance, adapter and device itself and hands the device to `wgpurender.NewDevice`.
+
+**One turn of the loop.** Poll (waiting for the next tick unless the last turn presented); phase
+events go through the table below, input events into `inputs`; `Host.Layout` with the logical size
+(pixels / scale, rounded up); then `Host.Update` and `Host.Cursor` for each tick owed, 60 a second
+(`pacer`; after a lag over 100ms the debt is dropped); then, while shown, a frame: configure when
+the configured size differs from the window's, acquire, and do what the surface says.
+
+| surface action | frame |
+|---|---|
+| draw | clear to opaque black, `Begin`, `Host.Draw`, `End(drew)`, submit, present, release |
+| draw, then reconfigure (Suboptimal) | the same, then configure |
+| skip (Timeout, Occluded) | nothing; `Draw` is not called |
+| reconfigure, then skip (Outdated, Lost) | configure; `Draw` is not called |
+| fail | `Run` returns the error |
+
+`Draw` false is still presented: `End(false)` lays the last UI over the cleared texture. The
+renderer is sized to the surface, not to the canvas `Layout` returns; the canvas is not scaled.
+Presentation is first in, first out. Before every configure the surface's capabilities are read:
+one whose window is gone lists no format, and configuring it ends the process
+(`TestDestroyedWindowEndsRunWithAnError`). On lavapipe a window resized behind the surface's back
+gives one or two more textures and then Outdated (`TestResizeWithoutReconfigureRecovers`).
+
+| phase \ event | mapped | unmapped | closeRequested | failed |
+|---|---|---|---|---|
+| opening | shown | opening | closed | failed |
+| shown | shown | hidden | closed | failed |
+| hidden | shown | hidden | closed | failed |
+| closed | closed | closed | closed | closed |
+| failed | failed | failed | failed | failed |
+
+Ticks run in opening, shown and hidden; only shown draws.
+
+| data | structure, by access | rejected | look again when |
+|---|---|---|---|
+| key holds | array by `render.Key`, scanned in order each tick | map (`Down` would need a sort) | `render.Key` outgrows `uint8` |
+| typed characters | one slice, at most 4096 a tick | channel (one goroutine) | commits of over a few KiB a tick |
+| events of a turn | one slice, reused | channel | a platform delivering on another thread |
+| X keycodes, press times | arrays of 256 | maps | a server that is not evdev's |
+| cursor glyphs, cursor handles | arrays by `render.Cursor` and by glyph | a map; a new cursor each change (leaks in the server) | a new `render.Cursor` |
+| phase transitions | 2D array of enums | map of pairs | a sixth phase |
+| surface formats | ordered slice, scanned once | none | never |
+
+**Input is Ebitengine's**, as read from the source of Ebitengine 2.10.5 and its GLFW (no test
+compares the two yet):
+
+- A tick reports a key's held ticks; a tap within a tick is 1 tick. The system's repeat, a press of
+  a key that is down, changes no hold, but its characters are typed; core repeats held keys.
+- A modifier let go since the last tick is still reported on the next, so Control let go in the
+  tick of C still makes Control+C. Aggregates have 0 ticks.
+- Losing the focus releases every key and button, by the same rules. Focus events of a keyboard
+  grab are ignored.
+- Typed text is what `unicode.IsPrint` takes. A press with Control or Alt (`Mod1`) types nothing.
+- The pointer is asked for each turn (`XQueryPointer`), so it is known outside the window.
+- Buttons 4 to 7 are wheel steps (+y, -y, +x, -x). Within 100ms of the step before, a reversal at
+  least 0.75 of its size, or a step 50 times it, is dropped.
+- A press an input method sends again (same keycode, no later time) is one press.
+- If the C locale is in force when Xlib is loaded, `LC_CTYPE` is set from the environment, for the
+  process: without it a dead key composes only Latin-1 (acute then c gives ç, not ć).
+
+**Where it differs from Ebitengine:** cursors are the glyphs of the X cursor font (Ebitengine uses
+the theme's through libXcursor); the scale is `Xft.dpi`/96 read once (1 when absent or outside 0.25
+to 10; patterns such as `*dpi` are not matched); `Layout` rounds the logical size up, where
+Ebitengine truncates; the canvas is not scaled to the window; the input method shows no preedit
+(`XIMPreeditNothing` only); without an input method, keysyms of the older per-script ranges type
+nothing; when an input method's server exits, the window forgets it and types from the keysyms, as
+Ebitengine does, and does not look for another. Xlib errors of requests are ignored; a lost
+connection ends `Run` (libX11 1.7 or later; older Xlib ends the process). After one, `Close` calls
+nothing of Xlib, whose lock may be left held. A server that dies can still end the process by
+`SIGPIPE`, as it would any X program, or leave `Close` blocked in wgpu-native's release of the
+surface (2 of about 210 killed servers hung or ended that way, under x86 emulation).
+
+**What it changes for the whole process,** when Xlib is first loaded, and does not put back:
+`XInitThreads`, called ahead of every other call into Xlib; the locale (`LC_CTYPE`, only when it
+is "C"); and both Xlib error handlers, that of errors of requests (`XSetErrorHandler`) and that of
+I/O errors (`XSetIOErrorHandler`, where libX11 has exit handlers, which are per connection). A
+program that uses Xlib itself gets them too, and one of its connections without an exit handler
+still ends the process when it is lost.
+
+**Tests.** The core and the decoding of events recorded from Xvfb
+(`internal/x11/testdata/xevents.txt`) and of its `xkbcomp` keycodes run everywhere.
+`internal/x11/testdata/x11-layout.c` holds the offsets to the headers (`make x11-layout`, Linux;
+CI fails when the table changes). The live tests open windows on `DISPLAY` (Xvfb, with no window
+manager) and drive them through `internal/x11test` (XTEST, `libXtst.so.6`); they skip without the
+library, a display or libXtst, and fail instead in required mode. They set `LC_ALL=C.UTF-8`. The
+test against a real input method server (`TestTypingGoesOnAfterTheInputMethodServerExits`) is run
+by hand with `UITOOLKIT_XIM_SERVER=uim-xim` and skips otherwise; `make check` covers what the
+callback does.
 
 ## core: the toolkit
 

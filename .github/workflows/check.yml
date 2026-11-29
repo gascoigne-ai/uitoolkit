@@ -37,6 +37,8 @@ jobs:
         run: make wgpu-native
       - name: the layout table matches the pinned headers
         run: make wgpu-layout && git diff --exit-code renderer/wgpu/internal/webgpu/testdata/layout.txt
+      - name: the Xlib layout table matches the system headers
+        run: make x11-layout && git diff --exit-code renderer/wgpu/window/internal/x11/testdata/x11-layout.txt
       - name: make check
         run: xvfb-run -a make check
   wgpu-macos:

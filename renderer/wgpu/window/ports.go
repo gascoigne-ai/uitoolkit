@@ -1,0 +1,45 @@
+package window
+
+import (
+	"image"
+	"time"
+
+	"github.com/gascoigne-ai/uitoolkit/render"
+	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
+)
+
+// platform is the window system, as the loop uses it: an X11 window, and a fake
+// in tests.
+type platform interface {
+	// poll appends what has happened to into, where the pointer is now among it.
+	// With nothing to report it may first wait, for at most wait.
+	poll(wait time.Duration, into []event) []event
+	// show puts the window on screen.
+	show()
+	// setCursor sets the shape of the pointer over the window.
+	setCursor(cursor render.Cursor)
+	// close destroys the window and leaves the window system.
+	close()
+}
+
+// presenter is the surface of the window, as the loop uses it: that of
+// wgpu-native, and a fake in tests.
+//
+// wgpu-native ends the process on much misuse of a surface, so the calls come in
+// one order: configure before the first acquire; after an acquire that draws,
+// present, which gives the texture back, before another acquire or configure.
+type presenter interface {
+	// configure sets the size of the surface in pixels. It fails, rather than
+	// let the process end, when the surface takes nothing any more, as when its
+	// window is gone.
+	configure(pixels image.Point) error
+	// acquire gets the texture of the next frame and says what the frame does.
+	// A texture is held when the action draws.
+	acquire() (webgpu.SurfaceAction, error)
+	// present lets draw paint the frame on the held texture and shows it. What
+	// draw returns is what render.Host's Draw did: false lays the UI of the last
+	// frame that drew. After an error nothing is shown and nothing is held.
+	present(draw func(render.Canvas) bool) error
+	// close releases the surface and what draws on it.
+	close()
+}
