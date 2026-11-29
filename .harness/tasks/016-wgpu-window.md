@@ -1,7 +1,7 @@
 status: todo
 kind: feature
 commit: feat(wgpu): standalone window loop on macOS and X11
-scope: renderer/wgpu/window/**,examples/showcase/**
+scope: renderer/wgpu/window/**,renderer/wgpu/internal/webgpu/**,renderer/wgpu/*_test.go,examples/showcase/**,Makefile,.github/**,CLAUDE.md,.harness/architecture/toolkit.md,.harness/overview.md
 not_before: 2026-11-25
 depends_on: 015-wgpu-embed-api
 
@@ -13,6 +13,17 @@ Goal: Window and surface without CGO: start with X11 (works under XWayland); sta
 - macOS is supported: this task delivers a macOS (Cocoa, no CGO) window as well as the X11 one.
 - It also does the live surface Outdated/Lost check, moved from `011`, on both.
 - From 015 (user, 2026-11-29): the renderer keeps the UI in a layer. The window clears the surface and composites the layer on every frame it presents, through `Begin`/`End(drew)`; add a direct path only if a measured cost asks for it.
+
+## Decisions (user, 2026-11-29)
+- Our own window code over libX11 and AppKit through purego (with `purego/objc`), written from the platforms' documentation; nothing is ported. On Linux a test holds its input equal to Ebitengine's.
+- The system libraries are approved (see `rules.md`).
+- Four commits, each passing the check: `feat(wgpu): bind the surface calls of wgpu-native`; `feat(wgpu): standalone window loop on X11`; `feat(wgpu): standalone window loop on macOS`; `feat(showcase): draw the showcase with wgpu`. The last one removes this task file. Scope widened as the `scope` line says.
+- Key repeat: the window reports held durations in ticks and core repeats with the OS timing the application passes (`Sampler.Repeat`); characters the OS repeats are typed. No change to the render contract.
+- X11 diagonal resize cursors are the built-in X font shapes.
+- Intel Macs are build-only in CI.
+- macOS redraws live while the window is resized.
+- The showcase's wgpu tolerances are measured and approved by the user before any is committed. Goldens are not regenerated.
+- Wayland is task 016z (backlog).
 
 ## Model
 Model: window state machine is a table of events to transitions.
