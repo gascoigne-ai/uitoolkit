@@ -41,6 +41,10 @@ Model: window state machine is a table of events to transitions.
 
 ## Paused (user, 2026-11-30): state and next steps
 
+Decision (user, 2026-11-30): the branches are unified on the local branch `integrate/wgpu`: `main`,
+the `examples/wgpu-window` commit, then the unfinished step 4 commit. Not pushed; `main` unchanged,
+and items 1 to 4 still hold.
+
 Steps 1 to 3 and the X11 lost-connection crash fix are on `main` and passed CI. Step 4 is pushed unfinished on branch `loop/016-wgpu-window` (one commit marked "unfinished"). It must not reach `main` before items 1 to 4.
 
 State of that commit: `make check` passed on Linux (`ubuntu:26.04` amd64 container) and `make fmt-check vet deps-check wgpu-test` passed on macOS. CI has not run on it. An Opus review of step 4 asked for changes; the fixes are in the commit, but the implementer was stopped before it reported them, so none of them is confirmed beyond those two runs.
