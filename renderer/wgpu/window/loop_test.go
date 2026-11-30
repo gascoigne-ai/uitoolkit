@@ -24,7 +24,13 @@ type fakeWindow struct {
 	shown   bool
 	cursors []render.Cursor
 	waits   []time.Duration
-	log     *[]string
+	// live is what onLiveResize set, and during what the poll of a turn gives it
+	// before it returns.
+	live   func([]event)
+	during map[int][]event
+	// inside is set while live runs.
+	inside bool
+	log    *[]string
 }
 
 func (fake *fakeWindow) poll(wait time.Duration, into []event) []event {
@@ -34,6 +40,14 @@ func (fake *fakeWindow) poll(wait time.Duration, into []event) []event {
 	}
 	turn := fake.turns
 	fake.turns++
+	if happened, ok := fake.during[turn]; ok {
+		if fake.live != nil {
+			fake.inside = true
+			fake.live(happened)
+			fake.inside = false
+		}
+		*fake.log = append(*fake.log, "poll returns")
+	}
 	if turn < len(fake.script) {
 		return append(into, fake.script[turn]...)
 	}
@@ -42,6 +56,8 @@ func (fake *fakeWindow) poll(wait time.Duration, into []event) []event {
 	}
 	return append(into, phaseEvent{kind: eventCloseRequested})
 }
+
+func (fake *fakeWindow) onLiveResize(redraw func([]event)) { fake.live = redraw }
 
 func (fake *fakeWindow) show()                          { fake.shown = true }
 func (fake *fakeWindow) setCursor(cursor render.Cursor) { fake.cursors = append(fake.cursors, cursor) }
@@ -91,10 +107,15 @@ type fakeHost struct {
 	cursor   render.Cursor
 	skipDraw bool
 	update   func(tick int) error
+	// draw, when set, is called in Draw, and layout in Layout.
+	draw, layout func()
 }
 
 func (host *fakeHost) Layout(width, height int, scale float64) (int, int) {
 	host.layouts = append(host.layouts, fmt.Sprintf("%dx%d at %v", width, height, scale))
+	if host.layout != nil {
+		host.layout()
+	}
 	// A canvas a pixel larger than the window, which must not reach the surface.
 	return int(float64(width)*scale) + 1, int(float64(height)*scale) + 1
 }
@@ -109,6 +130,9 @@ func (host *fakeHost) Update() error {
 
 func (host *fakeHost) Draw(render.Canvas) bool {
 	*host.log = append(*host.log, "draw")
+	if host.draw != nil {
+		host.draw()
+	}
 	return !host.skipDraw
 }
 

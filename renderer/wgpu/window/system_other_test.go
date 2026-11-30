@@ -1,4 +1,4 @@
-//go:build !(linux && (amd64 || arm64))
+//go:build !((linux || darwin) && (amd64 || arm64))
 
 package window
 
@@ -16,5 +16,5 @@ func TestNewSaysTheSystemIsNotSupportedYet(t *testing.T) {
 	}
 }
 
-// holdServer has no server to hold on a system with no window yet.
-func holdServer() (release func()) { return func() {} }
+// runSuite runs the tests.
+func runSuite(suite *testing.M) int { return suite.Run() }

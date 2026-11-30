@@ -56,7 +56,10 @@ jobs:
         run: make wgpu-native
       - name: the layout table matches the pinned headers
         run: make wgpu-layout && git diff --exit-code renderer/wgpu/internal/webgpu/testdata/layout.txt
-      - name: native wgpu tests
+      # The tests of renderer/wgpu/window open windows in the session of the
+      # runner and post events to their own process.
+      - name: native wgpu and window tests
+        timeout-minutes: 15
         run: make wgpu-test
   build:
     name: build (${{ matrix.os }})

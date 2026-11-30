@@ -8,8 +8,8 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 )
 
-// platform is the window system, as the loop uses it: an X11 window, and a fake
-// in tests.
+// platform is the window system, as the loop uses it: an X11 window, an AppKit
+// one, and a fake in tests.
 type platform interface {
 	// poll appends what has happened to into, where the pointer is now among it.
 	// With nothing to report it may first wait, for at most wait.
@@ -42,4 +42,13 @@ type presenter interface {
 	present(draw func(render.Canvas) bool) error
 	// close releases the surface and what draws on it.
 	close()
+}
+
+// liveResizer is a platform whose poll does not return while the user resizes
+// the window, as on macOS, where AppKit runs a loop of its own for the drag.
+type liveResizer interface {
+	// onLiveResize sets what the platform calls, from inside a poll or any other
+	// call of it, when the size of the window has changed, with what happened up
+	// to then, which the poll does not report again. Nil sets none.
+	onLiveResize(redraw func(happened []event))
 }

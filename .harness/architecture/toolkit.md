@@ -169,7 +169,7 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
 `wgpurender`) and builds with `CGO_ENABLED=0`. It draws solid and gradient rects, rounded fills,
 rect and rounded outlines, lines, filled and stroked paths, images, masks, text, offscreens and
 clips on offscreens and on the UI of a program that embeds it. Its package `window` opens a window
-of its own on X11 ([the window](#the-window-package-window)). What each directory may import beside the standard library is a table,
+of its own on X11 and macOS ([the window](#the-window-package-window)). What each directory may import beside the standard library is a table,
 `TestModuleImportsFollowThePerDirectoryTable`:
 
 | directory | may import |
@@ -177,11 +177,13 @@ of its own on X11 ([the window](#the-window-package-window)). What each director
 | the root package | `internal/webgpu`, `internal/pathmask`, `internal/glyphmask`, `render`, `render/text`, `golang.org/x/image/math/fixed` (its tests also `render/rendertest`, `internal/webgputest`, Go Mono) |
 | `internal/glyphmask` | `render/text`, `golang.org/x/image/math/fixed`, `golang.org/x/image/vector` (its tests also Go Mono and Go Regular) |
 | `internal/pathmask` | `render`, `golang.org/x/image/vector` |
-| `internal/webgpu` | purego |
+| `internal/webgpu` | purego (its tests also `purego/objc`) |
 | `internal/webgputest` | `internal/webgpu` |
-| `window` | `render`, the root package, `internal/webgpu`, `window/internal/x11` (its tests also `internal/webgputest`, `window/internal/x11test`) |
+| `window` | `render`, the root package, `internal/webgpu`, `window/internal/x11`, `window/internal/cocoa` (its tests also `internal/webgputest`, `window/internal/x11test`, `window/internal/cocoatest`) |
 | `window/internal/x11` | purego (its tests also `window/internal/x11test`) |
 | `window/internal/x11test` | purego |
+| `window/internal/cocoa` | purego, `purego/objc` (its tests also `window/internal/cocoatest`) |
+| `window/internal/cocoatest` | purego, `purego/objc` |
 
 `golang.org/x/image/vector` uses `golang.org/x/sys/cpu` on amd64, so `go.mod` requires that
 indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-version with `../..`.
@@ -572,9 +574,10 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
 
   A present with nothing acquired is only an error, unconfiguring twice does nothing, and a view in a
   format the texture does not list is a validation error of the device.
-- **Surfaces are tested live through the window** (`window/live_linux_test.go`, Vulkan on Xvfb).
-  The bindings' own tests cover the pure parts and `CreateViewAs`. On macOS the calls on a surface
-  have no live test yet.
+- **Surfaces are tested live through the window** (`window/live_linux_test.go`, Vulkan on Xvfb;
+  `window/live_darwin_test.go`, Metal). The bindings' own tests cover the pure parts and
+  `CreateViewAs`, and on macOS a surface of a `CAMetalLayer` on no window, which also shows that a
+  configure sets the layer's `drawableSize`.
 - **Tests.** `make wgpu-test` (part of `make check`) runs them with `CGO_ENABLED=0`, so without the
   race detector, which needs cgo on Linux. Without the library the native tests skip; once
   `make wgpu-native` has run, the Makefile sets `UITOOLKIT_WGPU_LIB` and `UITOOLKIT_WGPU_REQUIRED=1`,
@@ -588,14 +591,19 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
 (`Title`, `Size` in logical pixels, `Resizable`, `LibraryPath`) makes the window and its
 `Device`, which is there before `Run(host)` shows it; `ReadInput` is called from `Host.Update`;
 `Run` returns nil when the window is asked to close and an error when the host, the window, the
-surface or the device fails; `Close` releases all of it. One goroutine uses a `Window`. It is an
-X11 window (Wayland through XWayland); elsewhere, macOS included, `New` returns an error that
-wraps `errors.ErrUnsupported`.
+surface or the device fails; `Close` releases all of it. Called inside `Run`, as by the host, it
+ends `Run` with nil as a request to close does and releases as `Run` returns
+(`TestCloseInsideRunReleasesAfterRunEnds`). One goroutine uses a `Window`. It is an
+X11 window on Linux (Wayland through XWayland) and an AppKit window ([macOS](#the-window-on-macos))
+on macOS, where that goroutine is the main one; elsewhere `New` returns an error that wraps
+`errors.ErrUnsupported`.
 
 It has a pure core, built and tested on every system, between two ports:
 
-- `platform` (poll, show, setCursor, close): the X11 window, over `window/internal/x11`, which is
-  Xlib through purego and gives wire records; `x11Translator` says what they mean.
+- `platform` (poll, show, setCursor, close): over `window/internal/x11`, which is Xlib through
+  purego, or `window/internal/cocoa`, which is AppKit through purego and `purego/objc`. Both give
+  wire records; `x11Translator` and `cocoaTranslator` say what they mean. A platform whose poll does
+  not return while the window is resized, as AppKit's, is also a `liveResizer`.
 - `presenter` (configure, acquire, present, close): the surface of wgpu-native. The window makes
   the instance, adapter and device itself and hands the device to `wgpurender.NewDevice`.
 
@@ -637,10 +645,13 @@ Ticks run in opening, shown and hidden; only shown draws.
 | events of a turn | one slice, reused | channel | a platform delivering on another thread |
 | X keycodes, press times | arrays of 256 | maps | a server that is not evdev's |
 | cursor glyphs, cursor handles | arrays by `render.Cursor` and by glyph | a map; a new cursor each change (leaks in the server) | a new `render.Cursor` |
+| macOS virtual keys | array of 128 | map | never |
+| macOS cursors | array by `render.Cursor` of what AppKit calls them; the objects made, in a map by that, per window | a new object each change | a new `render.Cursor` |
+| the window of an Objective-C method | map by the object's address, under a mutex | a Go pointer in an ivar | never |
 | phase transitions | 2D array of enums | map of pairs | a sixth phase |
 | surface formats | ordered slice, scanned once | none | never |
 
-**Input is Ebitengine's**, as read from the source of Ebitengine 2.10.5 and its GLFW (no test
+**Input on X11 is Ebitengine's**, as read from the source of Ebitengine 2.10.5 and its GLFW (no test
 compares the two yet):
 
 - A tick reports a key's held ticks; a tap within a tick is 1 tick. The system's repeat, a press of
@@ -657,7 +668,7 @@ compares the two yet):
 - If the C locale is in force when Xlib is loaded, `LC_CTYPE` is set from the environment, for the
   process: without it a dead key composes only Latin-1 (acute then c gives ç, not ć).
 
-**Where it differs from Ebitengine:** cursors are the glyphs of the X cursor font (Ebitengine uses
+**Where the X11 window differs from Ebitengine:** cursors are the glyphs of the X cursor font (Ebitengine uses
 the theme's through libXcursor); the scale is `Xft.dpi`/96 read once (1 when absent or outside 0.25
 to 10; patterns such as `*dpi` are not matched); `Layout` rounds the logical size up, where
 Ebitengine truncates; the canvas is not scaled to the window; the input method shows no preedit
@@ -685,6 +696,92 @@ library, a display or libXtst, and fail instead in required mode. They set `LC_A
 test against a real input method server (`TestTypingGoesOnAfterTheInputMethodServerExits`) is run
 by hand with `UITOOLKIT_XIM_SERVER=uim-xim` and skips otherwise; `make check` covers what the
 callback does.
+
+#### The window on macOS
+
+`window/internal/cocoa` is written from Apple's documentation, over libobjc, AppKit, Foundation,
+QuartzCore and `pthread_main_np` of libSystem. The package's `init` locks the main goroutine to the
+main thread; `New` fails on another thread. It makes an `NSWindow` with a view (`UITKView`, an
+`NSTextInputClient`) that hosts a `CAMetalLayer`, and a window delegate. The classes are made once a
+process. The first `Show` makes the process a regular application (Dock icon), gives it a menu bar
+and, when it has none, an application delegate; a program's own delegate or menu is kept.
+
+- **The loop drives AppKit:** each poll takes events with `nextEventMatchingMask:` (waiting for the
+  first one when the loop is waiting) and sends them on. A poll drains the autorelease pool of the
+  poll before and starts one that lasts a turn (`TestEachPollDrainsThePoolOfTheOneBefore`).
+  Draining a pool drains the newer ones too, so besides a poll only the `Close` of the window
+  whose poll started it ends it (`TestAFailedNewLeavesThePoolOfAnotherWindow`). A second window's
+  `Run` called from inside the first one's host is not supported: its polls drain the first one's
+  pool, and from a live resize turn also pools still in use, which ends the process.
+- **Live resize.** AppKit runs a loop of its own inside a poll while an edge is dragged. The view's
+  size changes then call the loop's live turn: events are taken in and a turn runs from inside the
+  callback. A change made from inside a turn, as by the host, is only taken in. While the title bar
+  is dragged, a menu is open, or an edge is held still, no turn runs, so the host gets no ticks; the
+  pacer then drops what it owes.
+- **Surface.** Metal, over the layer, whose `contentsScale` follows the backing scale factor.
+  `Layout` gets the size in points and that factor. A window resized behind the surface's back
+  keeps giving textures (neither Outdated nor Lost was seen); nothing outside the process can
+  destroy the window. The first frames after `show` are skipped (Occluded or Timeout), as are those
+  of a window ordered out; neither blocks the loop. A window in the Dock is hidden: ticks, no frame.
+  A fully covered one stays shown, and its frames are skipped. Measured on Metal over 8s each,
+  fully covered by an opaque window of the process (`occlusionState` without Visible) and
+  miniaturized: 59.9 updates a second, 3.6% of one core, no acquire blocked. Another Space is not
+  measured.
+- **Close.** The close button, Command+Q and a request to quit make `Run` return nil: the delegate
+  answers the application `NSTerminateCancel`.
+- **Menu bar.** Ebitengine's: About, Services, Hide, Hide Others, Show All and Quit, and a Window
+  menu with Minimize, Zoom, Bring All to Front and Enter Full Screen, told to AppKit as the apple,
+  services and windows menus. Its key equivalents (Command+H, Option+Command+H, Command+Q,
+  Command+M, Control+Command+F) are Ebitengine's, so those chords do not reach the host as keys
+  either; the other items have none. AppKit adds items of its own, as Enter Full Screen with Fn+F.
+  A program that has a menu keeps it (`TestAProgramsOwnMenuIsLeftAlone`,
+  `TestTheMenuBarIsEbitengines`). A resizable window can go full screen (collection behaviour
+  Managed and FullScreenPrimary, a fixed one FullScreenNone, as in Ebitengine).
+
+**Input is Ebitengine's**, as read from the source of Ebitengine 2.10.5 on macOS (no test compares
+the two). What the X11 list above says of ticks, taps, releases at lost focus, the wheel filter and
+`unicode.IsPrint` holds here too.
+
+- Keys are the view's `keyDown:`, `keyUp:` and `flagsChanged:`, not the events of the pump, so what
+  the menu takes is not reported. `performKeyEquivalent:` reports Control+Tab, Control+Escape and
+  Command+Period. A keyUp with Command held is handed to the key window by the pump, as AppKit
+  sends it to no view.
+- Virtual key codes are places on the keyboard (`cocoakeys.go`). As in Ebitengine, F13 is
+  `PrintScreen`, Help is `Insert`, the keypad's Clear is `NumLock`; no key is F13, F21 to F24,
+  Pause or ScrollLock.
+- Holding a letter repeats it: as Ebitengine by default, the window registers
+  `ApplePressAndHoldEnabled` as false, which stores nothing and ranks below what the user or the
+  program has stored.
+- `flagsChanged:` does not say which way a key went: while its modifier's flag is set it goes the
+  other way than last, else up. So `CapsLock` is held while the lock is on.
+- The sides of Control, Shift, Option and Command are held to the flags of every key event
+  (Ebitengine: of a press; a release's are caught by the poll's) and, after every poll, to
+  `+[NSEvent modifierFlags]`: flag set and no side down presses the side pressed last
+  (the left at first); flag clear releases both. So Command held through Command+Tab goes down again.
+- Text is what `insertText:` gives (dead keys, Option characters, input method commits; no preedit
+  is shown). Nothing is typed while Command is held; Control and Option do not stop typing.
+- Buttons are `buttonNumber` 0 left, 1 right, 2 middle; a click that brings the window forward
+  counts. Wheel steps are `scrollingDelta`, times 0.1 when precise. The pointer is asked for each
+  poll (`mouseLocationOutsideOfEventStream`), in points from the bottom, then flipped, scaled and
+  cut toward zero.
+- Cursors are Ebitengine's: AppKit's unnamed window resize cursors where `NSCursor` still has them
+  (else `resizeLeftRightCursor`, `resizeUpDownCursor`, and the arrow for the diagonals), and the
+  `move` picture of HIServices (else the closed hand). The view sets its cursor again at every
+  `cursorUpdate:`.
+
+**Where it differs from Ebitengine:** `Layout` rounds the logical size up; the canvas is not scaled
+to the window. When the focus goes,
+every key goes up, where Ebitengine lets go the keys an event had down: a modifier only the flags
+had down, and still held, then starts its ticks again.
+
+**Tests.** The key table is held to the SDK's `Events.h` (`testdata/virtual-keycodes.txt`), and the
+translator and the live turn are tested everywhere. `window/live_darwin_test.go` opens small windows
+on the screen and drives them from inside the process through `window/internal/cocoatest`, which
+posts `NSEvent`s to the process's own queue; the tests run on goroutines while the main one serves
+the calls to AppKit. Posted key events need the window to have the keyboard, and a modifier held on
+the real keyboard while they run is reported. Not tested live: a drag of an edge by hand, the wheel,
+the middle button, a real input method. `make vet` also builds the module for darwin on amd64 and
+arm64 from any host; Intel Macs are built and not tested in CI.
 
 ## core: the toolkit
 

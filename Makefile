@@ -20,11 +20,15 @@ fmt-check:
 # The root module is checked with GOWORK=off to prove it stands alone; go.work
 # is for local development only. `./...` in workspace mode would not reach the
 # nested modules, so they are named: the renderers and the examples. The wgpu
-# renderer and the example that embeds it are also built without cgo.
+# renderer and the example that embeds it are also built without cgo. The wgpu
+# renderer is also vetted for macOS on both CPUs, from any host: CI tests it on
+# one of them only.
 vet:
 	GOWORK=off go vet ./...
 	go vet ./renderer/ebiten/... ./examples/...
 	CGO_ENABLED=0 go vet ./renderer/wgpu/... ./examples/wgpu-embed
+	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go vet ./renderer/wgpu/...
+	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./renderer/wgpu/...
 
 test: wgpu-test
 	GOWORK=off go test -race ./...
@@ -35,7 +39,7 @@ test: wgpu-test
 # Without cgo and so without the race detector, which needs it on Linux. Not
 # cached: the test cache does not see the shared library the tests load. On
 # Linux, once the library is there, the tests of renderer/wgpu/window need an X
-# server (xvfb-run) and libXtst.
+# server (xvfb-run) and libXtst; on macOS they open windows on the screen.
 wgpu-test:
 	CGO_ENABLED=0 $(WGPU_ENV) go test -count=1 ./renderer/wgpu/... ./examples/wgpu-embed
 

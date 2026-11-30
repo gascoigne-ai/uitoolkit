@@ -33,7 +33,13 @@ func (window *Window) Run(host render.Host) error {
 	if window.use != useNew {
 		return errors.New("wgpu window: Run runs once, before Close")
 	}
-	window.use = useRan
+	window.use = useRunning
+	// Deferred first, so it runs last, once nothing of the loop uses the window.
+	defer window.stopRunning()
+	if system, ok := window.platform.(liveResizer); ok {
+		system.onLiveResize(func(happened []event) { window.liveResize(host, happened) })
+		defer system.onLiveResize(nil)
+	}
 	window.platform.show()
 	var wait time.Duration
 	for {
@@ -48,6 +54,10 @@ func (window *Window) Run(host render.Host) error {
 		if window.phase == phaseFailed {
 			return fmt.Errorf("wgpu window: %w", window.failure)
 		}
+		// The host closed the window in the turn.
+		if window.phase == phaseClosed {
+			return nil
+		}
 		wait = 0
 		if !presented {
 			wait = window.pacer.wait(window.now())
@@ -55,11 +65,25 @@ func (window *Window) Run(host render.Host) error {
 	}
 }
 
+// stopRunning ends a Run, and releases the window when Close was called in it.
+func (window *Window) stopRunning() {
+	asked := window.use == useClosing
+	window.use = useRan
+	if asked {
+		window.Close()
+	}
+}
+
 // takeIn polls the window system, waiting at most wait for it.
 func (window *Window) takeIn(wait time.Duration) {
 	window.events = window.platform.poll(wait, window.events[:0])
+	window.apply(window.events)
+}
+
+// apply takes in what has happened.
+func (window *Window) apply(events []event) {
 	now := window.now()
-	for _, happened := range window.events {
+	for _, happened := range events {
 		switch happened := happened.(type) {
 		case phaseEvent:
 			window.phase = transitions[window.phase][happened.kind]
@@ -71,6 +95,18 @@ func (window *Window) takeIn(wait time.Duration) {
 			window.inputs.apply(happened, now)
 		}
 	}
+}
+
+// liveResize takes in what happened up to a change of size the system reports
+// while it holds the loop up, and runs a turn, so the window is drawn while it is
+// dragged. A change the host makes from inside a turn is only taken in: the host
+// is not run inside itself, and the next frame has the new size.
+func (window *Window) liveResize(host render.Host, happened []event) {
+	window.apply(happened)
+	if window.inTurn || window.phase == phaseClosed || window.phase == phaseFailed {
+		return
+	}
+	window.turn(host)
 }
 
 // fail moves to the failed phase. The first error is the one Run returns; after
@@ -85,10 +121,16 @@ func (window *Window) fail(err error) {
 // turn runs the ticks that are owed and draws a frame, and reports whether one
 // was presented.
 func (window *Window) turn(host render.Host) bool {
+	window.inTurn = true
+	defer func() { window.inTurn = false }()
 	// Every turn, as a host may change what it draws by what Layout is given.
 	// The canvas it asks for is not used: the surface is the size of the window.
 	host.Layout(window.logical(window.pixels.X), window.logical(window.pixels.Y), window.scale)
 	for range window.pacer.due(window.now()) {
+		// The host may have closed the window, in Layout or in the tick before.
+		if window.phase == phaseClosed {
+			return false
+		}
 		window.state = window.inputs.tick()
 		if err := host.Update(); err != nil {
 			window.fail(fmt.Errorf("update: %w", err))
@@ -152,8 +194,19 @@ func (window *Window) configure() error {
 
 // Close releases the device, the surface, the window and what New opened.
 // Release the offscreens of the Device first. A second call does nothing.
+//
+// Called inside Run, as by a host that quits, it releases nothing yet: the turn
+// is using it all. It ends Run as a request to close does: the host's Update is
+// not called again, nor Draw unless the call came from it, and Run releases
+// everything as it returns nil. A host releases its offscreens before it calls
+// Close.
 func (window *Window) Close() {
-	if window.use == useClosed {
+	switch window.use {
+	case useClosing, useClosed:
+		return
+	case useRunning:
+		window.use = useClosing
+		window.phase = transitions[window.phase][eventCloseRequested]
 		return
 	}
 	window.use = useClosed

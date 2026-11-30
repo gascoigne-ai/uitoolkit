@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
+	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window/internal/x11"
 )
 
@@ -32,7 +33,7 @@ func openSystem(asked settings) (*Window, error) {
 		return nil, err
 	}
 	display, id := conn.Handles()
-	surface, err := openSurface(asked, display, id)
+	surface, err := openSurface(asked, webgpu.InstanceBackendVulkan, webgpu.XlibWindow{Display: display, Window: id})
 	if err != nil {
 		conn.Close()
 		return nil, err

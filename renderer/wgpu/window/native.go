@@ -1,4 +1,4 @@
-//go:build linux && (amd64 || arm64)
+//go:build (linux || darwin) && (amd64 || arm64)
 
 package window
 
@@ -46,25 +46,26 @@ type nativeSurface struct {
 }
 
 // openSurface loads wgpu-native and makes a surface of the window, a device
-// that can show it and the renderer on that device. The surface is a Vulkan one.
-func openSurface(asked settings, display uintptr, id uint64) (*nativeSurface, error) {
+// that can show it and the renderer on that device. backends is the graphics API
+// of the system.
+func openSurface(asked settings, backends webgpu.InstanceBackend, source webgpu.SurfaceSource) (*nativeSurface, error) {
 	library, err := webgpu.Load(asked.libraryPath)
 	if err != nil {
 		return nil, err
 	}
 	native := &nativeSurface{library: library, captureUsage: asked.captureUsage, capture: asked.capture}
-	if err := native.open(asked.libraryPath, webgpu.XlibWindow{Display: display, Window: id}); err != nil {
+	if err := native.open(asked.libraryPath, backends, source); err != nil {
 		native.close()
 		return nil, err
 	}
 	return native, nil
 }
 
-func (native *nativeSurface) open(libraryPath string, source webgpu.SurfaceSource) error {
+func (native *nativeSurface) open(libraryPath string, backends webgpu.InstanceBackend, source webgpu.SurfaceSource) error {
 	library := native.library
 	ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 	defer cancel()
-	instance, err := library.CreateInstance(webgpu.InstanceBackendVulkan)
+	instance, err := library.CreateInstance(backends)
 	if err != nil {
 		return err
 	}

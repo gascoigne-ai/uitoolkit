@@ -1,7 +1,15 @@
 // Package window runs a render.Host in a window of its own, drawn by
-// wgpurender, without cgo. The window is an X11 one (under Wayland through
-// XWayland); on other systems New fails with an error that wraps
-// errors.ErrUnsupported.
+// wgpurender, without cgo. The window is an X11 one on Linux (under Wayland
+// through XWayland) and an AppKit one on macOS; on other systems New fails with
+// an error that wraps errors.ErrUnsupported.
+//
+// AppKit is used from the main thread only. On macOS a program that imports this
+// package keeps its main goroutine on that thread, and calls New and every
+// method of the Window from it; New fails from another goroutine. There, do not
+// call the Run of a second window from inside the first one's host: both loops
+// drain the autorelease pool of a turn, which is one for the thread, and from a
+// turn drawn during a resize that drains pools still in use, which ends the
+// process.
 //
 //	opened, err := window.New(window.Title("demo"), window.Resizable())
 //	if err != nil {
@@ -21,7 +29,7 @@
 // the window leaves black at the right and bottom, and a larger one is clipped.
 //
 // The package is a pure core (the events, the input state, the phases, the
-// pacing, the loop and what X11 events mean), which builds and is tested on
-// every system, between two ports: the window system (internal/x11) and the
-// surface of wgpu-native.
+// pacing, the loop and what X11 and AppKit events mean), which builds and is
+// tested on every system, between two ports: the window system (internal/x11,
+// internal/cocoa) and the surface of wgpu-native.
 package window

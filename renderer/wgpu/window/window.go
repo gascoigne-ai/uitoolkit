@@ -32,6 +32,10 @@ type use uint8
 
 const (
 	useNew use = iota
+	useRunning
+	// useClosing is a Run that Close was called in, which releases the window as
+	// it returns.
+	useClosing
 	useRan
 	useClosed
 )
@@ -62,13 +66,13 @@ func Resizable() Option {
 }
 
 // LibraryPath is the wgpu-native to load; empty means the platform's name of it
-// (libwgpu_native.so).
+// (libwgpu_native.so, on macOS libwgpu_native.dylib).
 func LibraryPath(path string) Option {
 	return func(settings *settings) { settings.libraryPath = path }
 }
 
 // New makes a window, which Run shows. The window and its Device are used by
-// the goroutine that calls New.
+// the goroutine that calls New, which on macOS is the main one.
 func New(opts ...Option) (*Window, error) {
 	asked := settings{width: defaultWidth, height: defaultHeight}
 	for _, option := range opts {
@@ -110,6 +114,8 @@ type Window struct {
 	// first time, so a reconfigure is owed when it differs from pixels.
 	configured image.Point
 	events     []event
+	// inTurn is set while turn runs.
+	inTurn bool
 }
 
 func newWindow(system platform, surface presenter, pixels image.Point, scale float64, now func() time.Time) *Window {

@@ -24,6 +24,9 @@ const (
 	goFonts      = "golang.org/x/image/font/gofont/"
 	xlib         = ownModule + "/window/internal/x11"
 	xTest        = ownModule + "/window/internal/x11test"
+	appKit       = ownModule + "/window/internal/cocoa"
+	appKitTest   = ownModule + "/window/internal/cocoatest"
+	objcRuntime  = puregoModule + "/objc"
 )
 
 // importRule is what the files of one directory may import beside the standard
@@ -45,14 +48,19 @@ var importRules = map[string]importRule{
 		tests: []string{goFonts + "gomono", goFonts + "goregular"},
 	},
 	"internal/pathmask":   {code: []string{renderModule, vectorRaster}},
-	"internal/webgpu":     {code: []string{puregoModule}},
+	"internal/webgpu":     {code: []string{puregoModule}, tests: []string{objcRuntime}},
 	"internal/webgputest": {code: []string{bindings}},
 	"window": {
-		code:  []string{ownModule, bindings, xlib, renderModule},
-		tests: []string{testHelpers, xTest},
+		code:  []string{ownModule, bindings, xlib, appKit, renderModule},
+		tests: []string{testHelpers, xTest, appKitTest},
 	},
-	"window/internal/x11":     {code: []string{puregoModule}, tests: []string{xTest}},
-	"window/internal/x11test": {code: []string{puregoModule}},
+	"window/internal/cocoa": {
+		code:  []string{puregoModule, objcRuntime},
+		tests: []string{appKitTest},
+	},
+	"window/internal/cocoatest": {code: []string{puregoModule, objcRuntime}},
+	"window/internal/x11":       {code: []string{puregoModule}, tests: []string{xTest}},
+	"window/internal/x11test":   {code: []string{puregoModule}},
 }
 
 // Every file of the module counts, whatever its build tags, so the files are

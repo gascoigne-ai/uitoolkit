@@ -21,9 +21,7 @@ func TestMain(suite *testing.M) {
 	if err := os.Setenv("LC_ALL", "C.UTF-8"); err != nil {
 		log.Fatal(err)
 	}
-	release := holdServer()
-	code := suite.Run()
-	release()
+	code := runSuite(suite)
 	// os.Exit skips deferred calls, so the sandbox is removed here.
 	if err := remove(); err != nil {
 		log.Print(err)
