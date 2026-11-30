@@ -14,7 +14,7 @@
 | `render`, `render/text`, `render/rendertest` | the renderer contract, a GPU-free font measurer, a recording fake and the golden suite every renderer passes |
 | `renderer/ebiten` | the Ebitengine renderer, its own module (package `ebitenrender`) |
 | `renderer/wgpu` | the wgpu renderer (package `wgpurender`), its own module, built without cgo: the bindings of wgpu-native (`internal/webgpu`), the rasterisers of paths (`internal/pathmask`) and glyphs (`internal/glyphmask`), a canvas that draws all of `render.Canvas`, text from a glyph atlas, and `window`, which runs a `render.Host` in an X11 or AppKit window of its own |
-| `examples` | the widget `showcase`, and `wgpu-embed`, a wgpu program with the UI over its own drawing; their own module |
+| `examples` | the widget `showcase`, on either renderer (`showcase/wgpu` is the one with wgpu alone, without cgo), and `wgpu-embed`, a wgpu program with the UI over its own drawing; their own module |
 
 ```mermaid
 flowchart LR

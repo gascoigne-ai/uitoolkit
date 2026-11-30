@@ -3,11 +3,13 @@
 package window
 
 import (
+	"context"
 	"errors"
 	"image"
 	"image/color"
 	"log"
 	"os"
+	"os/exec"
 	"slices"
 	"testing"
 	"time"
@@ -592,5 +594,35 @@ func TestNewWithoutADisplayFails(t *testing.T) {
 	if err == nil {
 		made.Close()
 		t.Fatal("New made a window with no display")
+	}
+}
+
+// noDriverVariable has the test below run in the process it starts.
+const noDriverVariable = "UITOOLKIT_TEST_NO_VULKAN_DRIVER"
+
+// wgpu-native ends the process when a surface is made by an instance that has no
+// Vulkan driver, so New with none took the program down where it says it fails.
+// The loader reads which drivers it may load from the environment of the
+// process, hence one of its own (a loader before 1.3.234 does not, and the test
+// fails).
+func TestNewWithoutAVulkanDriverFails(t *testing.T) {
+	if os.Getenv(noDriverVariable) != "" {
+		made, err := New(LibraryPath(os.Getenv(webgputest.LibraryVariable)))
+		if err == nil {
+			made.Close()
+			t.Fatal("New made a window without a driver")
+		}
+		t.Logf("New failed: %v", err)
+		return
+	}
+	// Skips or fails where no window opens at all.
+	openLive(t)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestNewWithoutAVulkanDriverFails$", "-test.v")
+	child.Env = append(os.Environ(), noDriverVariable+"=1", "VK_LOADER_DRIVERS_SELECT=*no-such-driver*")
+	output, err := child.CombinedOutput()
+	if err != nil {
+		t.Errorf("the process without a driver: %v\n%.1500s", err, output)
 	}
 }

@@ -11,12 +11,11 @@ func TestRendererTable(t *testing.T) {
 		name, renderer, wantError string
 	}{
 		{"ebiten opens", "ebiten", ""},
-		{"wgpu is not built", "wgpu", `renderer "wgpu" not built: build with -tags wgpu (task 016)`},
 		{"unknown name lists the names in order", "metal", `unknown renderer "metal": the renderers are ebiten, wgpu`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			opened, err := openRenderer(test.renderer)
+			opened, err := openRenderer(test.renderer, "")
 			if test.wantError != "" {
 				if err == nil || !strings.Contains(err.Error(), test.wantError) {
 					t.Fatalf("error = %v, want %q", err, test.wantError)
@@ -26,7 +25,7 @@ func TestRendererTable(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if opened.Device == nil || opened.ReadInput == nil || opened.Run == nil {
+			if opened.Device == nil || opened.ReadInput == nil || opened.Run == nil || opened.Close == nil {
 				t.Fatalf("backend is incomplete: %+v", opened)
 			}
 		})

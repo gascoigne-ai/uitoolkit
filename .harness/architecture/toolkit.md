@@ -41,7 +41,8 @@ Invariants:
 `RunSuite(t, device, tolerance, opts...)` is the picture half of the contract: every renderer draws
 the same scenes and compares them with the same goldens. The other half of what a renderer is held
 to, whole widgets, is the section goldens of `examples/showcase`, which share `Tolerance` and
-`Compare` with the suite.
+`Compare` with the suite. Ebitengine draws them and is held to them exactly; the wgpu renderer to a
+limit for each shot.
 
 - **Scenes.** An ordered list in `scenes.go`, each a name and a draw func over a 128x96 surface that
   is cleared and filled with an opaque backdrop first. Together they draw every `Canvas` method and
@@ -625,7 +626,9 @@ the configured size differs from the window's, acquire, and do what the surface 
 renderer is sized to the surface, not to the canvas `Layout` returns; the canvas is not scaled.
 Presentation is first in, first out. Before every configure the surface's capabilities are read:
 one whose window is gone lists no format, and configuring it ends the process
-(`TestDestroyedWindowEndsRunWithAnError`). On lavapipe a window resized behind the surface's back
+(`TestDestroyedWindowEndsRunWithAnError`). So does making a surface on an instance with no driver
+behind it, so the instance is first asked for any adapter, and `New` fails where there is none
+(`TestNewWithoutAVulkanDriverFails`). On lavapipe a window resized behind the surface's back
 gives one or two more textures and then Outdated (`TestResizeWithoutReconfigureRecovers`).
 
 | phase \ event | mapped | unmapped | closeRequested | failed |
@@ -651,8 +654,12 @@ Ticks run in opening, shown and hidden; only shown draws.
 | phase transitions | 2D array of enums | map of pairs | a sixth phase |
 | surface formats | ordered slice, scanned once | none | never |
 
-**Input on X11 is Ebitengine's**, as read from the source of Ebitengine 2.10.5 and its GLFW (no test
-compares the two yet):
+**Input on X11 is Ebitengine's**, as read from the source of Ebitengine 2.10.5 and its GLFW, and
+held to it by `TestWindowInputMatchesEbiten` ([the showcase](#examplesshowcase-every-widget-in-one-window))
+for what XTEST can play into a US keyboard with no window manager: keys, taps, holds, modifiers,
+typed text, buttons, wheel steps, the pointer and lost focus. No test compares the two on the
+system's key repeat, the wheel steps that are dropped, input methods and dead keys, keyboard grabs
+or a scale other than 1:
 
 - A tick reports a key's held ticks; a tap within a tick is 1 tick. The system's repeat, a press of
   a key that is down, changes no hold, but its characters are typed; core repeats held keys.
@@ -1106,8 +1113,38 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
 
 ## examples/showcase: every widget in one window
 
-`go run ./examples/showcase -renderer=ebiten`. F3 shows the frame time and `core.DrawStats`. It has
-two packages.
+`go run ./examples/showcase -renderer=ebiten`. F3 shows the frame time and `core.DrawStats`. The
+wgpu renderer is in a binary built with the `wgpu` tag
+(`go run -tags wgpu ./examples/showcase -renderer=wgpu`), which links both renderers, and in
+`examples/showcase/wgpu` (`CGO_ENABLED=0 go run ./examples/showcase/wgpu`), which has it alone,
+without cgo and without Ebitengine (`make deps-check`). `-wgpu-lib` names wgpu-native, by default
+`UITOOLKIT_WGPU_LIB`, then the platform's name. Its packages:
+
+- **`internal/shell`** is what the two programs share and imports no renderer: the type of a row of
+  the `renderers` table (`Renderer`: a name and how to open a `Backend` of device, input, window
+  loop, close and golden tolerances), the flags (`Main`), `host` and the golden shots (`Shots`,
+  `Shot.Render`). `host` is the `render.Host`: the canvas is the window in device pixels and the
+  context's scale is the display factor times the chosen step.
+- **`internal/wgpubackend`** opens the wgpu backend, a window of `renderer/wgpu/window`, and holds
+  its table of tolerances.
+- **`internal/inputparity`** is a test alone, for Linux (`TestWindowInputMatchesEbiten`): one script
+  of XTEST events (every keycode, taps within a tick, holds, modifiers let go in the tick of a key,
+  buttons 1 to 7, drags out of the window, the focus going with keys held) is played into a window
+  of each renderer, each in a process of its own, from inside the host's `Update`. A pointer move
+  after each thing done says its events have arrived. The two compare at scale 1, step by step, keys
+  by `render.Key`: which keys went down and what was down on the first tick of each, what stayed
+  down, the characters typed exactly, buttons, wheel and pointer; not the tick on which events land.
+  Within each window, every tick, a duration starts at 1 and grows by 1. The server's key repeat is
+  off, or the characters would depend on timing. It has its own XTEST binding: that of
+  `renderer/wgpu` is internal to that module.
+  - **It runs on a private X server only.** The script presses every key there is, the power, sleep
+    and lock keys among them, and clicks and drags. `openServer`, the one way to the calls that send
+    them, refuses unless `UITOOLKIT_PARITY_DISPLAY` names the display of `DISPLAY` and the root
+    window shows no window manager: no client holds its `SubstructureRedirect`, which any window
+    manager takes, an XWayland compositor too, and it has no `_NET_SUPPORTING_WM_CHECK`. Only the
+    Makefile sets the variable, to the display of an `xvfb-run -a` it starts for this test, so
+    `make check` on a desktop does not send the script to it. Without the variable the test skips; with
+    it, only a missing wgpu-native may still skip it, and not in required mode.
 
 - **`sections`** is the whole UI and imports no renderer (`TestSectionsImportNoEbiten`), so it runs
   on a fake device. `Showcase` is the state: indexes into the tables `Sections`, `Forms` and
@@ -1137,16 +1174,36 @@ two packages.
   a change of theme or contrast then shows the new theme without the edit. Parsing is
   `theming.ParseTheme`, which has its fuzz target. Trailing data and `null` are errors, and an
   edit keeps the corner choice.
-- **Renderers.** `main` holds the `renderers` table: a name and how to open a backend (device,
-  input, window loop, golden tolerance as a `rendertest.Tolerance`). `wgpu` says it is not built. `host` is the `render.Host`:
-  the canvas is the window in device pixels and the context's scale is the display factor times the
-  chosen step.
+- **Renderers.** Each program holds its `renderers` table. Without the tag, the row `wgpu` of
+  `examples/showcase` says it is not built.
 - **Pinned output.** `sections/testdata/dump` holds a `view.Dump` per section and
   `testdata/golden` the screenshots (`go test ./examples/showcase/... -update` rewrites both; look at
   every changed PNG). Goldens are every section in each of its poses in the dark theme, theming in
   light and high contrast, and typography on a scale-2 display; Ebitengine's tolerance is zero.
   They need the run loop, so the package has its own sandboxed `TestMain`. A failing shot writes
   `testdata/failed/` (ignored by git).
+- **The goldens on wgpu.** The goldens are Ebitengine's alone: the tests of `examples/showcase/wgpu`
+  hold the wgpu renderer to them and cannot rewrite them. They draw each shot on an offscreen of a
+  window that is never shown (it needs a display; `TestMain` serves the main thread, as macOS
+  asks). The table of `wgpubackend` has a limit for every shot, whose measurement and causes its doc
+  comment records (`TestEveryShotHasAWgpuTolerance`; the limits change only with the user's
+  approval). The limits count pixels anywhere, so
+  `TestShowcaseDiffersOnlyOnRoundedPathAndTextOps` also holds where a pixel beyond the noise floor
+  may be, and logs under `-v` how many each class took in each shot. Text may be one step further
+  than the floor. Any other such pixel is on an edge in the picture and in the golden alike, so no
+  inside of a shape may differ, and is: within a pixel of a straight edge of a rounded shape or
+  within 1.5 pixels of the arc of a corner it rounds; in the box of a path, drawn directly or into
+  a mask that is then drawn (the icons); or in a picture drawn below half its size, where
+  Ebitengine uses mipmaps and the renderer does not. It reads the calls of the very draw that made
+  the pixels, through a device that records them and forwards them to the renderer.
+  `TestTheClassCheckRefusesAFault` draws seven frames wrong and has the check fail each. An edge
+  in both pictures is a loose test of place: a picture a third or a sixth of its size drawn one
+  pixel off fails it on only 20 and 3 pixels (the limits of the shot count the rest).
+  On Linux the tests let the Vulkan loader load Mesa's software driver alone
+  (`VK_LOADER_DRIVERS_SELECT`, loader 1.3.234 or later), which the limits are measured on: a
+  window takes the adapter wgpu-native prefers, a GPU where there is one. `make wgpu-test` runs these without cgo; the race run of `./examples/...` skips them.
+  `make test` also runs, with cgo, the test of the tagged binary's row and, on Linux in an
+  `xvfb-run` of its own, the parity test.
 
 ## examples/wgpu-embed: the toolkit in another wgpu program
 

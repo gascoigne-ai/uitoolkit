@@ -1,4 +1,4 @@
-package main
+package shell
 
 import (
 	"testing"
@@ -7,16 +7,13 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/core"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/sections"
 	"github.com/gascoigne-ai/uitoolkit/render"
+	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
 )
 
 func newTestHost(t *testing.T, readInput func() render.InputState) *host {
 	t.Helper()
-	opened, err := openRenderer("ebiten")
-	if err != nil {
-		t.Fatal(err)
-	}
 	showcase := sections.New(time.Now)
-	ctx, err := core.NewCtx(showcase.Theme(), opened.Device)
+	ctx, err := core.NewCtx(showcase.Theme(), ebitenrender.NewDevice())
 	if err != nil {
 		t.Fatal(err)
 	}
