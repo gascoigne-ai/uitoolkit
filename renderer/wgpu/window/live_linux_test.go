@@ -3,12 +3,15 @@
 package window
 
 import (
+	"context"
 	"errors"
 	"image"
 	"image/color"
 	"log"
 	"os"
+	"os/exec"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -633,4 +636,77 @@ func unbind(t *testing.T, keycode uint32) {
 	}
 	defer server.Close()
 	server.Bind(keycode, 0)
+}
+
+// noDriverVariable has the test below run in the process it starts.
+const noDriverVariable = "UITOOLKIT_TEST_NO_VULKAN_DRIVER"
+
+// What the process the test below starts says for itself.
+const (
+	failedWithoutDriver = "New failed without a driver"
+	driversNotSelected  = "the Vulkan loader still gives an adapter (a loader before 1.3.234 cannot be told which drivers to load)"
+)
+
+// wgpu-native ends the process when a surface is made by an instance that has no
+// Vulkan driver, so New with none took the program down where it says it fails.
+// The loader reads which drivers it may load from the environment of the
+// process, hence one of its own. That New failed has to be read from what the
+// process says: one that ran no test ends well too.
+func TestNewWithoutAVulkanDriverFails(t *testing.T) {
+	if os.Getenv(noDriverVariable) != "" {
+		newWithoutADriver(t)
+		return
+	}
+	// Skips or fails where no window opens at all.
+	openLive(t)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
+	child.Env = append(os.Environ(), noDriverVariable+"=1", "VK_LOADER_DRIVERS_SELECT=*no-such-driver*")
+	output, err := child.CombinedOutput()
+	if err != nil {
+		t.Fatalf("the process without a driver: %v\n%.1500s", err, output)
+	}
+	if strings.Contains(string(output), driversNotSelected) {
+		t.Skip(driversNotSelected)
+	}
+	if !strings.Contains(string(output), failedWithoutDriver) {
+		t.Errorf("the process without a driver did not report that New failed:\n%.1500s", output)
+	}
+}
+
+func newWithoutADriver(t *testing.T) {
+	t.Helper()
+	library := os.Getenv(webgputest.LibraryVariable)
+	if hasVulkanAdapter(t, library) {
+		t.Skip(driversNotSelected)
+	}
+	made, err := New(LibraryPath(library))
+	if err == nil {
+		made.Close()
+		t.Fatal("New made a window without a driver")
+	}
+	t.Logf("%s: %v", failedWithoutDriver, err)
+}
+
+// hasVulkanAdapter asks without a surface, which is what ends the process.
+func hasVulkanAdapter(t *testing.T, libraryPath string) bool {
+	t.Helper()
+	library, err := webgpu.Load(libraryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, err := library.CreateInstance(webgpu.InstanceBackendVulkan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer library.ReleaseInstance(instance)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	adapter, _, err := library.RequestAdapter(ctx, instance, webgpu.AdapterOptions{})
+	if err != nil {
+		return false
+	}
+	library.ReleaseAdapter(adapter)
+	return true
 }

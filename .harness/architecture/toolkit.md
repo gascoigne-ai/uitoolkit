@@ -625,7 +625,10 @@ the configured size differs from the window's, acquire, and do what the surface 
 renderer is sized to the surface, not to the canvas `Layout` returns; the canvas is not scaled.
 Presentation is first in, first out. Before every configure the surface's capabilities are read:
 one whose window is gone lists no format, and configuring it ends the process
-(`TestDestroyedWindowEndsRunWithAnError`). On lavapipe a window resized behind the surface's back
+(`TestDestroyedWindowEndsRunWithAnError`). So does making a surface on an instance with no driver
+behind it, so the instance is first asked for any adapter, and `New` fails where there is none
+(`TestNewWithoutAVulkanDriverFails`, which skips where the Vulkan loader cannot be told to load no
+driver). On lavapipe a window resized behind the surface's back
 gives one or two more textures and then Outdated (`TestResizeWithoutReconfigureRecovers`).
 
 | phase \ event | mapped | unmapped | closeRequested | failed |

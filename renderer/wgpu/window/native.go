@@ -70,6 +70,13 @@ func (native *nativeSurface) open(libraryPath string, backends webgpu.InstanceBa
 		return err
 	}
 	native.undo = append(native.undo, func() { library.ReleaseInstance(instance) })
+	// wgpu-native ends the process when a surface is made by an instance with no
+	// driver behind it, so one is asked for any adapter first.
+	found, _, err := library.RequestAdapter(ctx, instance, webgpu.AdapterOptions{})
+	if err != nil {
+		return err
+	}
+	library.ReleaseAdapter(found)
 	surface, err := library.CreateSurface(instance, source)
 	if err != nil {
 		return err
