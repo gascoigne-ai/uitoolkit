@@ -30,6 +30,7 @@ Goal: Window and surface without CGO: start with X11 (works under XWayland); sta
 - Step 3: the live macOS window tests open real windows, on the user's Mac as in macOS CI.
 - Step 3 (user, 2026-11-30): the app menu also has About, Services and Bring All to Front. Cursors keep Ebitengine's look, private `NSCursor` selectors included, with public fallbacks. No ticks during a title-bar drag, an open menu or a held resize edge: compared with Ebitengine in the manual check and fixed only if Ebitengine keeps updating. The manual check runs before the step 3 commit.
 - Step 3 design changes were confirmed by an Opus review and a re-review of its fixes. Measured on Metal, fully covered and miniaturized: 59.9 updates a second, 3.6% of one core, no acquire blocked. Another Space is not measured.
+- Step 3 was committed and pushed on the user's request (2026-11-30) before the manual check was reported. Known from it: the demo ran on the user's Mac and exited 0. No checklist item is confirmed, and the comparison of ticks during a drag or an open menu is open: both are done with the step 4 showcase, before its commit.
 
 ## Model
 Model: window state machine is a table of events to transitions.
