@@ -19,6 +19,9 @@ type x11Translator struct {
 	// input method sends a press it has looked at a second time, with the same
 	// time. It is an array indexed by keycode.
 	pressedAt [256]uint32
+	// remapped is the key of each keycode under the keyboard mapping of the last
+	// Remap; nil, before one, stands for x11Keys.
+	remapped *[256]render.Key
 }
 
 // translate appends what happened means to into.
@@ -26,6 +29,9 @@ func (translator *x11Translator) translate(into []event, happened x11.Event) []e
 	switch happened := happened.(type) {
 	case x11.Key:
 		return translator.key(into, happened)
+	case x11.Remap:
+		keys := x11KeysOf(happened.Keysyms)
+		translator.remapped = &keys
 	case x11.Button:
 		return translateButton(into, happened)
 	case x11.Focus:
@@ -56,9 +62,13 @@ func (translator *x11Translator) translate(into []event, happened x11.Event) []e
 }
 
 func (translator *x11Translator) key(into []event, happened x11.Key) []event {
+	keys := &x11Keys
+	if translator.remapped != nil {
+		keys = translator.remapped
+	}
 	var key render.Key
-	if happened.Keycode < uint32(len(x11Keys)) {
-		key = x11Keys[happened.Keycode]
+	if happened.Keycode < uint32(len(keys)) {
+		key = keys[happened.Keycode]
 	}
 	if !happened.Down {
 		if key == render.KeyUnknown {

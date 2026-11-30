@@ -17,7 +17,8 @@ const (
 )
 
 // recorded reads testdata/xevents.txt, which TestRecordXEvents wrote under Xvfb
-// 21.1.22 with libX11 1.8.13 (Ubuntu 26.04, amd64).
+// 21.1.22 with libX11 1.8.13 (Ubuntu 26.04, amd64). The MappingNotify line was
+// recorded later, under Xvfb with xkeyboard-config 2.49 (amd64).
 func recorded(t testing.TB) map[string][]byte {
 	t.Helper()
 	data, err := os.ReadFile("testdata/xevents.txt")
@@ -56,8 +57,10 @@ func TestDecodeRecordedXEvents(t *testing.T) {
 		"ButtonRelease":   Button{Button: 1},
 		"ConfigureNotify": Configure{Width: 400, Height: 300},
 		"ClientMessage":   ClientMessage{Type: recordedProtocols, Data: recordedDelete},
-		"UnmapNotify":     Map{},
-		"DestroyNotify":   Destroy{},
+		// Recorded after a second connection rebound keycode 8.
+		"MappingNotify": keyboardRemapped{},
+		"UnmapNotify":   Map{},
+		"DestroyNotify": Destroy{},
 	}
 	if len(events) != len(want) {
 		t.Errorf("%d events recorded, %d expected", len(events), len(want))
@@ -66,8 +69,12 @@ func TestDecodeRecordedXEvents(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got, window, ok := decode(events[name])
 
-			if !ok || window != recordedWindow || got != wanted {
-				t.Errorf("decoded %#v of window %d (%v), want %#v of window %d", got, window, ok, wanted, recordedWindow)
+			wantWindow := uint64(recordedWindow)
+			if name == "MappingNotify" { // It is for every client and names no window.
+				wantWindow = 0
+			}
+			if !ok || window != wantWindow || got != wanted {
+				t.Errorf("decoded %#v of window %d (%v), want %#v of window %d", got, window, ok, wanted, wantWindow)
 			}
 		})
 	}
@@ -75,6 +82,16 @@ func TestDecodeRecordedXEvents(t *testing.T) {
 
 // The state of a key is the modifiers before it: no recorded event has one held,
 // so a recorded press is given the bits.
+func TestDecodeReadsAKeyboardRemap(t *testing.T) {
+	raw := recorded(t)["MappingNotify"]
+
+	got, _, ok := decode(raw)
+
+	if !ok || got != (keyboardRemapped{}) {
+		t.Errorf("decoded %#v, ok %v", got, ok)
+	}
+}
+
 func TestDecodeReadsTheModifiers(t *testing.T) {
 	raw := recorded(t)["KeyPress"]
 	binary.LittleEndian.PutUint32(raw[offsetState:], ControlMask|Mod1Mask)

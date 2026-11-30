@@ -246,7 +246,8 @@ func TestXTestKeyReachesReadInput(t *testing.T) {
 // C.UTF-8, as a user's environment names a locale. In the C locale a dead key
 // composes only what Latin-1 has.
 func TestADeadKeyComposesTheNextCharacter(t *testing.T) {
-	// <ZEHA>, which has no keysym on an evdev server.
+	// <ZEHA>, which no other test types. xkeyboard-config 2.49 gives it F24; the
+	// test leaves it with no keysym.
 	const spare, deadAcute, keyE, keyC = 93, 0xfe51, 26, 54
 	tests := []struct {
 		name    string
@@ -593,4 +594,43 @@ func TestNewWithoutADisplayFails(t *testing.T) {
 		made.Close()
 		t.Fatal("New made a window with no display")
 	}
+}
+
+// The keyboard mapping is read again after the server changes it: keycode 93,
+// which the table has no key for, follows what is bound to it. No MappingNotify
+// came when 93 went from no keysym to F24, after XTEST had typed, so the window
+// went on reporting no key. The window therefore starts with 93 unbound.
+func TestARebindingNamesAKey(t *testing.T) {
+	const spare, f24, escape = 93, 0xffd5, 0xff1b
+	unbind(t, spare)
+	window := openLive(t)
+	server := window.server
+	defer server.Bind(spare, 0)
+	steps := window.focused()
+	for _, bound := range []struct {
+		keysym uint64
+		want   render.Key
+	}{{f24, render.KeyF24}, {escape, render.KeyEscape}} {
+		steps = append(steps,
+			step{"the key bound to " + bound.want.String() + " goes down",
+				func() { server.Bind(spare, bound.keysym); server.Key(spare, true) },
+				func(state render.InputState) bool { return isDown(state, bound.want) }},
+			step{"and goes up",
+				func() { server.Key(spare, false) },
+				func(state render.InputState) bool { return len(state.Down) == 0 }},
+		)
+	}
+
+	window.runSteps(&liveHost{}, steps...)
+}
+
+// unbind leaves keycode without a keysym before a window opens.
+func unbind(t *testing.T, keycode uint32) {
+	t.Helper()
+	server, err := x11test.Open()
+	if err != nil {
+		skipOrFail(t, "no XTEST", err)
+	}
+	defer server.Close()
+	server.Bind(keycode, 0)
 }

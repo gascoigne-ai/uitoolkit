@@ -92,6 +92,7 @@ FUZZ_TARGETS = \
 	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask \
 	./renderer/wgpu/internal/glyphmask:FuzzGlyphMask \
 	./renderer/wgpu/window:FuzzParseXftDPI \
+	./renderer/wgpu/window/internal/x11:FuzzKeysymsOf \
 	./renderer/wgpu/window/internal/x11:FuzzDecode
 fuzz:
 	@for target in $(FUZZ_TARGETS); do \

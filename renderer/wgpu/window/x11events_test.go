@@ -69,6 +69,10 @@ func TestX11EventsBecomeWindowEvents(t *testing.T) {
 			[]event{resizeEvent{pixels: image.Pt(1, 1), scale: 1.5}}},
 		{"map and unmap", []x11.Event{x11.Map{Mapped: true}, x11.Map{}},
 			[]event{phaseEvent{kind: eventMapped}, phaseEvent{kind: eventUnmapped}}},
+		{"a key only the keyboard mapping names", []x11.Event{remap93(0xffd5), x11.Key{Down: true, Keycode: 93, Time: 5}},
+			[]event{keyEvent{key: render.KeyF24, down: true}}},
+		{"a remap takes the key away", []x11.Event{remap93(0xffd5), remap93(0), x11.Key{Down: true, Keycode: 93, Time: 5}},
+			nil},
 		{"the request to close", []x11.Event{x11.ClientMessage{Type: testProtocols, Data: testDelete}},
 			[]event{phaseEvent{kind: eventCloseRequested}}},
 		{"another message", []x11.Event{
@@ -175,4 +179,11 @@ func TestEveryCursorHasAFontShape(t *testing.T) {
 			t.Errorf("cursor %d: shape %d, want %d", cursor, got, shape)
 		}
 	}
+}
+
+// remap93 is a keyboard mapping that gives keycode 93 the keysym.
+func remap93(keysym uint64) x11.Remap {
+	var keysyms x11.Keysyms
+	keysyms[93] = [2]uint64{keysym}
+	return x11.Remap{Keysyms: &keysyms}
 }

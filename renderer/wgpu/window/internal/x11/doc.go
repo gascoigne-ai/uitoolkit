@@ -1,6 +1,6 @@
 // Package x11 is the part of Xlib (libX11.so.6, loaded at run time through
 // purego, without cgo) that a window of package window needs: one connection
-// with one window, its events, the pointer and the cursor.
+// with one window, its events, the keyboard mapping, the pointer and the cursor.
 //
 // The events and how they are decoded from the bytes of an XEvent build on every
 // system and are tested there against events recorded from Xvfb. The calls into

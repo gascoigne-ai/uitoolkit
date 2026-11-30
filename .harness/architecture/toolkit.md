@@ -644,6 +644,9 @@ Ticks run in opening, shown and hidden; only shown draws.
 | typed characters | one slice, at most 4096 a tick | channel (one goroutine) | commits of over a few KiB a tick |
 | events of a turn | one slice, reused | channel | a platform delivering on another thread |
 | X keycodes, press times | arrays of 256 | maps | a server that is not evdev's |
+| keysyms of the keyboard mapping (`x11.Keysyms`) | array of 256 pairs | a slice as Xlib gives it, any width | the other groups and levels are needed |
+| keys under the current mapping, built at each remap, read at each key event | array of 256 | looking the keysyms up at each key event | the build shows in a profile |
+| keysyms to keys, read only at a remap | maps (F1 to F24 an array) | a switch | looked up at each key event |
 | cursor glyphs, cursor handles | arrays by `render.Cursor` and by glyph | a map; a new cursor each change (leaks in the server) | a new `render.Cursor` |
 | macOS virtual keys | array of 128 | map | never |
 | macOS cursors | array by `render.Cursor` of what AppKit calls them; the objects made, in a map by that, per window | a new object each change | a new `render.Cursor` |
@@ -665,6 +668,11 @@ compares the two yet):
 - Buttons 4 to 7 are wheel steps (+y, -y, +x, -x). Within 100ms of the step before, a reversal at
   least 0.75 of its size, or a step 50 times it, is dropped.
 - A press an input method sends again (same keycode, no later time) is one press.
+- A keycode is a place on the keyboard (a fixed table of the evdev keycodes). One the table has no
+  key for takes the key of its first two keysyms in the server's keyboard mapping, the keypad one of
+  the second first: so 93 is F24 where xkeyboard-config binds it so. The mapping is read before the
+  first key and before the first key after each MappingNotify. The connection subscribes to the XKB
+  keyboard changes, without which the notice did not come for a keycode that had no keysym.
 - If the C locale is in force when Xlib is loaded, `LC_CTYPE` is set from the environment, for the
   process: without it a dead key composes only Latin-1 (acute then c gives ç, not ć).
 
@@ -673,7 +681,8 @@ the theme's through libXcursor); the scale is `Xft.dpi`/96 read once (1 when abs
 to 10; patterns such as `*dpi` are not matched); `Layout` rounds the logical size up, where
 Ebitengine truncates; the canvas is not scaled to the window; the input method shows no preedit
 (`XIMPreeditNothing` only); without an input method, keysyms of the older per-script ranges type
-nothing; when an input method's server exits, the window forgets it and types from the keysyms, as
+nothing; XF86 and other keysyms with no `render.Key` name no key, and a server whose keycodes are
+not evdev's is not supported; when an input method's server exits, the window forgets it and types from the keysyms, as
 Ebitengine does, and does not look for another. Xlib errors of requests are ignored; a lost
 connection ends `Run` (libX11 1.7 or later; older Xlib ends the process). After one, `Close` calls
 nothing of Xlib, whose lock may be left held. A server that dies can still end the process by
@@ -697,7 +706,8 @@ program that uses Xlib itself gets them too, and one of its connections without 
 still ends the process when it is lost.
 
 **Tests.** The core and the decoding of events recorded from Xvfb
-(`internal/x11/testdata/xevents.txt`) and of its `xkbcomp` keycodes run everywhere.
+(`internal/x11/testdata/xevents.txt`), of keyboard mappings recorded from Xvfb with
+xkeyboard-config 2.49 (`keysyms-*.txt`, `TestRecordKeysyms`, `FuzzKeysymsOf`) and of its `xkbcomp` keycodes run everywhere.
 `internal/x11/testdata/x11-layout.c` holds the offsets to the headers (`make x11-layout`, Linux;
 CI fails when the table changes). The live tests open windows on `DISPLAY` (Xvfb, with no window
 manager) and drive them through `internal/x11test` (XTEST, `libXtst.so.6`); they skip without the

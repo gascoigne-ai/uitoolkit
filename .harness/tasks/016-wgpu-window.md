@@ -47,7 +47,12 @@ and items 1 to 4 still hold.
 
 `make check` on the unified branch (Linux desktop host, Xvfb) fails in one test,
 `TestWindowInputMatchesEbiten`, at "keycode 93 goes down": Ebitengine reports F24, wgpu no key.
-The test stops there, so the later steps are unverified on this host. Cause not investigated.
+Cause: xkeyboard-config 2.49 (`symbols/inet`) binds `<ZEHA>`, keycode 93, to F24; Ebitengine tells
+a key with no known name by its keysym, and the fixed table had no row for 93. Why the check passed
+in the container is not verified (no keyboard mapping recorded there).
+
+Decision (user, 2026-11-30): use the keyboard data. Found: a core `MappingNotify` does not always
+reach an XKB connection that did not subscribe, so the window subscribes (`XkbSelectEvents`).
 
 Steps 1 to 3 and the X11 lost-connection crash fix are on `main` and passed CI. Step 4 is pushed unfinished on branch `loop/016-wgpu-window` (one commit marked "unfinished"). It must not reach `main` before items 1 to 4.
 

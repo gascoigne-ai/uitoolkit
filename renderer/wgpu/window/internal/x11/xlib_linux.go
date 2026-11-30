@@ -42,6 +42,10 @@ type xlib struct {
 	filterEvent             func(event *byte, window uint64) int32
 	lookupString            func(event *byte, buffer *byte, length int32, keysym *uint64, status uintptr) int32
 	utf8LookupString        func(ic uintptr, event *byte, buffer *byte, length int32, keysym uintptr, status *int32) int32
+	xkbSelectEvents         func(display uintptr, device uint32, affect, values uint64) int32
+	displayKeycodes         func(display uintptr, first, last *int32) int32
+	getKeyboardMapping      func(display uintptr, first uint8, count int32, perKeycode *int32) *uint64
+	free                    func(data *uint64) int32
 	queryPointer            func(display uintptr, window uint64, root, child *uint64, rootX, rootY, x, y *int32, mask *uint32) int32
 	createFontCursor        func(display uintptr, glyph uint32) uint64
 	defineCursor            func(display uintptr, window, cursor uint64) int32
@@ -86,6 +90,8 @@ func (functions *xlib) symbols() []struct {
 		{"XPeekEvent", &functions.peekEvent}, {"XEventsQueued", &functions.eventsQueued},
 		{"XFilterEvent", &functions.filterEvent}, {"XLookupString", &functions.lookupString},
 		{"Xutf8LookupString", &functions.utf8LookupString}, {"XQueryPointer", &functions.queryPointer},
+		{"XDisplayKeycodes", &functions.displayKeycodes}, {"XkbSelectEvents", &functions.xkbSelectEvents},
+		{"XGetKeyboardMapping", &functions.getKeyboardMapping}, {"XFree", &functions.free},
 		{"XCreateFontCursor", &functions.createFontCursor}, {"XDefineCursor", &functions.defineCursor},
 		{"XFreeCursor", &functions.freeCursor}, {"XFlush", &functions.flush}, {"XSync", &functions.sync},
 		{"XSupportsLocale", &functions.supportsLocale}, {"XSetLocaleModifiers", &functions.setLocaleModifiers},

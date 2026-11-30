@@ -26,6 +26,8 @@ const (
 	offsetMessageType   = 40
 	offsetMessageFormat = 48
 	offsetMessageData   = 56
+	// XMappingEvent.
+	offsetMappingRequest = 40
 
 	offsetHintFlags      = 0
 	offsetHintMinWidth   = 24
@@ -45,6 +47,14 @@ const (
 	mapNotify       = 19
 	configureNotify = 22
 	clientMessage   = 33
+	mappingNotify   = 34
+
+	mappingKeyboard = 1
+
+	// For XkbSelectEvents.
+	xkbUseCoreKbd            = 0x100
+	xkbNewKeyboardNotifyMask = 1 << 0
+	xkbMapNotifyMask         = 1 << 1
 
 	notifyNormal = 0
 
