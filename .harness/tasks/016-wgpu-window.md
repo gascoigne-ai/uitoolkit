@@ -28,6 +28,8 @@ Goal: Window and surface without CGO: start with X11 (works under XWayland); sta
 - Step 2: the window is Vulkan only on Linux; `New` fails without a driver. The test against a real input-method server stays opt-in: no new CI packages.
 - Step 2 design changes were confirmed by an Opus review. `Layout` still rounds the logical size up (Ebitengine truncates); at scale 1 they agree. For step 4's parity test: one process per renderer, compare `Down` by `render.Key`, assert scale 1.
 - Step 3: the live macOS window tests open real windows, on the user's Mac as in macOS CI.
+- Step 3 (user, 2026-11-30): the app menu also has About, Services and Bring All to Front. Cursors keep Ebitengine's look, private `NSCursor` selectors included, with public fallbacks. No ticks during a title-bar drag, an open menu or a held resize edge: compared with Ebitengine in the manual check and fixed only if Ebitengine keeps updating. The manual check runs before the step 3 commit.
+- Step 3 design changes were confirmed by an Opus review and a re-review of its fixes. Measured on Metal, fully covered and miniaturized: 59.9 updates a second, 3.6% of one core, no acquire blocked. Another Space is not measured.
 
 ## Model
 Model: window state machine is a table of events to transitions.
