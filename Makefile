@@ -20,15 +20,15 @@ fmt-check:
 # The root module is checked with GOWORK=off to prove it stands alone; go.work
 # is for local development only. `./...` in workspace mode would not reach the
 # nested modules, so they are named: the renderers and the examples. The wgpu
-# renderer and the example that embeds it are also built without cgo. The wgpu
+# renderer and the wgpu examples are also built without cgo. The wgpu
 # renderer is also vetted for macOS on both CPUs, from any host: CI tests it on
 # one of them only.
 vet:
 	GOWORK=off go vet ./...
 	go vet ./renderer/ebiten/... ./examples/...
-	CGO_ENABLED=0 go vet ./renderer/wgpu/... ./examples/wgpu-embed
-	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go vet ./renderer/wgpu/...
-	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./renderer/wgpu/...
+	CGO_ENABLED=0 go vet ./renderer/wgpu/... ./examples/wgpu-embed ./examples/wgpu-window
+	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go vet ./renderer/wgpu/... ./examples/wgpu-window
+	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./renderer/wgpu/... ./examples/wgpu-window
 
 test: wgpu-test
 	GOWORK=off go test -race ./...
@@ -41,7 +41,7 @@ test: wgpu-test
 # Linux, once the library is there, the tests of renderer/wgpu/window need an X
 # server (xvfb-run) and libXtst; on macOS they open windows on the screen.
 wgpu-test:
-	CGO_ENABLED=0 $(WGPU_ENV) go test -count=1 ./renderer/wgpu/... ./examples/wgpu-embed
+	CGO_ENABLED=0 $(WGPU_ENV) go test -count=1 ./renderer/wgpu/... ./examples/wgpu-embed ./examples/wgpu-window
 
 # The root module must not depend on a GPU library, tests included, must be
 # tidy and must build without cgo. So must the wgpu renderer and the example that
@@ -56,6 +56,10 @@ deps-check:
 	CGO_ENABLED=0 go build -o /dev/null ./examples/wgpu-embed
 	@if CGO_ENABLED=0 go list -deps ./examples/wgpu-embed | grep hajimehoshi; then \
 		echo "examples/wgpu-embed depends on Ebitengine" >&2; exit 1; \
+	fi
+	CGO_ENABLED=0 go build -o /dev/null ./examples/wgpu-window
+	@if CGO_ENABLED=0 go list -deps ./examples/wgpu-window | grep hajimehoshi; then \
+		echo "examples/wgpu-window depends on Ebitengine" >&2; exit 1; \
 	fi
 	cd renderer/wgpu && GOWORK=off go mod tidy -diff
 

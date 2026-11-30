@@ -1159,6 +1159,14 @@ first frame and every tenth one. Pixel tests check it, not a golden, which the r
 could not draw; `make wgpu-test` runs them with the library, and the race run of `./examples/...`
 skips them.
 
+## examples/wgpu-window: a UI in a wgpu window
+
+The smallest `render.Host` in `renderer/wgpu/window`: a focused text field, a button and its click
+count, built with `CGO_ENABLED=0` and without Ebitengine (`make deps-check`). `-wgpu-lib` is the
+library (by default `UITOOLKIT_WGPU_LIB`, then the platform's name). Held keys repeat with the
+timing of `desktop/keyrepeat`. It draws no icons: their masks are offscreens of `core.Ctx`, which it
+cannot release before the window releases the device. Closing the window ends `Run`.
+
 ## Modules and releases
 
 The repo holds four modules; `go.work` (committed, for development only: consumers ignore it) joins them.
