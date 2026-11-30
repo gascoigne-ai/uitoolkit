@@ -43,8 +43,10 @@ Model: window state machine is a table of events to transitions.
 
 Decision (user, 2026-11-30): the branches were unified on the local branch `integrate/wgpu`.
 Then (user, 2026-11-30: "continue work and merge to main"): `main` takes the `examples/wgpu-window`
-commit and the keycode fix below. The unfinished step 4 commit stays off `main` until items 1 to 4;
-on `integrate/wgpu` it sits on top of `main`.
+commit and the keycode fix below, and step 4 waits on `integrate/wgpu`.
+Then (user, 2026-11-30: "Merge and push", after being told why step 4 was held): step 4 goes to
+`main` unfinished, before items 2 to 4. This replaces the earlier rule that it waits for them. The
+tolerances are NOT approved by this, and the task stays open.
 
 `make check` with step 4 applied (Linux desktop host, Xvfb) failed in one test of that commit,
 `TestWindowInputMatchesEbiten`, at "keycode 93 goes down": Ebitengine reports F24, wgpu no key.
@@ -56,7 +58,7 @@ Decision (user, 2026-11-30): use the keyboard data. Found: a core `MappingNotify
 reach an XKB connection that did not subscribe, so the window subscribes (`XkbSelectEvents`).
 
 Steps 1 to 3 and the X11 lost-connection crash fix are on `main` and passed CI (the example and the
-keycode fix have not run in CI). Step 4 is pushed unfinished on branch `loop/016-wgpu-window` (one commit marked "unfinished"). It must not reach `main` before items 1 to 4.
+keycode fix have not run in CI). Step 4 is on `main` in a commit marked "unfinished"; the branch `loop/016-wgpu-window` holds an older form of it.
 
 State of that commit: `make check` passed on Linux (`ubuntu:26.04` amd64 container) and `make fmt-check vet deps-check wgpu-test` passed on macOS. CI has not run on it. An Opus review of step 4 asked for changes; the fixes are in the commit, but the implementer was stopped before it reported them, so none of them is confirmed beyond those two runs.
 
@@ -67,12 +69,12 @@ Next, in order:
    variable; it now has a process allowed no driver open no window (rated 3 x 3). `New` without a
    Vulkan driver (3 x 7) and its test are on `main`.
 2. The user approves the per-shot tolerances (`examples/showcase/internal/wgpubackend`, marked NOT YET APPROVED; no margin, each the larger of Metal and lavapipe; remove the mark when approved). Also to approve: the two difference classes the renderer's scenes do not have (pictures drawn below half size, worst 67, because Ebitengine uses mipmaps; text one step past the floor). Note from the docs of the commit: the edge test is loose for shifted small pictures. Open: keep zero margin, given that only the two measured platforms are known. Keep the parity test (about 2 minutes) in `make test`.
-3. CI green on both jobs for the branch (`ubuntu-latest` Mesa and the runner's Metal are unmeasured; CI may need a pull request or a push to `main` to run).
+3. CI green on both jobs for `main` (`ubuntu-latest` Mesa and the runner's Metal are unmeasured; CI may need a pull request or a push to `main` to run).
 4. The manual macOS check with both wgpu binaries beside Ebitengine:
    `make wgpu-native`; `CGO_ENABLED=0 go run ./examples/showcase/wgpu -wgpu-lib <lib>`; `go run -tags wgpu ./examples/showcase -renderer=wgpu -wgpu-lib <lib>`; `go run ./examples/showcase -renderer=ebiten` (`<lib>` is the absolute path of `.cache/wgpu-native/<version>/darwin-arm64/lib/libwgpu_native.dylib`; copy and paste use the real clipboard).
    Check: title, Dock icon, Retina sharpness; move to a non-Retina display; live resize; minimize and restore; red button and Cmd+Q exit 0; typing, held letter and Backspace repeat, Option+E E gives é, Japanese input method, Cmd+A C V Z (Cmd+A types nothing); cursors on split dividers and resizable dialog corners; scroll direction and speed; F3 overlay; scale control; About, Services, Window menu, Fn+F, middle click, Caps Lock.
    Compare with Ebitengine whether the app keeps updating during a title-bar drag, a held resize edge and an open menu; fix (a run-loop timer, a design change) only if Ebitengine keeps updating. The step 3 demo ran on the user's Mac and exited 0; no item is confirmed.
-5. Commit as `feat(showcase): draw the showcase with wgpu` (rewrite the unfinished commit before it reaches `main`), remove this task file, and consider a wgpu run line in `README.md` (outside this task's scope).
+5. When items 2 to 4 are done, remove this task file and consider a wgpu run line in `README.md` (outside this task's scope).
 
 Not tested anywhere: a real Linux desktop, window manager, XWayland or HiDPI; real Vulkan hardware; linux/arm64; an Intel Mac; a window on another Space.
 
