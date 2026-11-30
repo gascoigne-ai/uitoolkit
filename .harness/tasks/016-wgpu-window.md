@@ -41,11 +41,12 @@ Model: window state machine is a table of events to transitions.
 
 ## Paused (user, 2026-11-30): state and next steps
 
-Decision (user, 2026-11-30): the branches are unified on the local branch `integrate/wgpu`: `main`,
-the `examples/wgpu-window` commit, then the unfinished step 4 commit. Not pushed; `main` unchanged,
-and items 1 to 4 still hold.
+Decision (user, 2026-11-30): the branches were unified on the local branch `integrate/wgpu`.
+Then (user, 2026-11-30: "continue work and merge to main"): `main` takes the `examples/wgpu-window`
+commit and the keycode fix below. The unfinished step 4 commit stays off `main` until items 1 to 4;
+on `integrate/wgpu` it sits on top of `main`.
 
-`make check` on the unified branch (Linux desktop host, Xvfb) fails in one test,
+`make check` with step 4 applied (Linux desktop host, Xvfb) failed in one test of that commit,
 `TestWindowInputMatchesEbiten`, at "keycode 93 goes down": Ebitengine reports F24, wgpu no key.
 Cause: xkeyboard-config 2.49 (`symbols/inet`) binds `<ZEHA>`, keycode 93, to F24; Ebitengine tells
 a key with no known name by its keysym, and the fixed table had no row for 93. Why the check passed
@@ -54,12 +55,13 @@ in the container is not verified (no keyboard mapping recorded there).
 Decision (user, 2026-11-30): use the keyboard data. Found: a core `MappingNotify` does not always
 reach an XKB connection that did not subscribe, so the window subscribes (`XkbSelectEvents`).
 
-Steps 1 to 3 and the X11 lost-connection crash fix are on `main` and passed CI. Step 4 is pushed unfinished on branch `loop/016-wgpu-window` (one commit marked "unfinished"). It must not reach `main` before items 1 to 4.
+Steps 1 to 3 and the X11 lost-connection crash fix are on `main` and passed CI (the example and the
+keycode fix have not run in CI). Step 4 is pushed unfinished on branch `loop/016-wgpu-window` (one commit marked "unfinished"). It must not reach `main` before items 1 to 4.
 
 State of that commit: `make check` passed on Linux (`ubuntu:26.04` amd64 container) and `make fmt-check vet deps-check wgpu-test` passed on macOS. CI has not run on it. An Opus review of step 4 asked for changes; the fixes are in the commit, but the implementer was stopped before it reported them, so none of them is confirmed beyond those two runs.
 
 Next, in order:
-1. Verify the review fixes in the diff and send them back to an Opus agent (read-only). Asked for: the parity test never runs on a real display (it presses every keycode, power and sleep included); its summary compares typed text exactly and the keys held in a key's first tick, with autorepeat off; the class check requires an edge in both images, limits corners to the arc, honours `op.Corners`, has the right miter reach, logs counts per class and refuses injected faults; the cause of the downscale difference is shown; `internal/shell` tests are sandboxed; the goldens draw on the software driver on Linux; docs are current. New in the same commit, and not reviewed: `New` asks for an adapter before it makes a surface, because wgpu-native ends the process on Linux with no Vulkan driver (`TestNewWithoutAVulkanDriverFails`). Its frequency and severity rating was not reported.
+1. Verify the review fixes in the diff and send them back to an Opus agent (read-only). Asked for: the parity test never runs on a real display (it presses every keycode, power and sleep included); its summary compares typed text exactly and the keys held in a key's first tick, with autorepeat off; the class check requires an edge in both images, limits corners to the arc, honours `op.Corners`, has the right miter reach, logs counts per class and refuses injected faults; the cause of the downscale difference is shown; `internal/shell` tests are sandboxed; the goldens draw on the software driver on Linux; docs are current. New in the same commit, and not reviewed: `New` asks for an adapter before it makes a surface, because wgpu-native ends the process on Linux with no Vulkan driver (`TestNewWithoutAVulkanDriverFails`). The fix and its test are in the step 4 commit only, so `main` does not have them. Its frequency and severity rating was not reported.
 2. The user approves the per-shot tolerances (`examples/showcase/internal/wgpubackend`, marked NOT YET APPROVED; no margin, each the larger of Metal and lavapipe; remove the mark when approved). Also to approve: the two difference classes the renderer's scenes do not have (pictures drawn below half size, worst 67, because Ebitengine uses mipmaps; text one step past the floor). Note from the docs of the commit: the edge test is loose for shifted small pictures. Open: keep zero margin, given that only the two measured platforms are known. Keep the parity test (about 2 minutes) in `make test`.
 3. CI green on both jobs for the branch (`ubuntu-latest` Mesa and the runner's Metal are unmeasured; CI may need a pull request or a push to `main` to run).
 4. The manual macOS check with both wgpu binaries beside Ebitengine:
