@@ -38,3 +38,23 @@ Model: window state machine is a table of events to transitions.
 ## Acceptance
 - Test first: event translation tests; showcase runs on both renderers and the sections match within tolerance.
 - The repo's check command passes (`make check`, temp HOME/XDG).
+
+## Paused (user, 2026-11-30): state and next steps
+
+Steps 1 to 3 and the X11 lost-connection crash fix are on `main` and passed CI. Step 4 is pushed unfinished on branch `loop/016-wgpu-window` (one commit marked "unfinished"). It must not reach `main` before items 1 to 4.
+
+State of that commit: `make check` passed on Linux (`ubuntu:26.04` amd64 container) and `make fmt-check vet deps-check wgpu-test` passed on macOS. CI has not run on it. An Opus review of step 4 asked for changes; the fixes are in the commit, but the implementer was stopped before it reported them, so none of them is confirmed beyond those two runs.
+
+Next, in order:
+1. Verify the review fixes in the diff and send them back to an Opus agent (read-only). Asked for: the parity test never runs on a real display (it presses every keycode, power and sleep included); its summary compares typed text exactly and the keys held in a key's first tick, with autorepeat off; the class check requires an edge in both images, limits corners to the arc, honours `op.Corners`, has the right miter reach, logs counts per class and refuses injected faults; the cause of the downscale difference is shown; `internal/shell` tests are sandboxed; the goldens draw on the software driver on Linux; docs are current. New in the same commit, and not reviewed: `New` asks for an adapter before it makes a surface, because wgpu-native ends the process on Linux with no Vulkan driver (`TestNewWithoutAVulkanDriverFails`). Its frequency and severity rating was not reported.
+2. The user approves the per-shot tolerances (`examples/showcase/internal/wgpubackend`, marked NOT YET APPROVED; no margin, each the larger of Metal and lavapipe; remove the mark when approved). Also to approve: the two difference classes the renderer's scenes do not have (pictures drawn below half size, worst 67, because Ebitengine uses mipmaps; text one step past the floor). Note from the docs of the commit: the edge test is loose for shifted small pictures. Open: keep zero margin, given that only the two measured platforms are known. Keep the parity test (about 2 minutes) in `make test`.
+3. CI green on both jobs for the branch (`ubuntu-latest` Mesa and the runner's Metal are unmeasured; CI may need a pull request or a push to `main` to run).
+4. The manual macOS check with both wgpu binaries beside Ebitengine:
+   `make wgpu-native`; `CGO_ENABLED=0 go run ./examples/showcase/wgpu -wgpu-lib <lib>`; `go run -tags wgpu ./examples/showcase -renderer=wgpu -wgpu-lib <lib>`; `go run ./examples/showcase -renderer=ebiten` (`<lib>` is the absolute path of `.cache/wgpu-native/<version>/darwin-arm64/lib/libwgpu_native.dylib`; copy and paste use the real clipboard).
+   Check: title, Dock icon, Retina sharpness; move to a non-Retina display; live resize; minimize and restore; red button and Cmd+Q exit 0; typing, held letter and Backspace repeat, Option+E E gives é, Japanese input method, Cmd+A C V Z (Cmd+A types nothing); cursors on split dividers and resizable dialog corners; scroll direction and speed; F3 overlay; scale control; About, Services, Window menu, Fn+F, middle click, Caps Lock.
+   Compare with Ebitengine whether the app keeps updating during a title-bar drag, a held resize edge and an open menu; fix (a run-loop timer, a design change) only if Ebitengine keeps updating. The step 3 demo ran on the user's Mac and exited 0; no item is confirmed.
+5. Commit as `feat(showcase): draw the showcase with wgpu` (rewrite the unfinished commit before it reaches `main`), remove this task file, and consider a wgpu run line in `README.md` (outside this task's scope).
+
+Not tested anywhere: a real Linux desktop, window manager, XWayland or HiDPI; real Vulkan hardware; linux/arm64; an Intel Mac; a window on another Space.
+
+Known and left, not filed as issues (each scored below 5; filing needs the user's yes): `Close` can block in `wgpuSurfaceRelease` after the X server dies; SIGPIPE can end the process when it dies; a cursor change can still crash if another xcb user reads the loss right after the flush; Xft `*dpi` patterns are not matched; old Greek and Cyrillic keysyms type nothing without an input method; the doc in `renderer/wgpu/embed.go` says a wrong-sized view stretches the UI where it clips; a small difference in input-method duplicate handling; a second window's `Run` started inside a turn drains the shared macOS pool out of order.
