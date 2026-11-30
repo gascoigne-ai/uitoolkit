@@ -295,9 +295,32 @@ func (conn *Conn) Pointer() (x, y int, ok bool) {
 	return int(answer.winX), int(answer.winY), true
 }
 
+// connected has Xlib notice a lost connection and reports whether it is still
+// there. It comes before a call that does not survive learning of the loss.
+//
+// Xlib shares the connection with xcb, which the threads of Mesa's presentation
+// use. When xcb has read the end of it first, Xlib cannot take the socket back
+// for its next request: it calls the exit handler, which returns, and its
+// allocator gives NULL for the request, which XCreateGlyphCursor and
+// XDefineCursor write through (libX11 1.8). XFlush makes no request, and of it,
+// XPending and XEventsQueued it alone noticed such a loss also with events
+// waiting, which the others answer from.
+//
+// After it Xlib holds the socket, and asks xcb for nothing while a request fits
+// its buffer. What still ends the process is another user of xcb taking the
+// socket back, and reading the loss, between XFlush and the request; nothing
+// here holds it off.
+func (conn *Conn) connected() bool {
+	if conn.lost.Load() {
+		return false
+	}
+	conn.functions.flush(conn.display)
+	return !conn.lost.Load()
+}
+
 // SetCursor shows the glyph of the cursor font over the window.
 func (conn *Conn) SetCursor(glyph uint32) {
-	if glyph >= CursorGlyphs || conn.lost.Load() {
+	if glyph >= CursorGlyphs || !conn.connected() {
 		return
 	}
 	if conn.cursors[glyph] == 0 {

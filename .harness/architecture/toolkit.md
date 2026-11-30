@@ -680,6 +680,15 @@ nothing of Xlib, whose lock may be left held. A server that dies can still end t
 `SIGPIPE`, as it would any X program, or leave `Close` blocked in wgpu-native's release of the
 surface (2 of about 210 killed servers hung or ended that way, under x86 emulation).
 
+**A loss xcb reads first.** Xlib shares the connection with xcb, which Mesa's presentation threads
+use. When xcb reads the end of it first, an Xlib call that does not check what its allocator gives
+(`XCreateGlyphCursor`, `XDefineCursor`) writes through NULL and ends the process. So `SetCursor`
+has Xlib notice a loss before it asks anything, with `XFlush`, which was measured to do it also
+with events queued, where `XPending` does not (`TestALossXcbNoticesFirstDoesNotCrash` forces the
+order). The process can still end when, between that and the request, another user of xcb takes the
+socket back and reads the loss. An external input method server's focus and filter calls make
+requests too; a crash there is not reproduced.
+
 **What it changes for the whole process,** when Xlib is first loaded, and does not put back:
 `XInitThreads`, called ahead of every other call into Xlib; the locale (`LC_CTYPE`, only when it
 is "C"); and both Xlib error handlers, that of errors of requests (`XSetErrorHandler`) and that of
