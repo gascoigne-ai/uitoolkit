@@ -1,74 +1,34 @@
 package main
 
 import (
-	"errors"
-	"fmt"
-	"strings"
-
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
 )
 
-// The window the showcase opens, in device-independent pixels. The goldens
-// are drawn at the same size.
-const (
-	windowW     = 1024
-	windowH     = 720
-	windowTitle = "Toolkit showcase"
-)
-
-// backend is what one renderer gives the showcase: the device that makes its
-// fonts and images, the input of a tick, the window loop, and how far its
-// pixels may differ from a golden, including the noise floor it ignores.
-type backend struct {
-	Device    render.Device
-	ReadInput func() render.InputState
-	Run       func(host render.Host) error
-	Tolerance rendertest.Tolerance
-}
-
-// rendererRow is one choice of the -renderer flag.
-type rendererRow struct {
-	Name string
-	Open func() (backend, error)
-}
-
 // renderers are the choices of the -renderer flag, in the order the errors
 // list them. A new renderer is a new row.
-var renderers = []rendererRow{
+var renderers = []shell.Renderer{
 	{Name: "ebiten", Open: openEbiten},
 	{Name: "wgpu", Open: openWgpu},
 }
 
-func openRenderer(name string) (backend, error) {
-	names := make([]string, len(renderers))
-	for i, row := range renderers {
-		if row.Name == name {
-			return row.Open()
-		}
-		names[i] = row.Name
-	}
-	return backend{}, fmt.Errorf("unknown renderer %q: the renderers are %s", name, strings.Join(names, ", "))
+func openRenderer(name, wgpuLibrary string) (shell.Backend, error) {
+	return shell.Open(renderers, name, wgpuLibrary)
 }
 
-func openEbiten() (backend, error) {
-	return backend{
+func openEbiten(string) (shell.Backend, error) {
+	return shell.Backend{
 		Device:    ebitenrender.NewDevice(),
 		ReadInput: ebitenrender.ReadInput,
 		Run: func(host render.Host) error {
-			ebiten.SetWindowSize(windowW, windowH)
-			ebiten.SetWindowTitle(windowTitle)
+			ebiten.SetWindowSize(shell.WindowW, shell.WindowH)
+			ebiten.SetWindowTitle(shell.WindowTitle)
 			ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 			return ebitenrender.Run(host, nil)
 		},
+		Close: func() {},
 	}, nil
-}
-
-// openWgpu says the wgpu renderer is not there yet; task 016 replaces it
-// with a build behind the wgpu tag.
-func openWgpu() (backend, error) {
-	return backend{}, errors.New(`renderer "wgpu" not built: build with -tags wgpu (task 016)`)
 }

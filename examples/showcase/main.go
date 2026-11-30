@@ -3,40 +3,14 @@
 // time and the draw counts. The renderer is chosen at run time:
 //
 //	go run ./examples/showcase -renderer=ebiten
+//	go run -tags wgpu ./examples/showcase -renderer=wgpu
 //
-// The user interface is package sections, which needs no display.
+// The wgpu renderer is in a binary built with the wgpu tag, and loads
+// wgpu-native (-wgpu-lib). Package examples/showcase/wgpu is the same program
+// with that renderer alone, built without cgo and without Ebitengine. The user
+// interface is package sections, which needs no display.
 package main
 
-import (
-	"flag"
-	"fmt"
-	"log"
-	"time"
+import "github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
 
-	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/examples/showcase/sections"
-)
-
-func main() {
-	log.SetFlags(0)
-	name := flag.String("renderer", renderers[0].Name, "the renderer to draw with: ebiten or wgpu")
-	flag.Parse()
-	if err := run(*name); err != nil {
-		log.Fatal(err)
-	}
-}
-
-func run(renderer string) error {
-	opened, err := openRenderer(renderer)
-	if err != nil {
-		return err
-	}
-	showcase := sections.New(time.Now)
-	ctx, err := core.NewCtx(showcase.Theme(), opened.Device)
-	if err != nil {
-		return fmt.Errorf("start: %w", err)
-	}
-	ctx.Stats = &core.DrawStats{}
-	ctx.Clipboard = core.SystemClipboard()
-	return opened.Run(newHost(showcase, ctx, opened.ReadInput))
-}
+func main() { shell.Main(renderers) }
