@@ -65,6 +65,7 @@ Invariants:
 - **Runner.** `Run(host)` runs once and calls `Check` before it shows anything; it returns nil when
   the window is asked to close and an error when the host, window or surface fails. `Close`
   releases everything, is safe twice and before or after `Run`, and ends a running `Run` with nil.
+  The Ebitengine renderer implements it (`ebitenrender.NewWindow`, see its section).
   The runner is made and run on the main goroutine (macOS). A limit of one renderer (the wgpu
   maximum side) is that renderer's error.
 
@@ -167,8 +168,8 @@ go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.
 
 `renderer/ebiten` is the module `github.com/gascoigne-ai/uitoolkit/renderer/ebiten`; its package is named
 `ebitenrender` (a package named `ebiten` would clash with `hajimehoshi/ebiten/v2` in every caller). It
-implements `render` over Ebitengine (`vector`, `text/v2`). Of the toolkit it imports only `render`
-(`TestEbitenRenderImportsOnlyRenderAndEbiten`, non-test files). `ReadInput` reports
+implements `render` over Ebitengine (`vector`, `text/v2`). Of the toolkit it imports only `render` and `window`
+(`TestEbitenRenderImportsOnlyRenderWindowAndEbiten`, non-test files). `ReadInput` reports
 the tick as a `render.InputState` and drops a key with no render name; what it means is `core`'s.
 
 - **Masks.** Rounded fills and outlines are quarters of cached anti-aliased corner masks, in one
@@ -189,7 +190,28 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
   the whole test binary inside the first `Update` (no `t.Parallel`), after it points `HOME` and the
   `XDG_*` dirs at a temp dir.
 - **Pixel tests.** A byte comparison draws both sides from one source onto one destination: rounding follows atlas places.
-- **Skip-clear.** `Run` turns off the clearing of the screen before each frame, so a frame the host
+- **Window.** `NewWindow(config window.Config, opts ...Option) *Window` is the `window.Runner`
+  (`var _ window.Runner`); it calls nothing of Ebitengine and returns no error. `Option` is this
+  renderer's own option type with no member yet and no Ebitengine type. `Run` first calls
+  `Config.Check("the Ebitengine renderer on "+goos, featuresByOS[goos]...)`, then hands the
+  `windowSettings` of `settingsOf(config)` to the `engine` port (production `ebitenGlobals`:
+  `SetWindowTitle`, `SetWindowSize`, `SetWindowSizeLimits(minW, minH, -1, -1)` where an unset
+  minimum is -1, `SetWindowResizingMode` always set to Enabled or Disabled, `SetFullscreen`,
+  `SetWindowIcon` only for a non-empty icon, `SetScreenClearedEveryFrame(false)`) and runs the game
+  with `ebiten.RunGame`. Tests use a fake engine that records the settings and plays `Update` to
+  its end, so no option test needs a window. `Icon` is strict on darwin (Ebitengine has no window
+  icon there): `Run` returns `*window.UnsupportedError`. `Check` cannot see a desktop that ignores
+  the icon (GNOME): the window opens without it. `Close` inside `Run` makes the next `Update`
+  return `ebiten.Termination`, which `RunGame` turns into nil, after the host's own `Update`; a
+  host error comes out of `Run`. Phases `new`, `running`, `closing`, `ran`, `closed`: `Run` works
+  once and only from `new` (a failed `Check` leaves it `new`); `Close` goes `new` to `closed`,
+  `running` to `closing` and is a no-op elsewhere.
+
+| collection | access | chosen | rejected | revisit when |
+|---|---|---|---|---|
+| `featuresByOS` | read once in `Run`, by `runtime.GOOS` | map of GOOS to features; a missing GOOS has none | a switch: not a table | a feature that differs by more than the OS |
+
+- **Skip-clear.** `Window.Run` turns off the clearing of the screen before each frame, so a frame the host
   does not draw (`Host.Draw` false) keeps the previous one. A program with its own `ebiten.Game`
   uses `Device.NewCanvas` and handles this itself.
 - **Conformance.** `TestMeasureAndMetricsMatchEbitenText` (`textconformance_test.go`, it needs the run loop, so xvfb) compares `render/text` with `text.Measure` within

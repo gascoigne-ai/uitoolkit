@@ -5,20 +5,11 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// Run runs host in a window until it returns an error or the window closes. It
-// draws with its own device and turns off ebiten's clearing of the screen
-// before each frame, so a frame the host does not draw keeps the previous one.
-// A nil options takes ebiten's defaults.
-//
-// A program with its own ebiten.Game uses Device.NewCanvas instead.
-func Run(host render.Host, options *ebiten.RunGameOptions) error {
-	ebiten.SetScreenClearedEveryFrame(false)
-	return ebiten.RunGameWithOptions(&game{host: host, screen: NewDevice().NewCanvas(nil)}, options)
-}
-
-// game is a render.Host as an ebiten.Game. screen is one canvas, pointed at
+// game is a render.Host as an ebiten.Game. A Close of its window ends the
+// run at the end of an Update. screen is one canvas, pointed at
 // the screen ebiten hands over in each frame.
 type game struct {
+	window *Window // nil when the game is not run by a Window
 	host   render.Host
 	screen *Canvas
 }
@@ -36,6 +27,9 @@ func (g *game) Update() error {
 		return err
 	}
 	ebiten.SetCursorShape(cursorShapes[g.host.Cursor()])
+	if g.window != nil && g.window.phase == phaseClosing {
+		return ebiten.Termination
+	}
 	return nil
 }
 

@@ -1,11 +1,9 @@
 package main
 
 import (
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
-	"github.com/gascoigne-ai/uitoolkit/render"
 	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 // renderers are the choices of the -renderer flag, in the order the errors
@@ -20,15 +18,16 @@ func openRenderer(name, wgpuLibrary string) (shell.Backend, error) {
 }
 
 func openEbiten(string) (shell.Backend, error) {
+	config := window.NewConfig(
+		window.Title(shell.WindowTitle),
+		window.Size(shell.WindowW, shell.WindowH),
+		window.Resizable(),
+	)
+	opened := ebitenrender.NewWindow(config)
 	return shell.Backend{
 		Device:    ebitenrender.NewDevice(),
 		ReadInput: ebitenrender.ReadInput,
-		Run: func(host render.Host) error {
-			ebiten.SetWindowSize(shell.WindowW, shell.WindowH)
-			ebiten.SetWindowTitle(shell.WindowTitle)
-			ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
-			return ebitenrender.Run(host, nil)
-		},
-		Close: func() {},
+		Run:       opened.Run,
+		Close:     opened.Close,
 	}, nil
 }

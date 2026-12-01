@@ -15,12 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
 	"github.com/gascoigne-ai/uitoolkit/render"
 	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window"
+	neutral "github.com/gascoigne-ai/uitoolkit/window"
 )
 
 const (
@@ -44,10 +43,10 @@ var userDirectories = []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_
 // players open a window of each renderer and play the script into it.
 var players = map[string]func(*player) error{
 	"ebiten": func(played *player) error {
-		ebiten.SetWindowSize(windowW, windowH)
-		ebiten.SetWindowTitle(title)
+		opened := ebitenrender.NewWindow(neutral.NewConfig(neutral.Title(title), neutral.Size(windowW, windowH)))
+		defer opened.Close()
 		played.readInput = ebitenrender.ReadInput
-		return ebitenrender.Run(played, nil)
+		return opened.Run(played)
 	},
 	"wgpu": func(played *player) error {
 		opened, err := window.New(window.Title(title), window.Size(windowW, windowH),

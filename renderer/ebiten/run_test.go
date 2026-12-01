@@ -18,6 +18,7 @@ type fakeHost struct {
 	updateErr     error
 	cursor        render.Cursor
 	draw          func(screen render.Canvas)
+	afterUpdate   func() error // run at the end of Update, when set
 }
 
 func (h *fakeHost) Layout(width, height int, scale float64) (int, int) {
@@ -27,6 +28,9 @@ func (h *fakeHost) Layout(width, height int, scale float64) (int, int) {
 
 func (h *fakeHost) Update() error {
 	h.updates++
+	if h.updateErr == nil && h.afterUpdate != nil {
+		return h.afterUpdate()
+	}
 	return h.updateErr
 }
 
