@@ -26,11 +26,6 @@ func decode(raw []byte) (happened Event, window uint64, ok bool) {
 		happened = Configure{Width: int32(word(offsetWidth)), Height: int32(word(offsetHeight))}
 	case mapNotify, unmapNotify:
 		happened = Map{Mapped: kind == mapNotify}
-	case mappingNotify:
-		if word(offsetMappingRequest) != mappingKeyboard {
-			return nil, 0, false
-		}
-		happened = keyboardRemapped{}
 	case destroyNotify:
 		happened = Destroy{}
 	case clientMessage:

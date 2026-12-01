@@ -20,15 +20,12 @@ const (
 	offsetKeycode = 84
 	offsetButton  = 84
 	// XFocusChangeEvent, XConfigureEvent and XClientMessageEvent.
-	offsetFocusMode     = 40
-	offsetWidth         = 56
-	offsetHeight        = 60
-	offsetMessageType   = 40
-	offsetMessageFormat = 48
-	offsetMessageData   = 56
-	// XMappingEvent.
-	offsetMappingRequest = 40
-
+	offsetFocusMode      = 40
+	offsetWidth          = 56
+	offsetHeight         = 60
+	offsetMessageType    = 40
+	offsetMessageFormat  = 48
+	offsetMessageData    = 56
 	offsetHintFlags      = 0
 	offsetHintMinWidth   = 24
 	offsetHintMinHeight  = 28
@@ -47,14 +44,6 @@ const (
 	mapNotify       = 19
 	configureNotify = 22
 	clientMessage   = 33
-	mappingNotify   = 34
-
-	mappingKeyboard = 1
-
-	// For XkbSelectEvents.
-	xkbUseCoreKbd            = 0x100
-	xkbNewKeyboardNotifyMask = 1 << 0
-	xkbMapNotifyMask         = 1 << 1
 
 	notifyNormal = 0
 

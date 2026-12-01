@@ -648,11 +648,10 @@ Ticks run in opening, shown and hidden; only shown draws.
 | typed characters | one slice, at most 4096 a tick | channel (one goroutine) | commits of over a few KiB a tick |
 | events of a turn | one slice, reused | channel | a platform delivering on another thread |
 | X keycodes, press times | arrays of 256 | maps | a server that is not evdev's |
-| keysyms of the keyboard mapping (`x11.Keysyms`) | array of 256 pairs | a slice as Xlib gives it, any width | the other groups and levels are needed |
-| keys under the current mapping, built at each remap, read at each key event | array of 256 | looking the keysyms up at each key event | the build shows in a profile |
-| keysyms to keys, read only at a remap | maps (F1 to F24 an array) | a switch | looked up at each key event |
+| keys by platform code (`physicalKeys`: key, evdev code, macOS virtual key code), read once at start | slice of rows, filling the two arrays below | a map by key (a key has several codes: AltGr, Print and the keypad's point); a test-only table beside literal arrays (two sources of one fact) | a third platform with its own number of codes per key |
+| keys by X keycode (`x11Keys`), read at each key event | array of 256, built from `physicalKeys` | a map | a server that is not evdev's |
 | cursor glyphs, cursor handles | arrays by `render.Cursor` and by glyph | a map; a new cursor each change (leaks in the server) | a new `render.Cursor` |
-| macOS virtual keys | array of 128 | map | never |
+| macOS virtual keys (`cocoaKeys`), built from `physicalKeys` | array of 128 | map | never |
 | macOS cursors | array by `render.Cursor` of what AppKit calls them; the objects made, in a map by that, per window | a new object each change | a new `render.Cursor` |
 | the window of an Objective-C method | map by the object's address, under a mutex | a Go pointer in an ivar | never |
 | phase transitions | 2D array of enums | map of pairs | a sixth phase |
@@ -676,11 +675,11 @@ or a scale other than 1:
 - Buttons 4 to 7 are wheel steps (+y, -y, +x, -x). Within 100ms of the step before, a reversal at
   least 0.75 of its size, or a step 50 times it, is dropped.
 - A press an input method sends again (same keycode, no later time) is one press.
-- A keycode is a place on the keyboard (a fixed table of the evdev keycodes). One the table has no
-  key for takes the key of its first two keysyms in the server's keyboard mapping, the keypad one of
-  the second first: so 93 is F24 where xkeyboard-config binds it so. The mapping is read before the
-  first key and before the first key after each MappingNotify. The connection subscribes to the XKB
-  keyboard changes, without which the notice did not come for a keycode that had no keysym.
+- A keycode is a place on the keyboard: one static table (`physicalKeys`, with the macOS codes of
+  the same keys) gives the key of each, and the keyboard mapping of the server is not read. A
+  keycode with no row is no key, whatever keysym the server binds there: 93 is F24 under
+  xkeyboard-config 2.49 in Ebitengine and no key here (`TestAKeycodeWithNoRowIsNoKey`). Typed text
+  still comes from the input method or the keysym of the press.
 - If the C locale is in force when Xlib is loaded, `LC_CTYPE` is set from the environment, for the
   process: without it a dead key composes only Latin-1 (acute then c gives ç, not ć).
 
@@ -714,8 +713,7 @@ program that uses Xlib itself gets them too, and one of its connections without 
 still ends the process when it is lost.
 
 **Tests.** The core and the decoding of events recorded from Xvfb
-(`internal/x11/testdata/xevents.txt`), of keyboard mappings recorded from Xvfb with
-xkeyboard-config 2.49 (`keysyms-*.txt`, `TestRecordKeysyms`, `FuzzKeysymsOf`) and of its `xkbcomp` keycodes run everywhere.
+(`internal/x11/testdata/xevents.txt`), and of its `xkbcomp` keycodes run everywhere.
 `internal/x11/testdata/x11-layout.c` holds the offsets to the headers (`make x11-layout`, Linux;
 CI fails when the table changes). The live tests open windows on `DISPLAY` (Xvfb, with no window
 manager) and drive them through `internal/x11test` (XTEST, `libXtst.so.6`); they skip without the

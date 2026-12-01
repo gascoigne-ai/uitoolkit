@@ -153,6 +153,15 @@ func recordOf(t *testing.T, renderer string) record {
 	return seen
 }
 
+// knownDifferences are the steps where the wgpu window is meant to differ from
+// Ebitengine, by the step's name.
+var knownDifferences = map[string]string{
+	// A key is a place on the keyboard (physicalKeys in the window package), not
+	// what the keyboard mapping of the server binds there: xkeyboard-config 2.49
+	// binds keycode 93 to F24, which Ebitengine reports and the window does not.
+	"keycode 93 goes down": "keycode 93 has no key in the window's static table",
+}
+
 // TestWindowInputMatchesEbiten plays one script of XTEST events into a window
 // of each renderer and holds what the two report to be the same: for every
 // step, all but the tick on which its events landed.
@@ -203,6 +212,10 @@ func TestWindowInputMatchesEbiten(t *testing.T) {
 	for i, one := range steps {
 		want, have := summarize(lastBefore(reference.Steps, i), reference.Steps[i]), summarize(lastBefore(got.Steps, i), got.Steps[i])
 		if want == have {
+			continue
+		}
+		if reason, known := knownDifferences[one.name]; known {
+			t.Logf("step %q differs, as it is known to: %s", one.name, reason)
 			continue
 		}
 		if differing++; differing <= 40 {

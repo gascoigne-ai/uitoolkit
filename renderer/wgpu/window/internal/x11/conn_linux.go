@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"sync/atomic"
-	"unsafe"
 )
 
 // maxEventsPerDrain bounds one drain of the queue, so that a client that floods
@@ -35,9 +34,6 @@ type Conn struct {
 	// would leave one in the server each time.
 	cursors [CursorGlyphs]uint64
 	lost    atomic.Bool
-	// stale is whether the keyboard mapping has to be read, and sent as a Remap,
-	// before the next key.
-	stale bool
 	// toldLost is whether Events has reported the loss.
 	toldLost bool
 	// event and next hold the XEvent being read and the one peeked at. They are
@@ -57,7 +53,7 @@ func Connect() (*Conn, error) {
 	if display == 0 {
 		return nil, errNoDisplay
 	}
-	conn := &Conn{functions: functions, display: display, stale: true}
+	conn := &Conn{functions: functions, display: display}
 	if process.ioExit != 0 {
 		process.lost.Store(display, &conn.lost)
 		functions.setIOErrorExitHandler(display, process.ioExit, 0)
@@ -96,11 +92,6 @@ func (conn *Conn) Create(title string, width, height int, resizable bool) error 
 	var supported int32
 	functions.setDetectableAutoRepeat(conn.display, 1, &supported)
 	conn.detectable = supported != 0
-	// Without asking, a connection that speaks XKB is not told of every change of
-	// the keyboard mapping: none came for a keycode that had no keysym, after
-	// keys had been typed. Asked, the MappingNotify comes.
-	const keyboardChanges = xkbNewKeyboardNotifyMask | xkbMapNotifyMask
-	functions.xkbSelectEvents(conn.display, xkbUseCoreKbd, keyboardChanges, keyboardChanges)
 	conn.openInput(events)
 	// The server has the window before another connection, as the one of the
 	// Vulkan driver, is told of it.
@@ -205,7 +196,6 @@ func (conn *Conn) Events(into []Event) []Event {
 		}
 		into = conn.take(into)
 	}
-	into = conn.remap(into)
 	if conn.lost.Load() && !conn.toldLost {
 		conn.toldLost = true
 		into = append(into, Lost{})
@@ -218,12 +208,6 @@ func (conn *Conn) take(into []Event) []Event {
 	// Read before the filter: some input methods clear the keycode.
 	happened, window, ok := decode(conn.event[:])
 	filtered := conn.ic != 0 && conn.functions.filterEvent(&conn.event[0], 0) != 0
-	// A MappingNotify is for every client and names no window. The mapping is
-	// read once for a burst of them.
-	if _, remapped := happened.(keyboardRemapped); ok && remapped {
-		conn.stale = true
-		return into
-	}
 	if !ok || window != conn.window {
 		return into
 	}
@@ -235,7 +219,7 @@ func (conn *Conn) take(into []Event) []Event {
 		if !event.Down && !conn.detectable && conn.repeats(event) {
 			return into
 		}
-		return append(conn.remap(into), event)
+		return append(into, event)
 	case Focus:
 		conn.focusInput(event)
 	case ClientMessage:
@@ -244,41 +228,6 @@ func (conn *Conn) take(into []Event) []Event {
 		}
 	}
 	return append(into, happened)
-}
-
-// remap appends the keyboard mapping if it has to be read. When the server
-// gives none, the one sent last stays.
-func (conn *Conn) remap(into []Event) []Event {
-	if !conn.stale || conn.lost.Load() {
-		return into
-	}
-	conn.stale = false
-	keysyms, ok := conn.keysyms()
-	if !ok {
-		return into
-	}
-	return append(into, Remap{Keysyms: &keysyms})
-}
-
-func (conn *Conn) keysyms() (Keysyms, bool) {
-	functions := conn.functions
-	var first, last, perKeycode int32
-	functions.displayKeycodes(conn.display, &first, &last)
-	// A keycode has 8 bits.
-	if first < 8 || last < first || last > 255 {
-		return Keysyms{}, false
-	}
-	count := last - first + 1
-	data := functions.getKeyboardMapping(conn.display, uint8(first), count, &perKeycode)
-	if data == nil {
-		return Keysyms{}, false
-	}
-	defer functions.free(data)
-	// The protocol gives the keysyms of a keycode 8 bits.
-	if perKeycode < 1 || perKeycode > 255 {
-		return Keysyms{}, false
-	}
-	return keysymsOf(int(first), int(perKeycode), unsafe.Slice(data, int(count*perKeycode)))
 }
 
 // typed is what the key press in conn.event types.

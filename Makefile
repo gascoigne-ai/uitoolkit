@@ -1,5 +1,11 @@
 .PHONY: check bench fuzz fmt-check vet test deps-check wgpu-native wgpu-layout wgpu-test x11-layout
 
+# The checks type through Xlib's own input method on a private X server. A
+# desktop's input method (XMODIFIERS=@im=fcitx with no server on that display)
+# and a Compose file of the user (XCOMPOSEFILE) leave dead keys and compose
+# dead, so the checks never see them.
+unexport XMODIFIERS XCOMPOSEFILE XCOMPOSECACHE
+
 # The pinned wgpu-native release (renderer/wgpu). `make wgpu-native` fetches it
 # into .cache, which git ignores.
 WGPU_PIN := renderer/wgpu/internal/webgpu/testdata/wgpu-native.pin
@@ -117,7 +123,6 @@ FUZZ_TARGETS = \
 	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask \
 	./renderer/wgpu/internal/glyphmask:FuzzGlyphMask \
 	./renderer/wgpu/window:FuzzParseXftDPI \
-	./renderer/wgpu/window/internal/x11:FuzzKeysymsOf \
 	./renderer/wgpu/window/internal/x11:FuzzDecode
 fuzz:
 	@for target in $(FUZZ_TARGETS); do \

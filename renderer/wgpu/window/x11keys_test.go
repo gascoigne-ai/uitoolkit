@@ -4,11 +4,9 @@ import (
 	"os"
 	"regexp"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window/internal/x11"
 )
 
 // xkbKeys is the key each XKB key name stands for, written from the names (they
@@ -117,79 +115,6 @@ func TestKeyTableNamesEveryPhysicalKeyOnce(t *testing.T) {
 	for key := render.KeyAlt; key <= render.KeyMax; key++ {
 		if got := keycodes[key]; len(got) != 0 {
 			t.Errorf("the aggregate %v has keycodes %v", key, got)
-		}
-	}
-}
-
-// recordedKeysyms reads a keyboard mapping recorded from a real server (package
-// x11, TestRecordKeysyms).
-func recordedKeysyms(t *testing.T, name string) *x11.Keysyms {
-	t.Helper()
-	data, err := os.ReadFile("internal/x11/testdata/" + name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var keysyms x11.Keysyms
-	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n")[1:] {
-		fields := strings.Fields(line)
-		code, err := strconv.Atoi(fields[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		for column := range keysyms[code] {
-			if keysyms[code][column], err = strconv.ParseUint(fields[column+1], 16, 64); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	return &keysyms
-}
-
-const newKeymap, unboundKeymap = "keysyms-xkeyboard-config-2.49.txt", "keysyms-93-unbound.txt"
-
-// With xkeyboard-config 2.49 keycode 93 gives F24 and Ebitengine reports it, by
-// its keysym. The fixed table had no row for 93, so the window reported no key.
-func TestKeysymsGiveTheKeysTheNamesLack(t *testing.T) {
-	for name, want := range map[string]render.Key{newKeymap: render.KeyF24, unboundKeymap: render.KeyUnknown} {
-		if got := x11KeysOf(recordedKeysyms(t, name))[93]; got != want {
-			t.Errorf("%s: keycode 93 is %v, want %v", name, got, want)
-		}
-	}
-}
-
-// 191 and 200 are FK13 and FK22, whose keysyms are XF86Tools and
-// XF86TouchpadOn: a key with a name keeps its key.
-func TestNamesWinOverKeysyms(t *testing.T) {
-	keys := x11KeysOf(recordedKeysyms(t, newKeymap))
-
-	for code, want := range x11Keys {
-		if want != render.KeyUnknown && keys[code] != want {
-			t.Errorf("keycode %d is %v, want %v", code, keys[code], want)
-		}
-	}
-}
-
-// The numbers are those of <X11/keysymdef.h>.
-func TestAKeysymNamesItsKey(t *testing.T) {
-	for _, test := range []struct {
-		primary, secondary uint64
-		want               render.Key
-	}{
-		{0xffd5, 0x1008ffa9, render.KeyF24}, {0xffbe, 0, render.KeyF1}, {0xff1b, 0, render.KeyEscape},
-		{0x61, 0x41, render.KeyA}, {0x31, 0x21, render.KeyDigit1}, {0x3c, 0x3e, render.KeyIntlBackslash},
-		{0x20, 0, render.KeySpace}, {0x2d, 0x5f, render.KeyMinus}, {0xfe03, 0, render.KeyAltRight},
-		{0xffeb, 0, render.KeyMetaLeft}, {0xff9e, 0xffb0, render.KeyNumpad0}, {0xff9e, 0, render.KeyNumpad0},
-		{0xff95, 0xffb7, render.KeyNumpad7}, {0xffae, 0xffae, render.KeyNumpadDecimal},
-		{0xff9f, 0xffac, render.KeyNumpadDecimal}, {0xffaf, 0, render.KeyNumpadDivide},
-		{0xff8d, 0, render.KeyNumpadEnter}, {0xff61, 0, render.KeyPrintScreen}, {0xff67, 0, render.KeyContextMenu},
-		{0, 0, render.KeyUnknown}, {0x1008ff81, 0, render.KeyUnknown}, {0xffd6, 0, render.KeyUnknown},
-	} {
-		var keysyms x11.Keysyms
-		// Keycode 8 has no name.
-		keysyms[8] = [2]uint64{test.primary, test.secondary}
-
-		if got := x11KeysOf(&keysyms)[8]; got != test.want {
-			t.Errorf("keysyms %x and %x: %v, want %v", test.primary, test.secondary, got, test.want)
 		}
 	}
 }

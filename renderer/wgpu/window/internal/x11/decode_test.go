@@ -57,10 +57,8 @@ func TestDecodeRecordedXEvents(t *testing.T) {
 		"ButtonRelease":   Button{Button: 1},
 		"ConfigureNotify": Configure{Width: 400, Height: 300},
 		"ClientMessage":   ClientMessage{Type: recordedProtocols, Data: recordedDelete},
-		// Recorded after a second connection rebound keycode 8.
-		"MappingNotify": keyboardRemapped{},
-		"UnmapNotify":   Map{},
-		"DestroyNotify": Destroy{},
+		"UnmapNotify":     Map{},
+		"DestroyNotify":   Destroy{},
 	}
 	if len(events) != len(want) {
 		t.Errorf("%d events recorded, %d expected", len(events), len(want))
@@ -70,9 +68,6 @@ func TestDecodeRecordedXEvents(t *testing.T) {
 			got, window, ok := decode(events[name])
 
 			wantWindow := uint64(recordedWindow)
-			if name == "MappingNotify" { // It is for every client and names no window.
-				wantWindow = 0
-			}
 			if !ok || window != wantWindow || got != wanted {
 				t.Errorf("decoded %#v of window %d (%v), want %#v of window %d", got, window, ok, wanted, wantWindow)
 			}
@@ -82,16 +77,6 @@ func TestDecodeRecordedXEvents(t *testing.T) {
 
 // The state of a key is the modifiers before it: no recorded event has one held,
 // so a recorded press is given the bits.
-func TestDecodeReadsAKeyboardRemap(t *testing.T) {
-	raw := recorded(t)["MappingNotify"]
-
-	got, _, ok := decode(raw)
-
-	if !ok || got != (keyboardRemapped{}) {
-		t.Errorf("decoded %#v, ok %v", got, ok)
-	}
-}
-
 func TestDecodeReadsTheModifiers(t *testing.T) {
 	raw := recorded(t)["KeyPress"]
 	binary.LittleEndian.PutUint32(raw[offsetState:], ControlMask|Mod1Mask)

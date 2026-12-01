@@ -18,8 +18,6 @@ KeyRelease 3
 KeyReleaseMask 2
 LC_CTYPE 0
 MapNotify 19
-MappingKeyboard 1
-MappingNotify 34
 Mod1Mask 8
 NotifyGrab 1
 NotifyNormal 0
@@ -59,16 +57,12 @@ XKeyEvent.state 80
 XKeyEvent.time 56
 XLookupBoth 4
 XLookupChars 2
-XMappingEvent.request 40
 XSetWindowAttributes.event_mask 72
 XSizeHints.flags 0
 XSizeHints.max_height 36
 XSizeHints.max_width 32
 XSizeHints.min_height 28
 XSizeHints.min_width 24
-XkbMapNotifyMask 2
-XkbNewKeyboardNotifyMask 1
-XkbUseCoreKbd 256
 sizeof.XEvent 192
 sizeof.XIMCallback 16
 sizeof.XSetWindowAttributes 112

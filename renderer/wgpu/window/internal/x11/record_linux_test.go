@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unsafe"
 
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window/internal/x11test"
 )
@@ -22,8 +21,7 @@ const recordVariable = "UITOOLKIT_X11_RECORD"
 var recordedNames = map[byte]string{
 	keyPress: "KeyPress", keyRelease: "KeyRelease", buttonPress: "ButtonPress", buttonRelease: "ButtonRelease",
 	focusIn: "FocusIn", focusOut: "FocusOut", destroyNotify: "DestroyNotify", unmapNotify: "UnmapNotify",
-	mappingNotify: "MappingNotify",
-	mapNotify:     "MapNotify", configureNotify: "ConfigureNotify", clientMessage: "ClientMessage",
+	mapNotify: "MapNotify", configureNotify: "ConfigureNotify", clientMessage: "ClientMessage",
 }
 
 // TestRecordXEvents makes the fixture of TestDecodeRecordedXEvents: it opens a
@@ -74,9 +72,6 @@ func TestRecordXEvents(t *testing.T) {
 	step(func() { server.Button(1, false) })
 	step(func() { server.Resize(window, 400, 300) })
 	step(func() { server.AskToClose(window) })
-	// Keycode 8 has no key on an evdev server.
-	step(func() { server.Bind(8, 0xffd5) })
-	step(func() { server.Bind(8, 0) })
 	step(func() { server.Unfocus() })
 	step(func() { server.Unmap(window) })
 	step(func() { server.Destroy(window) })
@@ -87,49 +82,6 @@ func TestRecordXEvents(t *testing.T) {
 	}
 	header := fmt.Sprintf("# window %d WM_DELETE_WINDOW %d WM_PROTOCOLS %d\n", window, deleteWindow, protocols)
 	if err := os.WriteFile(path, []byte(header+strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// recordKeysymsVariable names a file TestRecordKeysyms writes the keyboard
-// mapping of a real server to.
-const recordKeysymsVariable = "UITOOLKIT_X11_RECORD_KEYSYMS"
-
-// TestRecordKeysyms makes the fixtures of the keyboard mapping: the first
-// keycode, the keysyms per keycode, and a line per keycode, as
-// XGetKeyboardMapping gave them. The mapping is the server's own, so run it on
-// an Xvfb that nothing has rebound:
-//
-//	UITOOLKIT_X11_RECORD_KEYSYMS=$PWD/testdata/<name>.txt xvfb-run -a go test -run RecordKeysyms
-func TestRecordKeysyms(t *testing.T) {
-	path := os.Getenv(recordKeysymsVariable)
-	if path == "" {
-		t.Skip(recordKeysymsVariable + " names no file to record into")
-	}
-	conn, err := Connect()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Close()
-	var first, last, width int32
-	conn.functions.displayKeycodes(conn.display, &first, &last)
-	count := last - first + 1
-	data := conn.functions.getKeyboardMapping(conn.display, uint8(first), count, &width)
-	if data == nil {
-		t.Fatal("XGetKeyboardMapping gave nothing")
-	}
-	defer conn.functions.free(data)
-	values := unsafe.Slice(data, int(count*width))
-	var written strings.Builder
-	fmt.Fprintf(&written, "first %d width %d\n", first, width)
-	for i := range int(count) {
-		fmt.Fprintf(&written, "%d", int(first)+i)
-		for _, keysym := range values[i*int(width) : (i+1)*int(width)] {
-			fmt.Fprintf(&written, " %x", keysym)
-		}
-		written.WriteByte('\n')
-	}
-	if err := os.WriteFile(path, []byte(written.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

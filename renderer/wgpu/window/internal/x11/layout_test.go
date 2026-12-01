@@ -26,10 +26,8 @@ func layout() map[string]int {
 		"ButtonRelease": buttonRelease, "FocusIn": focusIn, "FocusOut": focusOut,
 		"DestroyNotify": destroyNotify, "UnmapNotify": unmapNotify, "MapNotify": mapNotify,
 		"ConfigureNotify": configureNotify, "ClientMessage": clientMessage,
-		"MappingNotify": mappingNotify, "MappingKeyboard": mappingKeyboard,
-		"XkbUseCoreKbd": xkbUseCoreKbd, "XkbNewKeyboardNotifyMask": xkbNewKeyboardNotifyMask,
-		"XkbMapNotifyMask":      xkbMapNotifyMask,
-		"XMappingEvent.request": offsetMappingRequest, "NotifyNormal": notifyNormal,
+		"NotifyNormal": notifyNormal,
+
 		"NotifyGrab": NotifyGrab, "NotifyUngrab": NotifyUngrab, "ShiftMask": ShiftMask,
 		"ControlMask": ControlMask, "Mod1Mask": Mod1Mask, "KeyPressMask": keyPressMask,
 		"KeyReleaseMask": keyReleaseMask, "ButtonPressMask": buttonPressMask,

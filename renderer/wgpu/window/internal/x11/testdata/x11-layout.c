@@ -37,7 +37,6 @@ int main(void) {
 	OFFSET(XClientMessageEvent, message_type);
 	OFFSET(XClientMessageEvent, format);
 	OFFSET(XClientMessageEvent, data);
-	OFFSET(XMappingEvent, request);
 	OFFSET(XSizeHints, flags);
 	OFFSET(XSizeHints, min_width);
 	OFFSET(XSizeHints, min_height);
@@ -56,11 +55,6 @@ int main(void) {
 	VALUE(MapNotify);
 	VALUE(ConfigureNotify);
 	VALUE(ClientMessage);
-	VALUE(MappingNotify);
-	VALUE(MappingKeyboard);
-	VALUE(XkbUseCoreKbd);
-	VALUE(XkbNewKeyboardNotifyMask);
-	VALUE(XkbMapNotifyMask);
 	VALUE(NotifyNormal);
 	VALUE(NotifyGrab);
 	VALUE(NotifyUngrab);

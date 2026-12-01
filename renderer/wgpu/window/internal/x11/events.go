@@ -67,25 +67,15 @@ type ClientMessage struct {
 	Data uint64
 }
 
-// Remap is the keyboard mapping as it is now. It comes before the first key,
-// and again before the first key after the server changed the mapping.
-type Remap struct{ Keysyms *Keysyms }
-
-// keyboardRemapped is a MappingNotify of the keyboard. It stays in the
-// package: Conn answers it with a Remap.
-type keyboardRemapped struct{}
-
 // Lost is the connection to the server being gone. Xlib reports it through a
 // handler and not as an event.
 type Lost struct{}
 
-func (Key) x11Event()              {}
-func (Button) x11Event()           {}
-func (Focus) x11Event()            {}
-func (Configure) x11Event()        {}
-func (Map) x11Event()              {}
-func (Destroy) x11Event()          {}
-func (ClientMessage) x11Event()    {}
-func (Lost) x11Event()             {}
-func (keyboardRemapped) x11Event() {}
-func (Remap) x11Event()            {}
+func (Key) x11Event()           {}
+func (Button) x11Event()        {}
+func (Focus) x11Event()         {}
+func (Configure) x11Event()     {}
+func (Map) x11Event()           {}
+func (Destroy) x11Event()       {}
+func (ClientMessage) x11Event() {}
+func (Lost) x11Event()          {}
