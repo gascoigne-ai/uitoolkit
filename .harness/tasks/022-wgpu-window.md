@@ -33,7 +33,7 @@ Goal: Window and surface without CGO: start with X11 (works under XWayland); sta
 - Step 3 was committed and pushed on the user's request (2026-11-30) before the manual check was reported. Known from it: the demo ran on the user's Mac and exited 0. No checklist item is confirmed, and the comparison of ticks during a drag or an open menu is open: both are done with the step 4 showcase, before its commit.
 
 ## Decisions (user, 2026-12-01)
-- Task 017 adds a neutral `window` package; task 019 makes this window implement it. This task finishes first.
+- Task 017 adds a neutral `window` package; task 019 makes this window implement it. This task moved to the end of the queue (user, 2026-12-02: renamed from 016; its steps 2 to 4 need the user), so 017 to 021 no longer wait for it.
 
 ## Model
 Model: window state machine is a table of events to transitions.

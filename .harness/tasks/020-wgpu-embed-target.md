@@ -3,7 +3,6 @@ kind: feature
 commit: feat(wgpu): embed into a sub-rectangle or a texture
 scope: renderer/wgpu/*.go,renderer/wgpu/*_test.go,examples/wgpu-embed/**,.harness/architecture/toolkit.md
 not_before: 2026-12-01
-depends_on: 016-wgpu-window
 
 # wgpu embedding: sub-rectangle and texture target
 
@@ -14,8 +13,7 @@ Goal: A host with its own render pipeline can place the UI where it wants. Today
 - Out of scope: drawing into the host's open render pass.
 - Only wgpu embeds; ebiten does not.
 
-## Open
-- Texture format (beyond RGBA8Unorm and BGRA8Unorm) and who owns the texture across frames.
+- Texture formats are RGBA8Unorm and BGRA8Unorm only; the host creates and owns the texture, the renderer draws into it between `Begin` and `End` (user, 2026-12-02).
 
 ## Model
 Model: a target is a sum of view-with-viewport and texture; the design settles ownership.

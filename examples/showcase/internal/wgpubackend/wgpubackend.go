@@ -23,7 +23,7 @@ func upTo(pixels int, worst uint8) rendertest.Tolerance {
 // which Ebitengine draws: the pixels beyond the noise floor and the worst step
 // of a channel. NOT YET APPROVED by the user: proposed from the measurement
 // below. They are on main because the user had the showcase merged before
-// approving them (task 016).
+// approving them (task 022).
 //
 // Measured by TestWgpuGolden of examples/showcase/wgpu (go test -v) with the
 // pinned wgpu-native v29.0.1.1 on 2026-11-30, as pixels beyond the noise floor

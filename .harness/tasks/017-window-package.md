@@ -3,7 +3,6 @@ kind: feature
 commit: feat(window): neutral window contract
 scope: window/**,CLAUDE.md,.harness/architecture/toolkit.md,.harness/layers.txt,.harness/overview.md
 not_before: 2026-12-01
-depends_on: 016-wgpu-window
 
 # A renderer-neutral window package
 
@@ -13,8 +12,7 @@ Goal: An application starts the same way on every renderer. Today ebiten has `Ru
 - A separate root package `window`, not part of `render`.
 - No type of a renderer or OS library appears in it.
 
-## Open
-- An option a platform cannot honor: an error from `Run` or a documented no-op per option. Ask the user before building.
+- An option a platform cannot honor makes `Run` return an error (user, 2026-12-02).
 
 ## Model
 Model: options are a closed set of values folded into one config struct; the design settles the rest.

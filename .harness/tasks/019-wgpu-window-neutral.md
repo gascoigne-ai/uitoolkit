@@ -3,7 +3,7 @@ kind: feature
 commit: feat(wgpu): window implements the neutral window contract
 scope: renderer/wgpu/window/**,examples/**,.harness/architecture/toolkit.md
 not_before: 2026-12-01
-depends_on: 017-window-package,016-wgpu-window
+depends_on: 017-window-package
 
 # wgpu window implements the neutral window
 
