@@ -15,6 +15,8 @@ Goal: A host with its own render pipeline can place the UI where it wants. Today
 
 - Texture formats are RGBA8Unorm and BGRA8Unorm only; the host creates and owns the texture, the renderer draws into it between `Begin` and `End` (user, 2026-12-02).
 
+- Texture target: replace (user, 2026-12-02). The pass clears the whole texture to transparent and composites the UI; a `TextureTarget` has no viewport. `ViewTarget` carries the optional `image.Rectangle` viewport (there is no `render.Rect`).
+
 ## Model
 Model: a target is a sum of view-with-viewport and texture; the design settles ownership.
 
