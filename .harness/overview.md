@@ -31,7 +31,7 @@ flowchart LR
 
 ## Direction
 
-No package of the root module imports Ebitengine: `core`, `view`, `widget`, `markup` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `renderer/ebiten`. The wgpu renderer (`renderer/wgpu`: own FFI, no CGO) draws all of `render.Canvas`, text included, and can be embedded in another wgpu program (`examples/wgpu-embed`). It opens a window of its own on X11 and on macOS. The queue in `tasks/` continues. Order and reasons are in the task files.
+No package of the root module imports Ebitengine: `core`, `view`, `widget`, `markup` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `renderer/ebiten`. The wgpu renderer (`renderer/wgpu`: own FFI, no CGO) draws all of `render.Canvas`, text included, and can be embedded in another wgpu program (`examples/wgpu-embed`). It opens a window of its own on X11 and on macOS. Tasks 017 to 021 add a neutral `window` package, a sub-rectangle and texture target for embedding, and typed handles in place of raw ones. The queue in `tasks/` continues. Order and reasons are in the task files.
 
 ## Where to change what
 
