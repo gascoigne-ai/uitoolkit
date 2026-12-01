@@ -40,7 +40,7 @@ jobs:
       - name: the Xlib layout table matches the system headers
         run: make x11-layout && git diff --exit-code renderer/wgpu/window/internal/x11/testdata/x11-layout.txt
       - name: make check
-        run: xvfb-run -a make check
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" make check
   wgpu-macos:
     name: native wgpu tests (macOS, Metal)
     runs-on: macos-latest
