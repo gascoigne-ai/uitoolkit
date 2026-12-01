@@ -12,6 +12,7 @@
 | `engine` | frame pacing, key bindings |
 | `desktop/*` | OS probes: display scale, key repeat, file chooser, system info, fonts |
 | `render`, `render/text`, `render/rendertest` | the renderer contract, a GPU-free font measurer, a recording fake and the golden suite every renderer passes |
+| `window` | the contract of a renderer's window: options (`Title`, `Size`, `MinSize`, `Resizable`, `Fullscreen`, `Icon`), `Config`, `Runner` |
 | `renderer/ebiten` | the Ebitengine renderer, its own module (package `ebitenrender`) |
 | `renderer/wgpu` | the wgpu renderer (package `wgpurender`), its own module, built without cgo: the bindings of wgpu-native (`internal/webgpu`), the rasterisers of paths (`internal/pathmask`) and glyphs (`internal/glyphmask`), a canvas that draws all of `render.Canvas`, text from a glyph atlas, and `window`, which runs a `render.Host` in an X11 or AppKit window of its own |
 | `examples` | the widget `showcase`, on either renderer (`showcase/wgpu` is the one with wgpu alone, without cgo), `wgpu-embed`, a wgpu program with the UI over its own drawing, and `wgpu-window`, a UI in a window of the wgpu renderer; their own module |
@@ -23,6 +24,7 @@ flowchart LR
   engine --> core
   theming --> core
   core --> render
+  window --> render
   view --> render
   ebiten["renderer/ebiten"] --> render
   wgpu["renderer/wgpu"] --> render
@@ -31,7 +33,7 @@ flowchart LR
 
 ## Direction
 
-No package of the root module imports Ebitengine: `core`, `view`, `widget`, `markup` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `renderer/ebiten`. The wgpu renderer (`renderer/wgpu`: own FFI, no CGO) draws all of `render.Canvas`, text included, and can be embedded in another wgpu program (`examples/wgpu-embed`). It opens a window of its own on X11 and on macOS. Tasks 017 to 021 add a neutral `window` package, a sub-rectangle and texture target for embedding, and typed handles in place of raw ones. The queue in `tasks/` continues. Order and reasons are in the task files.
+No package of the root module imports Ebitengine: `core`, `view`, `widget`, `markup` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `renderer/ebiten`. The wgpu renderer (`renderer/wgpu`: own FFI, no CGO) draws all of `render.Canvas`, text included, and can be embedded in another wgpu program (`examples/wgpu-embed`). It opens a window of its own on X11 and on macOS. The neutral `window` package (imports only `render`) holds the options and the `Runner` contract; tasks 018 and 019 make the renderers implement it. Tasks 020 and 021 add a sub-rectangle and texture target for embedding, and typed handles in place of raw ones. The queue in `tasks/` continues. Order and reasons are in the task files.
 
 ## Where to change what
 

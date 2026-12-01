@@ -36,6 +36,45 @@ Invariants:
   bounds it was drawn in. Its `Offscreen` panics on use after `Release`, but still answers
   `Bounds` and `Ops` so a test can read what was drawn. It holds no pixels.
 
+## window: the window contract
+
+`window` is what an application asks of a renderer's window and what a renderer runs: the options
+`Title`, `Size`, `MinSize`, `Resizable`, `Fullscreen` and `Icon`, the `Config` they fold into
+(`NewConfig`), `Feature`, `UnsupportedError` and `Runner`. It is separate from `render` because the
+toolkit never opens a window. It imports only `render` and the standard library, held by
+`TestWindowImportsOnlyRender` (there is no `layers.txt`; a repo-wide layer script is a later task).
+No type of a renderer or OS library appears in it. API rule 9 does not apply: templates build
+trees, not windows.
+
+Invariants:
+
+- **One source of defaults.** `NewConfig` is the only place: no title, 640x480, no minimum size, a
+  fixed size, a window, no icon. `Config` has unexported fields and getters; later option wins and a
+  flag cannot be turned off.
+- **Sizes are logical pixels**, before the device scale. With `Fullscreen`, `Size` is the size when
+  leaving full screen.
+- **Asked is computed.** `Config.Asked` lists the features set away from their default
+  (`Resizable`, `MinSize`, `Fullscreen`, `Icon`), in `Feature` order. `Title` and `Size` are not
+  features.
+- **An option a platform cannot honor is an error.** `Config.Check(platform, supported...)` first
+  refuses a size no window can have (plain error: a side of `Size` below 1, of `MinSize` below 0, or
+  a `MinSize` larger than `Size`), then returns `*UnsupportedError` (wraps `errors.ErrUnsupported`)
+  for the first asked feature not supported.
+- **Icon is the window's own.** A renderer that cannot show a title-bar or taskbar icon returns
+  `UnsupportedError` from `Run`. macOS has none; its Dock icon is `desktop.SetDockIcon`.
+- **Runner.** `Run(host)` runs once and calls `Check` before it shows anything; it returns nil when
+  the window is asked to close and an error when the host, window or surface fails. `Close`
+  releases everything, is safe twice and before or after `Run`, and ends a running `Run` with nil.
+  The runner is made and run on the main goroutine (macOS). A limit of one renderer (the wgpu
+  maximum side) is that renderer's error.
+
+| Collection | Access pattern | Structure | Rejected | Revisit when |
+|---|---|---|---|---|
+| options | folded once, in call order | variadic `[]Option` | a map by name (loses order, later-wins) | never needed more than a fold |
+| `Config.icon` | read whole by a renderer | `[]image.Image`, copied in and out | the caller's slice (aliasing) | an icon needs a size key |
+| `Asked` | read in a fixed order | `[]Feature` built on call, in `Feature` order | a stored set (a second source of truth) | features pass a dozen |
+| feature names | index by `Feature` | array table `featureNames` | a switch | never |
+
 ## render/rendertest: the golden suite
 
 `RunSuite(t, device, tolerance, opts...)` is the picture half of the contract: every renderer draws
