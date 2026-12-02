@@ -322,6 +322,8 @@ func FuzzGlyphs(f *testing.F) {
 	f.Add(gomono.TTF, "func main() {}\t\u00c5\u00e9", 13.333)
 	f.Add(goregular.TTF, "W", 65536.0)
 	f.Add(goregular.TTF[:len(goregular.TTF)/2], "a", 12.0)
+	// Composites 20 levels deep, 3 components each: go-text would expand it 3^20 times.
+	f.Add(text.HostileFont(20, 3, text.LeafMissing), "A", 16.0)
 	f.Fuzz(func(t *testing.T, data []byte, content string, size float64) {
 		source, err := text.NewFontSource(data)
 		if err != nil {

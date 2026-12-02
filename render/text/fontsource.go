@@ -46,6 +46,10 @@ type FontSource struct {
 	upem    float64
 	ascent  float64
 	descent float64
+	// overBudget is the glyphs of the glyf table whose expansion costs more
+	// than maxOutlineWork. Built once in NewFontSource, never changed; nil
+	// when there is none, which is nearly always.
+	overBudget map[font.GID]struct{}
 
 	// mutex guards everything below; the shaper, the segmenter and the
 	// buffers keep state between calls.
@@ -82,6 +86,7 @@ func NewFontSource(data []byte) (source *FontSource, err error) {
 		return nil, fmt.Errorf("parse font: units per em is 0")
 	}
 	source = &FontSource{face: face, upem: float64(face.Upem())}
+	source.overBudget = outlineWork(loadGlyf(loader))
 	if extents, ok := face.FontHExtents(); ok {
 		source.ascent = float64(extents.Ascender)
 		source.descent = float64(-extents.Descender)

@@ -142,7 +142,15 @@ go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.
 - **Source.** `NewFontSource(data)` parses one font file; a collection or corrupt data is an error,
   never a panic (`FuzzNewFontSource`). Ascent and descent come from the horizontal extents.
 - **Hostile fonts.** A file that parses can still make go-text panic later: `Measure` then gives 0,
-  and `AppendGlyphs` and `AppendOutline` append nothing (`FuzzGlyphs`).
+  and `AppendGlyphs` and `AppendOutline` append nothing (`FuzzGlyphs`). A composite `glyf` glyph
+  is expanded by go-text once for each component at each of 21 levels and blocks only a loop on
+  the current path, so F components over 20 levels cost F^20 calls before the cap on segments can
+  look (`TestExplodingCompositeOutlineIsAnsweredInBoundedTime`). `NewFontSource` therefore
+  estimates the work of each glyph from the `glyf` table (`outlineCosts`, with the same table
+  go-text loads) and `AppendOutline` gives nothing for a glyph over `maxOutlineWork` (2^18: a
+  visit of a glyph or a component reference, or a point, is one unit; real composites visit under
+  100 glyphs). The estimate is an upper bound that does not stop at a loop, so a glyph that
+  refers to itself may be refused; `FuzzOutlineWork` holds it to go-text's real output.
 - **Measure.** The widest line, lines split at `\n \v \f \r`, NEL, LS and PS (CRLF is one break).
   Widths are summed in 26.6 fixed point at a size truncated to 1/64 px, as Ebitengine's `text/v2`
   does, and bidi runs are not reordered, which cannot change a width.
@@ -169,14 +177,20 @@ go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.
   `OutlineSegment` keeps quadratic curves, which `render.Segment` has none of, because raising one to
   a cubic changes its flattening. Past 65536 segments, with a point that is not finite or with a
   number above 16 bits (go-text would wrap it) nothing is appended. The cap bounds what is
-  returned, not go-text's own work: it expands the components of a composite `glyf` glyph, and the
-  subroutines of a CFF one, before the length is known.
+  returned, not go-text's own work, which comes first. For a `glyf` glyph that work is bounded by
+  a budget (`maxOutlineWork`, below). The subroutines of a CFF glyph are not bounded yet: a font
+  can make go-text spend exponential time there (follow-up task 014x-cff-subroutine-bound).
 - **Plain outlines only.** There is no fallback font. A color (COLR), bitmap or SVG glyph has the
   box and outline of its plain glyph, which may be empty, while `text/v2` draws it in color (a COLR
   glyph in the union of its layers' boxes). In a font with bitmap strikes the box is a strike's, and
   `text/v2` also picks a strike by the size, which `render/text` does not: the two may differ there,
   and the mask may not hold the outline. No test font has these tables.
 - **Concurrency.** One mutex guards the shaper, segmenter, buffers and go-text's extents cache.
+- **Glyphs over the budget.** `FontSource.overBudget`:
+
+  | collection | access | structure | rejected | revisit when |
+  |---|---|---|---|---|
+  | `overBudget`, the glyphs of the `glyf` table whose expansion costs over `maxOutlineWork` | built once in `NewFontSource`, never changed; one lookup for each `AppendOutline`; almost always empty | `map[font.GID]struct{}`, nil when empty (a lookup in a nil map costs nothing) | a `[]bool` of nGlyphs (65 KB a font for a set that is empty in every real font); the cost of every glyph kept (read once, so not kept); costs of one level only (an upper bound needs all 21); lazy on the first outline (a lock and a branch for each call, to save about 0.2 ms at load) | a font that loads in a time that matters (`BenchmarkNewFontSource`: about 0.4 ms against 0.2 ms before, Go Regular), or a table over 65535 glyphs |
 
 ## renderer/ebiten: the Ebitengine renderer (own module)
 

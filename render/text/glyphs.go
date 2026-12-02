@@ -321,8 +321,9 @@ func glyphBox(extents font.GlyphExtents, scale float32) (fixed.Rectangle26_6, bo
 //
 // Nothing is appended for a glyph without an outline, for a number the font has
 // no glyph for, for a size that is not a positive finite number, for an outline
-// of more than 65536 segments or with a point that is not finite, and for a
-// font that makes the parser panic.
+// of more than 65536 segments or with a point that is not finite, for a
+// composite glyph that would take go-text more than a work budget to expand
+// (see maxOutlineWork), and for a font that makes the parser panic.
 func (f *FontSource) AppendOutline(dst []OutlineSegment, id GlyphID, size float64) (outline []OutlineSegment) {
 	// go-text numbers glyphs in 16 bits: a larger number would wrap.
 	if !validSize(size) || id > math.MaxUint16 {
@@ -336,6 +337,9 @@ func (f *FontSource) AppendOutline(dst []OutlineSegment, id GlyphID, size float6
 			outline = dst
 		}
 	}()
+	if _, over := f.overBudget[font.GID(id)]; over {
+		return dst
+	}
 	data, ok := f.face.GlyphDataOutline(font.GID(id))
 	if !ok {
 		return dst

@@ -120,6 +120,7 @@ FUZZ_TARGETS = \
 	./desktop/keyrepeat:FuzzParseWindows \
 	./render/text:FuzzNewFontSource \
 	./render/text:FuzzGlyphs \
+	./render/text:FuzzOutlineWork \
 	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask \
 	./renderer/wgpu/internal/glyphmask:FuzzGlyphMask \
 	./renderer/wgpu/window:FuzzParseXftDPI \
