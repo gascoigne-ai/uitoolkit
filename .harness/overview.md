@@ -4,6 +4,8 @@
 
 ## Layout
 
+The tree for readers, with a dependency diagram, is `docs/layout.md`; this section is the agent's view of the same layout.
+
 Two tiers. The top of the repo is what an app reads and imports: `README.md`, `docs/`, `examples/` and the API packages below. Everything an app does not import directly is behind a name that says so:
 
 - `internal/` (`text`, `rendertest`): shaping and the golden suite, for the renderers and the tests of this repo. Go keeps them from apps.

@@ -105,7 +105,7 @@ limit for each shot.
   in CI's image under Xvfb and Mesa; other machines, macOS included, do not match, and no test skips.
   A golden is opaque, so it reads back from its PNG byte for byte.
 - **Regeneration.** In that environment, from the root: `xvfb-run -a go test -race
-  ./backend/ebiten/... -update`, then look at every changed PNG. The goldens are embedded when the
+  ./backend/ebiten -update`, then look at every changed PNG. The goldens are embedded when the
   test binary is built, so the next run sees them. `WriteGoldens` refuses a tolerance, a picture that
   is not opaque and one that shows only the backdrop.
 - **Atlas placement.** One run of the suite is exact, alone, with the package's other tests and in a
@@ -197,11 +197,13 @@ go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.
 `backend/ebiten` is the module `github.com/gascoigne-ai/uitoolkit/backend/ebiten`; its package is named
 `ebitenrender` (a package named `ebiten` would clash with `hajimehoshi/ebiten/v2` in every caller). It
 implements `render` over Ebitengine (`vector`, `text/v2`). Of the toolkit it imports only `render` and `window`
-(`TestEbitenRenderImportsOnlyRenderWindowAndEbiten`, non-test files). `ReadInput` reports
+(`TestModuleImportsFollowThePerDirectoryTable`, a table per directory, tests included). The public package keeps every exported
+type; the machinery sits in `internal/draw` (shape, path and image drawing, the corner-mask cache) and `internal/loop`
+(the frame meter, the key tables), which import only `render` and Ebitengine. `ReadInput` reports
 the tick as a `render.InputState` and drops a key with no render name; what it means is `core`'s.
 
 - **Masks.** Rounded fills and outlines are quarters of cached anti-aliased corner masks, in one
-  `DrawTriangles`. A `Device` owns the cache (64 entries, dropped whole when full). It is keyed in
+  `DrawTriangles`. The cache lives in `internal/draw`; a `Device` owns it (64 entries, dropped whole when full). It is keyed in
   device pixels, so a change of scale or theme leaves it valid and drops nothing.
 - **Faces.** A `FontSource` keeps the `text/v2` face of each size (16, then dropped whole), so
   measuring and drawing text allocate no face a call (`alloc_test.go`).
@@ -268,14 +270,16 @@ of its own on X11 and macOS ([the window](#the-window-package-wgpuwindow)). What
 
 | directory | may import |
 |---|---|
-| the root package | `internal/install`, `internal/webgpu`, `internal/pathmask`, `internal/glyphmask`, `render`, `internal/text`, `golang.org/x/image/math/fixed` (its tests also `internal/rendertest`, `internal/webgputest`, Go Mono) |
+| the root package (the public API: `Device` forwards to `internal/draw`) | `internal/install`, `internal/draw`, `internal/webgpu`, `render`, `internal/text` (its tests also `internal/rendertest`) |
+| `internal/draw` (the machinery: plan, frame, atlas, pipelines, paths, `gpu` port) | `internal/install`, `internal/webgpu`, `internal/pathmask`, `internal/glyphmask`, `render`, `internal/text`, `golang.org/x/image/math/fixed` (its tests also `internal/rendertest`, `internal/webgputest`, Go Mono) |
 | `internal/glyphmask` | `internal/text`, `golang.org/x/image/math/fixed`, `golang.org/x/image/vector` (its tests also Go Mono and Go Regular) |
 | `internal/install` | the standard library only (the pin file is embedded) |
 | `internal/install/cmd/fetch` | the standard library and `internal/install` |
 | `internal/pathmask` | `render`, `golang.org/x/image/vector` |
 | `internal/webgpu` | purego (its tests also `purego/objc`) |
 | `internal/webgputest` | `internal/webgpu` |
-| `window` | `render`, the toolkit's `window`, the root package, `internal/install`, `internal/webgpu`, `window/internal/x11`, `window/internal/cocoa` (its tests also `internal/webgputest`, `window/internal/x11test`, `window/internal/cocoatest`) |
+| `window` (the public API: `Window` forwards to `window/internal/host`) | `render`, the toolkit's `window`, the root package, `internal/webgpu`, `window/internal/host` |
+| `window/internal/host` (the loop, surface, input and platform code) | `render`, the toolkit's `window`, the root package, `internal/install`, `internal/webgpu`, `window/internal/x11`, `window/internal/cocoa` (its tests also `internal/webgputest`, `window/internal/x11test`, `window/internal/cocoatest`) |
 | `window/internal/x11` | purego (its tests also `window/internal/x11test`) |
 | `window/internal/x11test` | purego |
 | `window/internal/cocoa` | purego, `purego/objc` (its tests also `window/internal/cocoatest`) |
@@ -332,7 +336,7 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
   The loss of a host's device is reported to the host's handler: the host calls `Release` and makes
   another `Device`. The pinned release was never seen to report a loss, so only the fake port tries
   this.
-- **Boundary.** `gpu` (`gpu.go`) is the port to wgpu-native; `gpu_webgpu.go` is its adapter. The
+- **Boundary.** `gpu` (`internal/draw/gpu.go`) is the port to wgpu-native; `internal/draw/gpu_webgpu.go` is its adapter. The
   tests have two more implementations: a recording fake for the frame, and `model_test.go`, which
   shades the instances in Go (it has no encoder of a host).
 
@@ -359,7 +363,7 @@ The UI layer is one field of the `Device`, not a collection.
 
 ### Embedding
 
-`embed.go` is the exported API, for a program that draws with wgpu-native itself.
+`embed.go` is the exported API (its machinery is `internal/draw/embed.go`), for a program that draws with wgpu-native itself.
 `NewDevice(device, queue, format, LibraryPath(path))` takes the host's handles (`NativeDevice`, `NativeQueue`, made with `NewNative`) and a `Format`, `Resize(width,
 height)` the size of its UI, 1 to 8192 a side, and each frame `Begin(encoder, onto)` returns the
 canvas of the UI and `End(drew)` encodes the frame into the host's encoder. The host finishes,
@@ -729,7 +733,7 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
 
 ### The window: package `wgpuwindow`
 
-`backend/wgpu/window` (package `wgpuwindow`) runs a `render.Host` in a window of its own, without cgo. It is a
+`backend/wgpu/window` (package `wgpuwindow`) runs a `render.Host` in a window of its own, without cgo. Its loop, surface, input and platform code are in `window/internal/host`; the package keeps the exported `Window`, `Adapter` and options and forwards to it. It is a
 `window.Runner` (`var _ window.Runner`). `New(config window.Config, opts ...Option)` takes the window the
 application asks for (title, size in logical pixels, minimum size, `Resizable`); the `Option`s left are
 `LibraryPath`, `NoDownload` (no download of wgpu-native; see the install above) and the capture of the tests.

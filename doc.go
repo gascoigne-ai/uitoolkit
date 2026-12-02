@@ -1,5 +1,5 @@
-// Package uitoolkit is the GPU-drawn UI toolkit the workshop is built
-// on. It knows nothing about requests, protocols or collections.
+// Package uitoolkit is a GPU-drawn UI toolkit. It knows nothing about
+// requests, protocols or collections.
 //
 // Start at view: it is where views are written (see its package doc). Drop
 // down to core for the fundamentals it draws with, use markup to write a
@@ -13,12 +13,12 @@
 //   - view: the framework: a Go-native view DSL (Row, Col, Stack...) that
 //     lays out, updates and draws a tree of elements, and the extension
 //     point (Behavior, Custom) a component uses to be an element.
-//   - engine: frame pacing and input helpers for Ebitengine games.
+//   - engine: frame pacing and key bindings, for any renderer.
 //   - widget: every component built on view: buttons, rows, tabs, menus,
 //     dialogs, toasts, scrolling, tables, sliders, icons, tooltips and the
 //     text inputs (field, area, code view). It depends on core and view.
 //   - markup: HTML-style templates that build the same view trees.
-//   - desktop: what the OS offers a window that Ebitengine does not: the
+//   - desktop: what the OS offers a window that a renderer does not: the
 //     Dock icon, the display scale, the key repeat timing, the system
 //     file chooser, the system report and the installed fonts, per OS.
 //   - theming: everything that makes a core.Theme: the JSON theme files, the
