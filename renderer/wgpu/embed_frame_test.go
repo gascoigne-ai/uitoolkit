@@ -12,9 +12,14 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 )
 
-const (
-	hostEncoder = NativeEncoder(1 << 21)
-	hostView    = NativeView(1 << 22)
+var (
+	hostEncoder = NewNative[NativeEncoder](1 << 21)
+	hostView    = NewNative[NativeView](1 << 22)
+)
+
+var (
+	someDevice = NewNative[NativeDevice](1)
+	someQueue  = NewNative[NativeQueue](2)
 )
 
 func TestNewDeviceChecksItsInputs(t *testing.T) {
@@ -26,14 +31,12 @@ func TestNewDeviceChecksItsInputs(t *testing.T) {
 		format Format
 		want   []string
 	}{
-		{"no device", 0, 2, FormatRGBA8Unorm, []string{"device"}},
-		{"no queue", 1, 0, FormatRGBA8Unorm, []string{"queue"}},
-		{"no format", 1, 2, 0, []string{"format 0"}},
-		{"one channel", 1, 2, Format(webgpu.TextureFormatR8Unorm), []string{"format 1"}},
-		{"RGBA sRGB", 1, 2, Format(webgpu.TextureFormatRGBA8UnormSrgb), []string{"sRGB", "viewFormats"}},
-		{"BGRA sRGB", 1, 2, Format(webgpu.TextureFormatBGRA8UnormSrgb), []string{"sRGB", "viewFormats"}},
+		{"no device", NativeDevice{}, someQueue, FormatRGBA8Unorm, []string{"device"}},
+		{"no queue", someDevice, NativeQueue{}, FormatRGBA8Unorm, []string{"queue"}},
+		{"no format", someDevice, someQueue, 0, []string{"format 0"}},
+		{"a number that is no format", someDevice, someQueue, Format(9), []string{"format 9"}},
 		// What passes the checks goes on to the library.
-		{"a library that is not there", 1, 2, FormatBGRA8Unorm, []string{missing}},
+		{"a library that is not there", someDevice, someQueue, FormatBGRA8Unorm, []string{missing}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -96,7 +99,7 @@ func embedded(t *testing.T) (*Device, *fakeGPU) {
 	fake := newFakeGPU()
 	device := newEmbeddedDevice(fake, webgpu.TextureFormatBGRA8Unorm)
 	resize(t, device, 64, 64)
-	fake.views[webgpu.TextureView(hostView)] = "H"
+	fake.views[webgpu.TextureView(hostView.raw)] = "H"
 	return device, fake
 }
 
@@ -188,7 +191,10 @@ func TestFrameTransitions(t *testing.T) {
 	resizeValid := func(on *scene) error { return on.device.Resize(32, 32) }
 	resizeInvalid := func(on *scene) error { return on.device.Resize(0, 32) }
 	beginEvent := func(on *scene) error { _, err := on.device.Begin(hostEncoder, ViewTarget{View: hostView}); return err }
-	noEncoder := func(on *scene) error { _, err := on.device.Begin(0, ViewTarget{View: hostView}); return err }
+	noEncoder := func(on *scene) error {
+		_, err := on.device.Begin(NativeEncoder{}, ViewTarget{View: hostView})
+		return err
+	}
 	noView := func(on *scene) error { _, err := on.device.Begin(hostEncoder, ViewTarget{}); return err }
 	drawOnUI := func(on *scene) error {
 		mark(on.canvas, 0)
@@ -302,7 +308,7 @@ func TestEndWithDrewDrawsTheLayerThenComposites(t *testing.T) {
 	end(t, device, true)
 
 	work := lastEncode(t, fake, 0)
-	if work.encoder != webgpu.CommandEncoder(hostEncoder) {
+	if work.encoder != webgpu.CommandEncoder(hostEncoder.raw) {
 		t.Errorf("encoder %d, want the host's", work.encoder)
 	}
 	if got, want := fake.passNames(work.submission), []string{"A 0+1", "B clear 1+1", "H 2+1"}; !slices.Equal(got, want) {
@@ -678,7 +684,7 @@ func TestOnlyAFrameThatCompositesTriesTheViewOutFirst(t *testing.T) {
 				t.Errorf("%d and %d encodes into the host's encoder before the trial and its submit, want %d",
 					trial.before, submit.before, encoded)
 			}
-			if trial.view != webgpu.TextureView(hostView) || trial.pipeline != composite.runs[0].pipeline {
+			if trial.view != webgpu.TextureView(hostView.raw) || trial.pipeline != composite.runs[0].pipeline {
 				t.Errorf("tried out view %d with pipeline %d, want the composite's %+v", trial.view, trial.pipeline, composite)
 			}
 			if submit.commands != trial.commands || submit.commands == 0 {

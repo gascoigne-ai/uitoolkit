@@ -106,7 +106,7 @@ func (app *app) open(path string) error {
 	}
 
 	// The renderer joins the library the program has loaded.
-	renderer, err := wgpurender.NewDevice(wgpurender.NativeDevice(app.device), wgpurender.NativeQueue(app.queue),
+	renderer, err := wgpurender.NewDevice(wgpurender.NewNative[wgpurender.NativeDevice](uintptr(app.device)), wgpurender.NewNative[wgpurender.NativeQueue](uintptr(app.queue)),
 		wgpurender.FormatRGBA8Unorm, wgpurender.LibraryPath(libraryName(path)))
 	if err != nil {
 		return err
@@ -307,8 +307,8 @@ func (app *app) frame(number int) error {
 	// 3. The renderer lays the kept UI over the right half of the view: a frame
 	// that draws nothing new. The UI is that of step 1, for the renderer keeps it.
 	// On an error the encoder is released as it is, unsubmitted.
-	viewport := wgpurender.ViewTarget{View: wgpurender.NativeView(app.view), Viewport: rightHalf}
-	if _, err := app.renderer.Begin(wgpurender.NativeEncoder(encoder), viewport); err != nil {
+	viewport := wgpurender.ViewTarget{View: wgpurender.NewNative[wgpurender.NativeView](uintptr(app.view)), Viewport: rightHalf}
+	if _, err := app.renderer.Begin(wgpurender.NewNative[wgpurender.NativeEncoder](uintptr(encoder)), viewport); err != nil {
 		return err
 	}
 	if err := app.renderer.End(false); err != nil {
@@ -327,8 +327,8 @@ func (app *app) drawUITexture(number int) error {
 		return errors.New("no command encoder")
 	}
 	defer library.commandEncoderRelease(encoder)
-	onto := wgpurender.TextureTarget{View: wgpurender.NativeView(app.uiView), Format: wgpurender.FormatRGBA8Unorm}
-	canvas, err := app.renderer.Begin(wgpurender.NativeEncoder(encoder), onto)
+	onto := wgpurender.TextureTarget{View: wgpurender.NewNative[wgpurender.NativeView](uintptr(app.uiView)), Format: wgpurender.FormatRGBA8Unorm}
+	canvas, err := app.renderer.Begin(wgpurender.NewNative[wgpurender.NativeEncoder](uintptr(encoder)), onto)
 	if err != nil {
 		return err
 	}

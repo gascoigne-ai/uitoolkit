@@ -1,6 +1,7 @@
 // Package wgpurender draws the toolkit's render.Canvas with wgpu-native,
 // without cgo. It opens no window. A program that draws with wgpu-native itself
-// embeds it: NewDevice takes the program's device and queue, Resize the size of
+// embeds it: NewDevice takes the program's device and queue, made with
+// NewNative from the raw pointers its own binding holds, Resize the size of
 // its UI, and each frame Begin and End put the toolkit's UI over a view of the
 // program's, or in a rectangle of it (ViewTarget), or into a texture of its own
 // (TextureTarget), through the program's command encoder (embed.go;

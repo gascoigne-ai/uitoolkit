@@ -3,11 +3,13 @@ package wgpuwindow
 import (
 	"testing"
 
+	wgpurender "github.com/gascoigne-ai/uitoolkit/renderer/wgpu"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 )
 
 func TestChooseSurfacePrefersUnormAndViewsSRGBAsUnorm(t *testing.T) {
 	const (
+		drawBGRA, drawRGBA = wgpurender.FormatBGRA8Unorm, wgpurender.FormatRGBA8Unorm
 		bgra, rgba         = webgpu.TextureFormatBGRA8Unorm, webgpu.TextureFormatRGBA8Unorm
 		bgraSRGB, rgbaSRGB = webgpu.TextureFormatBGRA8UnormSrgb, webgpu.TextureFormatRGBA8UnormSrgb
 		opaque, auto       = webgpu.CompositeAlphaModeOpaque, webgpu.CompositeAlphaModeAuto
@@ -22,13 +24,13 @@ func TestChooseSurfacePrefersUnormAndViewsSRGBAsUnorm(t *testing.T) {
 		refused bool
 	}{
 		{name: "BGRA over RGBA and sRGB", formats: []webgpu.TextureFormat{bgraSRGB, rgba, bgra},
-			alpha: []webgpu.CompositeAlphaMode{premultiplied, opaque}, want: surfaceChoice{bgra, bgra, opaque}},
+			alpha: []webgpu.CompositeAlphaMode{premultiplied, opaque}, want: surfaceChoice{bgra, bgra, drawBGRA, opaque}},
 		{name: "RGBA over sRGB", formats: []webgpu.TextureFormat{bgraSRGB, rgba},
-			alpha: []webgpu.CompositeAlphaMode{opaque}, want: surfaceChoice{rgba, rgba, opaque}},
+			alpha: []webgpu.CompositeAlphaMode{opaque}, want: surfaceChoice{rgba, rgba, drawRGBA, opaque}},
 		{name: "an sRGB surface is viewed as unorm", formats: []webgpu.TextureFormat{rgbaSRGB, bgraSRGB},
-			alpha: []webgpu.CompositeAlphaMode{opaque}, want: surfaceChoice{bgraSRGB, bgra, opaque}},
+			alpha: []webgpu.CompositeAlphaMode{opaque}, want: surfaceChoice{bgraSRGB, bgra, drawBGRA, opaque}},
 		{name: "sRGB RGBA alone", formats: []webgpu.TextureFormat{other, rgbaSRGB},
-			alpha: []webgpu.CompositeAlphaMode{premultiplied}, want: surfaceChoice{rgbaSRGB, rgba, auto}},
+			alpha: []webgpu.CompositeAlphaMode{premultiplied}, want: surfaceChoice{rgbaSRGB, rgba, drawRGBA, auto}},
 		{name: "no format, as for a window that is gone", alpha: []webgpu.CompositeAlphaMode{opaque}, refused: true},
 		{name: "no format the renderer draws", formats: []webgpu.TextureFormat{other}, refused: true},
 	}

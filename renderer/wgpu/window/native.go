@@ -107,8 +107,8 @@ func (native *nativeSurface) open(libraryPath string, backends webgpu.InstanceBa
 		library.ReleaseQueue(queue)
 		library.ReleaseDevice(device)
 	})
-	native.renderer, err = wgpurender.NewDevice(wgpurender.NativeDevice(device), wgpurender.NativeQueue(queue),
-		wgpurender.Format(native.choice.viewFormat), wgpurender.LibraryPath(libraryPath))
+	native.renderer, err = wgpurender.NewDevice(wgpurender.NewNative[wgpurender.NativeDevice](uintptr(device)),
+		wgpurender.NewNative[wgpurender.NativeQueue](uintptr(queue)), native.choice.drawFormat, wgpurender.LibraryPath(libraryPath))
 	return err
 }
 
@@ -207,7 +207,8 @@ func (native *nativeSurface) encode(encoder webgpu.CommandEncoder, view webgpu.T
 	if err := native.renderer.Resize(native.size.X, native.size.Y); err != nil {
 		return err
 	}
-	canvas, err := native.renderer.Begin(wgpurender.NativeEncoder(encoder), wgpurender.ViewTarget{View: wgpurender.NativeView(view)})
+	canvas, err := native.renderer.Begin(wgpurender.NewNative[wgpurender.NativeEncoder](uintptr(encoder)),
+		wgpurender.ViewTarget{View: wgpurender.NewNative[wgpurender.NativeView](uintptr(view))})
 	if err != nil {
 		return err
 	}

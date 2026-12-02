@@ -11,4 +11,8 @@
 // renderer that is being written; WriteGoldens is how the reference renderer
 // makes the goldens, and the comment of RunSuite says where and how. Compare
 // and Difference.Within are the comparison itself, for other pictures.
+//
+// CheckAPI is the other check a renderer module runs: that its exported API
+// names no type of a library it draws with, no internal package, no uintptr
+// and no unsafe.Pointer, bar the exceptions it lists.
 package rendertest

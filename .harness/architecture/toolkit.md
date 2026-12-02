@@ -114,6 +114,19 @@ limit for each shot.
   its atlas, which changes how linear sampling rounds. Keeping the offscreen off the atlas does not
   help; only images from `NewImage` kept off it did, which costs draw batching in every program, so
   the renderer keeps them on it.
+- **API audit.** `CheckAPI(t, moduleRoot, banned, exceptions)` is the check a renderer module runs on
+  its own exported API (`TestExportedAPINamesNoForeignType`, in `renderer/ebiten` and `renderer/wgpu`).
+  It reads the source of the module (no type information, so only the types as written, not what a call
+  returns), every non-test file of every directory but `internal` and `testdata`, whatever the build
+  tags, and follows what a caller can name from each exported function, type (aliases and constraints
+  too), constant, variable and method of an exported type: parameters, results, exported and
+  embedded fields, exported and embedded interface members, and the types of the module these
+  mention. It reports a type of a banned import path, any package under an `internal` directory, a
+  `uintptr` and an `unsafe.Pointer`, and a constant or variable whose initializer uses a banned
+  package. Unexported members are not followed, so a sealed interface passes. `exceptions` maps a
+  root (`Device.NewCanvas`) to its reason; one that matches no leak fails as stale. The walker has a
+  table test of its own over source snippets (`TestAuditFindsEveryLeak`). Revisit when a renderer
+  needs a leak found through an untyped initializer, which would take `go/types`.
 - **Where the reference breaks the contract.** `StrokeRoundRect` with a width that is not whole draws
   its corners with the width cut to a whole pixel and its sides in full (the toolkit itself passes
   whole widths, `Ctx.LineWidth`). The goldens pin this, so fixing it changes `stroke-round-rect`.
@@ -222,6 +235,10 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
   `TestGlyphsMatchEbitenText` holds `AppendGlyphs` to `text.AppendLazyGlyphs` over the same fonts
   and corpus: the same glyph IDs in order, `Mask` equal to each `ImageBounds` and the same cut
   origin, at sizes that use 8, 4, 2 and 1 subpixel places. It compares no coverage bytes.
+- **API audit.** `TestExportedAPINamesNoForeignType` (`apiaudit_test.go`) holds the exported API to
+  the toolkit's types: no Ebitengine, purego or internal type, no `uintptr`, except the three
+  [exceptions](#exceptions-to-the-toolkit-api-rules) `Device.NewCanvas`, `KeyFromEbiten` and
+  `KeyToEbiten`, which are what the module is a bridge for.
 - **Key tables.** `KeyFromEbiten` and `KeyToEbiten` read tables built once at start by matching the
   `String()` names of `ebiten.Key` and `render.Key`, because users store shortcuts by name.
   `TestKeyNamesRoundTripEveryEbitenKey` fails when either side gains a name the other lacks.
@@ -278,7 +295,7 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
   read before every `Submit`, since wgpu-native aborts on commands that failed to encode. A texture
   write returns no error; the next call that does returns it. `ReadPixels` panics with them; ending a
   frame returns them.
-- **Targets.** No target is sRGB (`NewDevice` and `beginFrame` refuse the format; offscreens and the
+- **Targets.** No target is sRGB (`Format` has no sRGB member and `beginFrame` refuses the format; offscreens and the
   layer are `RGBA8Unorm`), because
   the reference blends in gamma space. Pipelines are keyed by program, color format, sample count
   and depth format (a texture target of the other host format adds a key). Each instance is a quad; blending is premultiplied source-over.
@@ -305,6 +322,7 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
 
 | collection | access | chosen | rejected | revisit when |
 |---|---|---|---|---|
+| `wgpuFormats` | index by `Format`, once in `NewDevice` and once for each `Begin` onto a texture | array indexed by the constants, with a range check | a switch; a map (neither fails to compile for a missing constant, and the map costs a lookup a frame) | a third format |
 | offscreen passes | appended in record order, scanned once a submit | slice | map by target: loses the order | over about 100 passes a frame |
 | instances | appended per call, uploaded whole | a slice of offscreen ones and one of main ones | a slice per pass; one mixed list (the main range would not be contiguous) | over 1M instances, or an upload over 1 ms |
 | runs of a pass | appended in record order | slice | sorting by texture: changes the paint order | over about 500 bind switches a frame (then path masks in the glyph atlas) |
@@ -326,7 +344,7 @@ The UI layer is one field of the `Device`, not a collection.
 ### Embedding
 
 `embed.go` is the exported API, for a program that draws with wgpu-native itself.
-`NewDevice(device, queue, format, LibraryPath(path))` takes the host's handles, `Resize(width,
+`NewDevice(device, queue, format, LibraryPath(path))` takes the host's handles (`NativeDevice`, `NativeQueue`, made with `NewNative`) and a `Format`, `Resize(width,
 height)` the size of its UI, 1 to 8192 a side, and each frame `Begin(encoder, onto)` returns the
 canvas of the UI and `End(drew)` encodes the frame into the host's encoder. The host finishes,
 submits and presents; the renderer submits what offscreens need and, in `End`, the trial of the view
@@ -334,7 +352,8 @@ submits and presents; the renderer submits what offscreens need and, in `End`, t
 
 1. After a change of size: `w, h := program.Layout(viewW, viewH, scale)`, then `Resize(w, h)`.
 2. The host draws its own passes on the view.
-3. `canvas, err := Begin(encoder, ViewTarget{View: view})` or `Begin(encoder, TextureTarget{View: view, Format: format})`.
+3. `canvas, err := Begin(NewNative[NativeEncoder](uintptr(encoder)), ViewTarget{View: NewNative[NativeView](uintptr(view))})`,
+   or the same with a `TextureTarget{View: ..., Format: format}`.
 4. `drew := program.Draw(canvas)`.
 5. `End(drew)`, then finish, submit, present.
 
@@ -343,7 +362,11 @@ submits and presents; the renderer submits what offscreens need and, in `End`, t
   `LibraryPath`, else by the platform's name, which need not find a library the host loaded by a
   path. It refuses a library without `wgpuGetVersion` and `wgpuDevicePoll` (Dawn is not supported)
   and any release but the pinned one, whose structs the bindings mirror. A statically linked
-  wgpu-native is not supported. Handles are checked for zero only; a wrong one crashes in C.
+  wgpu-native is not supported. The handles are opaque structs (`handle.go`) that only `NewNative`
+  makes, from the raw pointer, which is the one unsafe boundary of the API and an exception to the API
+  rules; zero is none and is refused, and that is all that is checked: a wrong one crashes in C. The
+  renderer converts a handle to the binding's type only in `NewDevice` (`checkHost`) and `Begin`
+  (`hostFrameOf`), and there is no way back to the integer.
 - **Ownership.** The `Device` references the host's device and queue until `Release`. The encoder and
   the target's view are borrowed from `Begin` to `End`, and only `End` encodes into the encoder,
   passes of its own that it begins, ends and releases. A `TextureTarget`'s texture is the host's, who
@@ -357,11 +380,16 @@ submits and presents; the renderer submits what offscreens need and, in `End`, t
   `Resize`). One that reaches past the view is no error and is cut at its edge. A `TextureTarget` is
   replaced whole: `End` clears it to transparent and composites the layer over that, a blank one
   included, so a texture of a frame that has not drawn is transparent (a view of that frame is left
-  alone). Its format is `RGBA8Unorm` or `BGRA8Unorm` (`checkFormat`, shared with `NewDevice`), its
+  alone). Its format is `FormatRGBA8Unorm` or `FormatBGRA8Unorm` (`Format.textureFormat`, shared with `NewDevice`), its
   size that of `Resize`, and it has the usage render attachment. No viewport: a host that wants a part
   of a texture uses a view target on it. Drawing into the host's open render pass is out of scope.
-- **Formats.** `RGBA8Unorm` and `BGRA8Unorm`, those of the host's views. A host with an sRGB texture
-  makes a view that is not (`viewFormats`). The format matters to the composite pipeline alone.
+- **Formats.** `Format` is the toolkit's own enum, `FormatRGBA8Unorm` and `FormatBGRA8Unorm`, those of
+  the host's views; its zero value is none and is refused, as is a number past the last. It reaches
+  wgpu-native only through `wgpuFormats` (`Format.textureFormat`): no cast from a `Format` to a
+  `webgpu.TextureFormat` exists, for the constants are 1 and 2, not the headers' numbers
+  (`TestEachFormatReachesWgpuAsItsOwnValue`). The advice for a host with an sRGB texture, to make a
+  view that is not (`viewFormats`), is in the doc comment of `Format`; the renderer does not tell an sRGB
+  number from another one. The format matters to the composite pipeline alone.
 - **The UI layer.** An `RGBA8Unorm` texture of the size of `Resize`, 4 bytes a pixel, kept from frame
   to frame (`layerNone`, `layerBlank`, `layerDrawn`). `End(true)` encodes the offscreen passes, the
   layer's pass, which clears it first, and the composite: a pass that keeps what the view holds and
@@ -744,7 +772,7 @@ Ticks run in opening, shown and hidden; only shown draws.
 | the window of an Objective-C method | map by the object's address, under a mutex | a Go pointer in an ivar | never |
 | phase transitions | 2D array of enums | map of pairs | a sixth phase |
 | `supportedFeatures` (the features `Check` accepts) | fixed slice, the same on every system, scanned by `Check` | a table per system; a map (two entries) | `019x` or `019y` makes systems differ |
-| surface formats | ordered slice, scanned once | none | never |
+| surface formats (`surfaceFormats`: the surface's format, the view's, and the renderer's `Format` of the view) | ordered slice, scanned once | none | never; the renderer's column stays beside the other two because no conversion from the view format may exist |
 
 **Input on X11 is Ebitengine's**, as read from the source of Ebitengine 2.10.5 and its GLFW, and
 held to it by `TestWindowInputMatchesEbiten` ([the showcase](#examplesshowcase-every-widget-in-one-window))
@@ -1137,6 +1165,13 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   since its interface (`core.Focuser`, aliased by `view.Focuser`) uses no widget type.
 - Exported mutable tables are copies (`theming.CornerChoices` and the other choice lists);
   `engine.keyNames` is unexported, since nothing outside `engine` reads it.
+- Foreign types in the exported API of a renderer module: `ebitenrender.Device.NewCanvas` (takes the
+  `*ebiten.Image` of the host's own game), `ebitenrender.KeyFromEbiten` and `KeyToEbiten`
+  (`ebiten.Key`), and `wgpurender.NewNative` (a `uintptr`, the one unsafe boundary: the raw
+  handle of a host's own binding). Nothing else in `ebitenrender` or `wgpurender` (`wgpuwindow`
+  included) names a type of Ebitengine, purego or an `internal` package, or a `uintptr` or an
+  `unsafe.Pointer`. `TestExportedAPINamesNoForeignType` in each module holds it, and the exception
+  list of the test must match this one (`rendertest.CheckAPI`).
 - Ports of at most about five methods (`common/architecture-style.md`): `render.Canvas` has 13.
   Each is one thing a GPU backend draws in its own way and a caller needs all of them, so a split
   would only make every caller ask for every part.

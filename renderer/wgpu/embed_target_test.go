@@ -24,8 +24,8 @@ func TestBeginRefusesATargetItCannotDrawOn(t *testing.T) {
 		{"past the largest texture", ViewTarget{View: hostView, Viewport: image.Rect(8190, 0, 8198, 4)}, false, []string{"viewport"}},
 		{"a size that is not that of Resize", ViewTarget{View: hostView, Viewport: image.Rect(0, 0, 10, 10)}, false, []string{"viewport", "Resize"}},
 		{"the size of Resize", ViewTarget{View: hostView, Viewport: image.Rect(2, 1, 10, 5)}, true, nil},
-		{"a texture of sRGB", TextureTarget{View: hostView, Format: Format(webgpu.TextureFormatRGBA8UnormSrgb)}, false, []string{"sRGB", "viewFormats"}},
-		{"a texture of another format", TextureTarget{View: hostView, Format: Format(webgpu.TextureFormatR8Unorm)}, false, []string{"neither FormatRGBA8Unorm nor FormatBGRA8Unorm"}},
+		{"a texture of no format", TextureTarget{View: hostView}, false, []string{"neither FormatRGBA8Unorm nor FormatBGRA8Unorm"}},
+		{"a texture of a number that is no format", TextureTarget{View: hostView, Format: Format(9)}, false, []string{"neither FormatRGBA8Unorm nor FormatBGRA8Unorm"}},
 		{"a texture of RGBA8", TextureTarget{View: hostView, Format: FormatRGBA8Unorm}, true, nil},
 		{"a texture of BGRA8", TextureTarget{View: hostView, Format: FormatBGRA8Unorm}, true, nil},
 	}
@@ -85,7 +85,7 @@ func TestTheCompositeLiesInTheViewport(t *testing.T) {
 
 			encoded := lastEncode(t, fake, 0)
 			composite := encoded.passes[len(encoded.passes)-1]
-			if composite.view != webgpu.TextureView(hostView) || composite.load != loadKeep {
+			if composite.view != webgpu.TextureView(hostView.raw) || composite.load != loadKeep {
 				t.Errorf("composite on view %v, load %v; want the host's view, kept", composite.view, composite.load)
 			}
 			if box := encoded.instances[len(encoded.instances)-1].box; box != test.box {
@@ -128,7 +128,7 @@ func TestATextureTargetIsReplacedEveryFrame(t *testing.T) {
 			encoded := lastEncode(t, fake, before)
 			composite := encoded.passes[len(encoded.passes)-1]
 			wantPipeline, _ := device.pipelines.get(fake, pipelineKey{program: programPicture, format: webgpu.TextureFormatRGBA8Unorm, samples: 1})
-			if composite.view != webgpu.TextureView(hostView) || composite.load != loadClear ||
+			if composite.view != webgpu.TextureView(hostView.raw) || composite.load != loadClear ||
 				len(composite.runs) != 1 || composite.runs[0].pipeline != wantPipeline {
 				t.Errorf("composite %+v, want a clearing pass on the texture's view with the picture pipeline of RGBA8", composite)
 			}

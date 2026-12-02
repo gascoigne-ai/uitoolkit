@@ -12,32 +12,40 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 )
 
-// NativeDevice is the host's WGPUDevice: the C pointer, as the host's own
-// binding of wgpu-native holds it.
-type NativeDevice uintptr
+// Format is a format of the views the renderer can draw on, the toolkit's own
+// enum: it reaches wgpu-native only through wgpuFormats. The zero value is none
+// and is refused.
+//
+// A host whose texture is sRGB makes a view of it that is not, by listing the
+// unorm format in the viewFormats of the texture, and gives that format: the
+// colors are blended as they are, so a view that converts would show them
+// wrong.
+type Format uint8
 
-// NativeQueue is the host's WGPUQueue, that of the device.
-type NativeQueue uintptr
-
-// NativeEncoder is a WGPUCommandEncoder of the host's.
-type NativeEncoder uintptr
-
-// NativeView is a WGPUTextureView of the host's.
-type NativeView uintptr
-
-// Format is a WGPUTextureFormat value of the headers of the pinned
-// wgpu-native.
-type Format uint32
-
-// The formats of the views the renderer can draw on. A host whose texture is
-// sRGB makes a view of it that is not (viewFormats), for the colors are blended
-// as they are.
 const (
 	// FormatRGBA8Unorm is WGPUTextureFormat_RGBA8Unorm.
-	FormatRGBA8Unorm = Format(webgpu.TextureFormatRGBA8Unorm)
+	FormatRGBA8Unorm Format = iota + 1
 	// FormatBGRA8Unorm is WGPUTextureFormat_BGRA8Unorm.
-	FormatBGRA8Unorm = Format(webgpu.TextureFormatBGRA8Unorm)
+	FormatBGRA8Unorm
 )
+
+// wgpuFormats is the value of wgpu-native for each Format, by its number. It is
+// the only conversion from a Format: a cast of one to a webgpu.TextureFormat
+// would take the order of the constants for the headers' numbers. Revisit at a
+// third format.
+var wgpuFormats = [...]webgpu.TextureFormat{
+	FormatRGBA8Unorm: webgpu.TextureFormatRGBA8Unorm,
+	FormatBGRA8Unorm: webgpu.TextureFormatBGRA8Unorm,
+}
+
+// textureFormat is the value of wgpu-native for the format, or why there is
+// none: the format is none, or no constant of Format.
+func (format Format) textureFormat() (webgpu.TextureFormat, error) {
+	if format == 0 || int(format) >= len(wgpuFormats) {
+		return 0, fmt.Errorf("format %d is neither FormatRGBA8Unorm nor FormatBGRA8Unorm", format)
+	}
+	return wgpuFormats[format], nil
+}
 
 // Target is what a frame is laid on: a ViewTarget, or a TextureTarget. The
 // interface is sealed, for the two differ in what End does to what is under the
@@ -101,11 +109,11 @@ func LibraryPath(path string) Option {
 // (ReadPixels, and Begin) and of one empty pass on the view for each frame that
 // lays the UI over it (End).
 //
-// The handles mean something only to the copy of wgpu-native that made them, so
-// the host has loaded the library already and the renderer loads none. It is the
-// release the renderer was written against (v29.0.1.1); Dawn and a wgpu-native
-// linked into the program are not supported. The handles cannot be checked past
-// being non-zero: one that is not what its type says crashes in C.
+// The handles are made with NewNative. They mean something only to the copy of
+// wgpu-native that made them, so the host has loaded the library already and the
+// renderer loads none. It is the release the renderer was written against
+// (v29.0.1.1); Dawn and a wgpu-native linked into the program are not supported. The handles cannot be checked past
+// being non-zero, which is none: one that is not what its type says crashes in C.
 //
 // The device and queue are referenced until Release, so the host may release its
 // own references before that. One goroutine at a time uses the Device, and the
@@ -120,36 +128,27 @@ func NewDevice(device NativeDevice, queue NativeQueue, format Format, opts ...Op
 	for _, option := range opts {
 		option(&options)
 	}
-	if err := checkHost(device, queue, format); err != nil {
+	hostFormat, err := checkHost(device, queue, format)
+	if err != nil {
 		return nil, fmt.Errorf("wgpurender: new device: %w", err)
 	}
 	port, err := openHost(device, queue, options.libraryPath)
 	if err != nil {
 		return nil, fmt.Errorf("wgpurender: new device: %w", err)
 	}
-	return newEmbeddedDevice(port, webgpu.TextureFormat(format)), nil
+	return newEmbeddedDevice(port, hostFormat), nil
 }
 
-func checkHost(device NativeDevice, queue NativeQueue, format Format) error {
-	if device == 0 {
-		return errors.New("no device")
+// checkHost is the format of wgpu-native for format, or why the device, the
+// queue or the format cannot be used.
+func checkHost(device NativeDevice, queue NativeQueue, format Format) (webgpu.TextureFormat, error) {
+	if device == (NativeDevice{}) {
+		return 0, errors.New("no device")
 	}
-	if queue == 0 {
-		return errors.New("no queue")
+	if queue == (NativeQueue{}) {
+		return 0, errors.New("no queue")
 	}
-	return checkFormat(format)
-}
-
-// checkFormat is whether the renderer draws on views of format.
-func checkFormat(format Format) error {
-	switch webgpu.TextureFormat(format) {
-	case webgpu.TextureFormatRGBA8Unorm, webgpu.TextureFormatBGRA8Unorm:
-		return nil
-	case webgpu.TextureFormatRGBA8UnormSrgb, webgpu.TextureFormatBGRA8UnormSrgb:
-		return fmt.Errorf("format %d is sRGB, and the colors are blended as they are: "+
-			"make a non-sRGB view of the texture (viewFormats)", format)
-	}
-	return fmt.Errorf("format %d is neither FormatRGBA8Unorm nor FormatBGRA8Unorm", format)
+	return format.textureFormat()
 }
 
 func newEmbeddedDevice(port gpu, format webgpu.TextureFormat) *Device {
@@ -258,7 +257,7 @@ func (device *Device) Begin(encoder NativeEncoder, onto Target) (render.Canvas, 
 		refused = errors.New("a frame is open")
 	case device.lost:
 		refused = errDeviceLost
-	case encoder == 0:
+	case encoder == (NativeEncoder{}):
 		refused = errors.New("no encoder")
 	case device.size == image.Point{}:
 		refused = errors.New("no size: call Resize first")
@@ -284,24 +283,25 @@ func (device *Device) Begin(encoder NativeEncoder, onto Target) (render.Canvas, 
 // hostFrameOf is the host's part of a frame onto a target, or why the target
 // cannot be drawn on.
 func (device *Device) hostFrameOf(encoder NativeEncoder, onto Target) (hostFrame, error) {
-	host := hostFrame{encoder: webgpu.CommandEncoder(encoder)}
+	host := hostFrame{encoder: webgpu.CommandEncoder(encoder.raw)}
 	switch kind := onto.(type) {
 	case ViewTarget:
-		if kind.View == 0 {
+		if kind.View == (NativeView{}) {
 			return hostFrame{}, errors.New("no view")
 		}
 		if err := device.checkViewport(kind.Viewport); err != nil {
 			return hostFrame{}, err
 		}
-		host.view, host.format, host.viewport, host.load = webgpu.TextureView(kind.View), device.hostFormat, kind.Viewport, loadKeep
+		host.view, host.format, host.viewport, host.load = webgpu.TextureView(kind.View.raw), device.hostFormat, kind.Viewport, loadKeep
 	case TextureTarget:
-		if kind.View == 0 {
+		if kind.View == (NativeView{}) {
 			return hostFrame{}, errors.New("no view")
 		}
-		if err := checkFormat(kind.Format); err != nil {
+		format, err := kind.Format.textureFormat()
+		if err != nil {
 			return hostFrame{}, err
 		}
-		host.view, host.format, host.load = webgpu.TextureView(kind.View), webgpu.TextureFormat(kind.Format), loadClear
+		host.view, host.format, host.load = webgpu.TextureView(kind.View.raw), format, loadClear
 	default:
 		return hostFrame{}, errors.New("no target")
 	}

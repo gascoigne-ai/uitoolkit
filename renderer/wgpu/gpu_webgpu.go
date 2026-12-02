@@ -80,7 +80,7 @@ func openHost(device NativeDevice, queue NativeQueue, libraryPath string) (gpu, 
 	if err != nil {
 		return nil, err
 	}
-	native := &nativeGPU{library: library, device: webgpu.Device(device), queue: webgpu.Queue(queue), referenced: true}
+	native := &nativeGPU{library: library, device: webgpu.Device(device.raw), queue: webgpu.Queue(queue.raw), referenced: true}
 	library.AddRefDevice(native.device)
 	library.AddRefQueue(native.queue)
 	library.Adopt(native.device)
