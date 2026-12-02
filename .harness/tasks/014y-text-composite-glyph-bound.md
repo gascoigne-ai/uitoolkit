@@ -1,4 +1,4 @@
-status: blocked
+status: todo
 kind: bug
 commit: fix(text): bound the expansion of composite glyphs
 scope: render/text/**,.harness/architecture/toolkit.md,Makefile

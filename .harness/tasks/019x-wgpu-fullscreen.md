@@ -1,4 +1,4 @@
-status: blocked
+status: todo
 kind: feature
 commit: feat(wgpu): fullscreen window
 scope: renderer/wgpu/window/**,.harness/architecture/toolkit.md

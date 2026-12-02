@@ -1,4 +1,4 @@
-status: blocked
+status: todo
 kind: feature
 commit: feat(wgpu): window icon on X11
 scope: renderer/wgpu/window/**,.harness/architecture/toolkit.md
