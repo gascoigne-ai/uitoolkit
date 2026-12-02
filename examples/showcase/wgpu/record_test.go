@@ -5,8 +5,8 @@ import (
 	"image/color"
 	"slices"
 
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 )
 
 // recordingDevice is a device whose offscreens also keep the calls made on

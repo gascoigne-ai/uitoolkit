@@ -26,7 +26,7 @@ func TestWidgetImportsNoEbiten(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(path, "hajimehoshi") || strings.HasPrefix(path, "github.com/gascoigne-ai/uitoolkit/renderer/") {
+			if strings.Contains(path, "hajimehoshi") || strings.HasPrefix(path, "github.com/gascoigne-ai/uitoolkit/backend/") {
 				t.Errorf("%s imports %s", name, path)
 			}
 		}

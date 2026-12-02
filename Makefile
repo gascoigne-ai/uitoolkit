@@ -6,10 +6,10 @@
 # dead, so the checks never see them.
 unexport XMODIFIERS XCOMPOSEFILE XCOMPOSECACHE
 
-# The pinned wgpu-native release (renderer/wgpu). `make wgpu-native` fetches it
+# The pinned wgpu-native release (backend/wgpu). `make wgpu-native` fetches it
 # into .cache, which git ignores, with a Go command (internal/install/cmd/fetch)
 # that checks the sha256 of the pin file.
-WGPU_PIN := renderer/wgpu/internal/install/wgpu-native.pin
+WGPU_PIN := backend/wgpu/internal/install/wgpu-native.pin
 WGPU_VERSION := $(shell awk '$$1 == "version" { print $$2 }' $(WGPU_PIN))
 WGPU_OS := $(shell go env GOHOSTOS)
 WGPU_ARCH := $(shell go env GOHOSTARCH)
@@ -37,16 +37,16 @@ fmt-check:
 # from any host: CI tests it on one of them only.
 vet:
 	GOWORK=off go vet ./...
-	go vet ./renderer/ebiten/... ./examples/...
-	CGO_ENABLED=0 go vet ./renderer/wgpu/... ./examples/wgpu-embed ./examples/wgpu-window $(WGPU_SHOWCASE)
-	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go vet ./renderer/wgpu/... ./examples/wgpu-window
-	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./renderer/wgpu/... ./examples/wgpu-window
+	go vet ./backend/ebiten/... ./examples/...
+	CGO_ENABLED=0 go vet ./backend/wgpu/... ./examples/wgpu-embed ./examples/wgpu-window $(WGPU_SHOWCASE)
+	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go vet ./backend/wgpu/... ./examples/wgpu-window
+	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./backend/wgpu/... ./examples/wgpu-window
 
 test: wgpu-test
 	GOWORK=off go test -race ./...
-	go test -race ./renderer/ebiten/... ./examples/...
+	go test -race ./backend/ebiten/... ./examples/...
 # Allocation counts hold only without the race detector (alloc_test.go).
-	go test -run '^TestTextCallsAllocate' ./renderer/ebiten
+	go test -run '^TestTextCallsAllocate' ./backend/ebiten
 # These link both renderers, and Ebitengine needs cgo, so wgpu-test cannot run
 # them; the race run above has no library, so there they skip or do not exist.
 	$(WGPU_ENV) go test -count=1 -run '^TestWgpuRowIsAlwaysBuilt$$' ./examples/showcase
@@ -62,11 +62,11 @@ endif
 
 # Without cgo and so without the race detector, which needs it on Linux. Not
 # cached: the test cache does not see the shared library the tests load. On
-# Linux, once the library is there, the tests of renderer/wgpu/window and of the
+# Linux, once the library is there, the tests of backend/wgpu/window and of the
 # showcase need an X server (xvfb-run), the former libXtst too; on macOS the
 # window tests open windows on the screen.
 wgpu-test:
-	CGO_ENABLED=0 $(WGPU_ENV) go test -count=1 ./renderer/wgpu/... ./examples/wgpu-embed ./examples/wgpu-window $(WGPU_SHOWCASE)
+	CGO_ENABLED=0 $(WGPU_ENV) go test -count=1 ./backend/wgpu/... ./examples/wgpu-embed ./examples/wgpu-window $(WGPU_SHOWCASE)
 
 # The root module must not depend on a GPU library, tests included, must be
 # tidy and must build without cgo. So must the wgpu renderer, the example that
@@ -78,7 +78,7 @@ deps-check:
 	fi
 	GOWORK=off go mod tidy -diff
 	CGO_ENABLED=0 GOWORK=off go build ./...
-	CGO_ENABLED=0 go build ./renderer/wgpu/...
+	CGO_ENABLED=0 go build ./backend/wgpu/...
 	CGO_ENABLED=0 go build -o /dev/null ./examples/wgpu-embed
 	@if CGO_ENABLED=0 go list -deps ./examples/wgpu-embed | grep hajimehoshi; then \
 		echo "examples/wgpu-embed depends on Ebitengine" >&2; exit 1; \
@@ -91,7 +91,7 @@ deps-check:
 	@if CGO_ENABLED=0 go list -deps -test $(WGPU_SHOWCASE) | grep hajimehoshi; then \
 		echo "examples/showcase/wgpu depends on Ebitengine" >&2; exit 1; \
 	fi
-	cd renderer/wgpu && GOWORK=off go mod tidy -diff
+	cd backend/wgpu && GOWORK=off go mod tidy -diff
 
 # Frame-cost benchmarks (CPU side); not part of check. Compare two runs with
 # benchstat when installed.
@@ -117,14 +117,14 @@ FUZZ_TARGETS = \
 	./desktop/keyrepeat:FuzzParseXset \
 	./desktop/keyrepeat:FuzzParseMac \
 	./desktop/keyrepeat:FuzzParseWindows \
-	./render/text:FuzzNewFontSource \
-	./render/text:FuzzGlyphs \
-	./render/text:FuzzOutlineWork \
-	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask \
-	./renderer/wgpu/internal/glyphmask:FuzzGlyphMask \
-	./renderer/wgpu/internal/install:FuzzParsePin \
-	./renderer/wgpu/window:FuzzParseXftDPI \
-	./renderer/wgpu/window/internal/x11:FuzzDecode
+	./internal/text:FuzzNewFontSource \
+	./internal/text:FuzzGlyphs \
+	./internal/text:FuzzOutlineWork \
+	./backend/wgpu/internal/pathmask:FuzzStrokeAndMask \
+	./backend/wgpu/internal/glyphmask:FuzzGlyphMask \
+	./backend/wgpu/internal/install:FuzzParsePin \
+	./backend/wgpu/window:FuzzParseXftDPI \
+	./backend/wgpu/window/internal/x11:FuzzDecode
 fuzz:
 	@for target in $(FUZZ_TARGETS); do \
 		package=$${target%%:*}; name=$${target##*:}; \
@@ -133,12 +133,12 @@ fuzz:
 	done
 
 wgpu-native:
-	cd renderer/wgpu && go run ./internal/install/cmd/fetch -dir $(WGPU_CACHE) -os $(WGPU_OS) -arch $(WGPU_ARCH)
+	cd backend/wgpu && go run ./internal/install/cmd/fetch -dir $(WGPU_CACHE) -os $(WGPU_OS) -arch $(WGPU_ARCH)
 
 # Regenerates the layout table the Go mirrors are tested against from the
 # headers of the fetched release, with the C compiler. The table must come out
 # the same on every 64-bit target; CI fails when it differs from the file.
-WGPU_TESTDATA := renderer/wgpu/internal/webgpu/testdata
+WGPU_TESTDATA := backend/wgpu/internal/webgpu/testdata
 wgpu-layout:
 	$(CC) -I$(WGPU_DIR)/include/webgpu \
 		-DWGPU_PIN="\"$$(cat $(WGPU_DIR)/wgpu-native-meta/wgpu-native-git-tag)\"" \
@@ -149,7 +149,7 @@ wgpu-layout:
 # Regenerates the table the Go code of the Xlib calls is tested against from the
 # headers of libx11-dev, with the C compiler; Linux only. CI fails when it
 # differs from the file.
-X11_TESTDATA := renderer/wgpu/window/internal/x11/testdata
+X11_TESTDATA := backend/wgpu/window/internal/x11/testdata
 x11-layout:
 	@mkdir -p .cache
 	$(CC) -o .cache/x11-layout $(X11_TESTDATA)/x11-layout.c

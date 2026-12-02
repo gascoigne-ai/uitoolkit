@@ -1,7 +1,7 @@
 status: blocked
 kind: feature
 commit: feat(wgpu): color glyphs
-scope: renderer/wgpu/**,render/text/**,.harness/architecture/toolkit.md
+scope: backend/wgpu/**,internal/text/**,.harness/architecture/toolkit.md
 not_before: 2026-11-29
 depends_on: 014-wgpu-text
 

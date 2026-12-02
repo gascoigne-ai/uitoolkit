@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gascoigne-ai/uitoolkit/internal/text"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/text"
 	"golang.org/x/image/font/gofont/gomono"
 )
 

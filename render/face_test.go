@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 )
 
 func TestFaceIsAComparableMapKey(t *testing.T) {

@@ -19,9 +19,9 @@ import (
 	"log"
 	"os"
 
+	"github.com/gascoigne-ai/uitoolkit/backend/wgpu/window"
 	"github.com/gascoigne-ai/uitoolkit/core"
 	"github.com/gascoigne-ai/uitoolkit/desktop/keyrepeat"
-	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window"
 	"github.com/gascoigne-ai/uitoolkit/window"
 )
 

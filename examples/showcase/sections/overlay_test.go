@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 )
 
 func drawnText(canvas *rendertest.Canvas) string {

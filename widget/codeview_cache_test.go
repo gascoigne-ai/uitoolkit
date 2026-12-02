@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 )
 
 func TestCodeViewLayoutIsBuiltOnceWhileNothingChanges(t *testing.T) {

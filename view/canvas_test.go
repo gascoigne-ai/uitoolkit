@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 )
 
 // The view package draws through render.Canvas alone: no file of it, a test
@@ -33,7 +33,7 @@ func TestViewImportsNoEbiten(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if strings.Contains(path, "hajimehoshi") || strings.HasPrefix(path, "github.com/gascoigne-ai/uitoolkit/renderer/") {
+			if strings.Contains(path, "hajimehoshi") || strings.HasPrefix(path, "github.com/gascoigne-ai/uitoolkit/backend/") {
 				t.Errorf("%s imports %s", name, path)
 			}
 		}

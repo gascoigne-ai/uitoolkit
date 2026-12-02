@@ -5,8 +5,8 @@ go 1.27.4
 require (
 	github.com/ebitengine/purego v0.11.0
 	github.com/gascoigne-ai/uitoolkit v0.0.0-00010101000000-000000000000
-	github.com/gascoigne-ai/uitoolkit/renderer/ebiten v0.0.0-00010101000000-000000000000
-	github.com/gascoigne-ai/uitoolkit/renderer/wgpu v0.0.0-00010101000000-000000000000
+	github.com/gascoigne-ai/uitoolkit/backend/ebiten v0.0.0-00010101000000-000000000000
+	github.com/gascoigne-ai/uitoolkit/backend/wgpu v0.0.0-00010101000000-000000000000
 	github.com/hajimehoshi/ebiten/v2 v2.10.5
 )
 

@@ -3,8 +3,8 @@ go 1.27.4
 use (
 	.
 	./examples
-	./renderer/ebiten
-	./renderer/wgpu
+	./backend/ebiten
+	./backend/wgpu
 )
 
 // The renderers and the examples require the toolkit and the renderers at the
@@ -14,6 +14,6 @@ use (
 // these lines when the requires name real tags.
 replace github.com/gascoigne-ai/uitoolkit v0.0.0-00010101000000-000000000000 => .
 
-replace github.com/gascoigne-ai/uitoolkit/renderer/ebiten v0.0.0-00010101000000-000000000000 => ./renderer/ebiten
+replace github.com/gascoigne-ai/uitoolkit/backend/ebiten v0.0.0-00010101000000-000000000000 => ./backend/ebiten
 
-replace github.com/gascoigne-ai/uitoolkit/renderer/wgpu v0.0.0-00010101000000-000000000000 => ./renderer/wgpu
+replace github.com/gascoigne-ai/uitoolkit/backend/wgpu v0.0.0-00010101000000-000000000000 => ./backend/wgpu

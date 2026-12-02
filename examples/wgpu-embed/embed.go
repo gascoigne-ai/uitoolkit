@@ -12,9 +12,9 @@ import (
 	"runtime"
 	"unsafe"
 
+	wgpurender "github.com/gascoigne-ai/uitoolkit/backend/wgpu"
 	"github.com/gascoigne-ai/uitoolkit/core"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	wgpurender "github.com/gascoigne-ai/uitoolkit/renderer/wgpu"
 	"github.com/gascoigne-ai/uitoolkit/theming"
 )
 

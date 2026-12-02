@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	ebitenrender "github.com/gascoigne-ai/uitoolkit/backend/ebiten"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
-	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
 	"github.com/gascoigne-ai/uitoolkit/window"
 )
 

@@ -1,7 +1,7 @@
 status: blocked
 kind: feature
 commit: feat(wgpu): standalone window loop on Wayland
-scope: renderer/wgpu/window/**,renderer/wgpu/internal/webgpu/**,Makefile,.github/**,.harness/architecture/toolkit.md
+scope: backend/wgpu/window/**,backend/wgpu/internal/webgpu/**,Makefile,.github/**,.harness/architecture/toolkit.md
 not_before: 2026-11-29
 depends_on: 022-wgpu-window
 

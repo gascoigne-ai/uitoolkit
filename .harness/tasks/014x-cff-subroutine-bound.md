@@ -1,7 +1,7 @@
 status: blocked
 kind: bug
 commit: fix(text): bound the work of CFF subroutines
-scope: render/text/**,go.mod,go.sum,.harness/architecture/toolkit.md,Makefile
+scope: internal/text/**,go.mod,go.sum,.harness/architecture/toolkit.md,Makefile
 not_before: 2026-12-02
 
 # A CFF charstring can run without bound

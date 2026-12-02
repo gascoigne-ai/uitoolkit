@@ -27,7 +27,7 @@ import (
 	"os"
 	"time"
 
-	wgpurender "github.com/gascoigne-ai/uitoolkit/renderer/wgpu"
+	wgpurender "github.com/gascoigne-ai/uitoolkit/backend/wgpu"
 )
 
 // installTimeout bounds the download of wgpu-native.

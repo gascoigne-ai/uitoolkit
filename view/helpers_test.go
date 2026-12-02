@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/internal/text"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
-	"github.com/gascoigne-ai/uitoolkit/render/text"
 	"github.com/gascoigne-ai/uitoolkit/theming"
 )
 
@@ -35,7 +35,7 @@ func (m *memClip) Read() (string, error) { return m.text, nil }
 
 func (m *memClip) Write(content string) error { m.text = content; return nil }
 
-// testDevice is a device with no GPU: faces measured by render/text, and
+// testDevice is a device with no GPU: faces measured by internal/text, and
 // offscreens and images that only record.
 type testDevice struct{}
 

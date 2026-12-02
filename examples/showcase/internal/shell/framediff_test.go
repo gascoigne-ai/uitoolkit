@@ -5,9 +5,9 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/internal/text"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
-	"github.com/gascoigne-ai/uitoolkit/render/text"
 )
 
 // recordingDevice makes the offscreens and images of the fake renderer.

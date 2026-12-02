@@ -8,7 +8,7 @@ import (
 
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/wgpubackend"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 )
 
 // The goldens are those of examples/showcase, which Ebitengine draws and which

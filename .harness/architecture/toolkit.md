@@ -4,13 +4,13 @@
 `Offscreen`, `Path` and `Stroke`, `FontSource` and `Face`, `Device`, `InputState`, `Key`, `Cursor`
 and `Host`. `core.Ctx`, `view` and `widget` draw through it and import no GPU library
 (`TestCoreImportsNoEbiten`, `TestViewImportsNoEbiten`, `TestWidgetImportsNoEbiten`, and the same for
-`engine`, `markup` and `desktop/systeminfo`). Each guard also rejects any import under `renderer/`. `render.Graphics` is the record a renderer fills for the
+`engine`, `markup` and `desktop/systeminfo`). Each guard also rejects any import under `backend/`. `render.Graphics` is the record a renderer fills for the
 system report (name and version of the renderer, graphics library, GPU memory, monitor, window).
 
 Invariants:
 
 - **Standard library only.** `render` imports no GPU library and nothing of this module;
-  `render/rendertest` imports only `render` besides. `TestRenderImportsOnlyStandardLibrary` checks
+  `internal/rendertest` imports only `render` besides. `TestRenderImportsOnlyStandardLibrary` checks
   both.
 - **Sub clips without translating.** `Sub(clip)` is the same surface with bounds
   `Bounds().Intersect(clip)` in the same coordinates, because widgets draw in absolute ones.
@@ -77,7 +77,7 @@ Invariants:
 | `Asked` | read in a fixed order | `[]Feature` built on call, in `Feature` order | a stored set (a second source of truth) | features pass a dozen |
 | feature names | index by `Feature` | array table `featureNames` | a switch | never |
 
-## render/rendertest: the golden suite
+## internal/rendertest: the golden suite
 
 `RunSuite(t, device, tolerance, opts...)` is the picture half of the contract: every renderer draws
 the same scenes and compares them with the same goldens. The other half of what a renderer is held
@@ -101,11 +101,11 @@ limit for each shot.
   artifact directory; `go test -artifacts` keeps it.
 - **Goldens.** `testdata/golden/<scene>.png`, one for each scene and no other, embedded with the font
   (Liberation Sans, licence beside it), so a renderer in any module runs the suite. They are what
-  Ebitengine, the reference, draws at tolerance zero (`renderer/ebiten/suite_test.go`) on Linux amd64
+  Ebitengine, the reference, draws at tolerance zero (`backend/ebiten/suite_test.go`) on Linux amd64
   in CI's image under Xvfb and Mesa; other machines, macOS included, do not match, and no test skips.
   A golden is opaque, so it reads back from its PNG byte for byte.
 - **Regeneration.** In that environment, from the root: `xvfb-run -a go test -race
-  ./renderer/ebiten/... -update`, then look at every changed PNG. The goldens are embedded when the
+  ./backend/ebiten/... -update`, then look at every changed PNG. The goldens are embedded when the
   test binary is built, so the next run sees them. `WriteGoldens` refuses a tolerance, a picture that
   is not opaque and one that shows only the backdrop.
 - **Atlas placement.** One run of the suite is exact, alone, with the package's other tests and in a
@@ -115,7 +115,7 @@ limit for each shot.
   help; only images from `NewImage` kept off it did, which costs draw batching in every program, so
   the renderer keeps them on it.
 - **API audit.** `CheckAPI(t, moduleRoot, banned, exceptions)` is the check a renderer module runs on
-  its own exported API (`TestExportedAPINamesNoForeignType`, in `renderer/ebiten` and `renderer/wgpu`).
+  its own exported API (`TestExportedAPINamesNoForeignType`, in `backend/ebiten` and `backend/wgpu`).
   It reads the source of the module (no type information, so only the types as written, not what a call
   returns), every non-test file of every directory but `internal` and `testdata`, whatever the build
   tags, and follows what a caller can name from each exported function, type (aliases and constraints
@@ -132,9 +132,9 @@ limit for each shot.
   whole widths, `Ctx.LineWidth`). The goldens pin this, so fixing it changes `stroke-round-rect`.
   The wgpu renderer keeps the width.
 
-## render/text: measuring and shaping without a GPU
+## internal/text: measuring and shaping without a GPU
 
-`render/text` implements `render.FontSource` over go-text/typesetting, so layout (wrap, ellipsis,
+`internal/text` implements `render.FontSource` over go-text/typesetting, so layout (wrap, ellipsis,
 caret) gets the same widths on every renderer and in tests. Non-test code imports only `render`,
 go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.Face` stays
 `{Source, Size}`: `text.FontSource` is just another pointer source.
@@ -183,7 +183,7 @@ go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.
 - **Plain outlines only.** There is no fallback font. A color (COLR), bitmap or SVG glyph has the
   box and outline of its plain glyph, which may be empty, while `text/v2` draws it in color (a COLR
   glyph in the union of its layers' boxes). In a font with bitmap strikes the box is a strike's, and
-  `text/v2` also picks a strike by the size, which `render/text` does not: the two may differ there,
+  `text/v2` also picks a strike by the size, which `internal/text` does not: the two may differ there,
   and the mask may not hold the outline. No test font has these tables.
 - **Concurrency.** One mutex guards the shaper, segmenter, buffers and go-text's extents cache.
 - **Glyphs over the budget.** `FontSource.overBudget`:
@@ -192,9 +192,9 @@ go-text/typesetting and `x/image/math/fixed` (`TestRenderTextImports`). `render.
   |---|---|---|---|---|
   | `overBudget`, the glyphs of the `glyf` table whose expansion costs over `maxOutlineWork` | built once in `NewFontSource`, never changed; one lookup for each `AppendOutline`; almost always empty | `map[font.GID]struct{}`, nil when empty (a lookup in a nil map costs nothing) | a `[]bool` of nGlyphs (65 KB a font for a set that is empty in every real font); the cost of every glyph kept (read once, so not kept); costs of one level only (an upper bound needs all 21); lazy on the first outline (a lock and a branch for each call, to save about 0.2 ms at load) | a font that loads in a time that matters (`BenchmarkNewFontSource`: about 0.4 ms against 0.2 ms before, Go Regular), or a table over 65535 glyphs |
 
-## renderer/ebiten: the Ebitengine renderer (own module)
+## backend/ebiten: the Ebitengine renderer (own module)
 
-`renderer/ebiten` is the module `github.com/gascoigne-ai/uitoolkit/renderer/ebiten`; its package is named
+`backend/ebiten` is the module `github.com/gascoigne-ai/uitoolkit/backend/ebiten`; its package is named
 `ebitenrender` (a package named `ebiten` would clash with `hajimehoshi/ebiten/v2` in every caller). It
 implements `render` over Ebitengine (`vector`, `text/v2`). Of the toolkit it imports only `render` and `window`
 (`TestEbitenRenderImportsOnlyRenderWindowAndEbiten`, non-test files). `ReadInput` reports
@@ -242,10 +242,10 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
 - **Skip-clear.** `Window.Run` turns off the clearing of the screen before each frame, so a frame the host
   does not draw (`Host.Draw` false) keeps the previous one. A program with its own `ebiten.Game`
   uses `Device.NewCanvas` and handles this itself.
-- **Conformance.** `TestMeasureAndMetricsMatchEbitenText` (`textconformance_test.go`, it needs the run loop, so xvfb) compares `render/text` with `text.Measure` within
-  0.01 px over a corpus, three Go fonts and `renderer/ebiten/testdata/LiberationSans-Regular.ttf`. The Go fonts have
+- **Conformance.** `TestMeasureAndMetricsMatchEbitenText` (`textconformance_test.go`, it needs the run loop, so xvfb) compares `internal/text` with `text.Measure` within
+  0.01 px over a corpus, three Go fonts and `backend/ebiten/testdata/LiberationSans-Regular.ttf`. The Go fonts have
   no kerning, so the cut cases only show on Liberation Sans (SIL OFL 1.1, licence in
-  `renderer/ebiten/testdata/LiberationSans-LICENSE.txt`); a guard fails the test if either side stops kerning "AV".
+  `backend/ebiten/testdata/LiberationSans-LICENSE.txt`); a guard fails the test if either side stops kerning "AV".
   `TestGlyphsMatchEbitenText` holds `AppendGlyphs` to `text.AppendLazyGlyphs` over the same fonts
   and corpus: the same glyph IDs in order, `Mask` equal to each `ImageBounds` and the same cut
   origin, at sizes that use 8, 4, 2 and 1 subpixel places. It compares no coverage bytes.
@@ -257,9 +257,9 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
   `String()` names of `ebiten.Key` and `render.Key`, because users store shortcuts by name.
   `TestKeyNamesRoundTripEveryEbitenKey` fails when either side gains a name the other lacks.
 
-## renderer/wgpu: wgpu-native without cgo (own module)
+## backend/wgpu: wgpu-native without cgo (own module)
 
-`renderer/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/renderer/wgpu` (package
+`backend/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/backend/wgpu` (package
 `wgpurender`) and builds with `CGO_ENABLED=0`. It draws solid and gradient rects, rounded fills,
 rect and rounded outlines, lines, filled and stroked paths, images, masks, text, offscreens and
 clips on offscreens and on the UI of a program that embeds it. Its package `wgpuwindow` (directory `window`) opens a window
@@ -268,8 +268,8 @@ of its own on X11 and macOS ([the window](#the-window-package-wgpuwindow)). What
 
 | directory | may import |
 |---|---|
-| the root package | `internal/install`, `internal/webgpu`, `internal/pathmask`, `internal/glyphmask`, `render`, `render/text`, `golang.org/x/image/math/fixed` (its tests also `render/rendertest`, `internal/webgputest`, Go Mono) |
-| `internal/glyphmask` | `render/text`, `golang.org/x/image/math/fixed`, `golang.org/x/image/vector` (its tests also Go Mono and Go Regular) |
+| the root package | `internal/install`, `internal/webgpu`, `internal/pathmask`, `internal/glyphmask`, `render`, `internal/text`, `golang.org/x/image/math/fixed` (its tests also `internal/rendertest`, `internal/webgputest`, Go Mono) |
+| `internal/glyphmask` | `internal/text`, `golang.org/x/image/math/fixed`, `golang.org/x/image/vector` (its tests also Go Mono and Go Regular) |
 | `internal/install` | the standard library only (the pin file is embedded) |
 | `internal/install/cmd/fetch` | the standard library and `internal/install` |
 | `internal/pathmask` | `render`, `golang.org/x/image/vector` |
@@ -523,7 +523,7 @@ worst 39. Both rules are the reference's on its goldens' platform only.
 
 `DrawText` draws what the reference draws, so that `draw-text` differs by rounding alone.
 
-- **Layout.** `render/text` gives the glyphs (its section above): each has a mask rectangle from the
+- **Layout.** `internal/text` gives the glyphs (its section above): each has a mask rectangle from the
   top left of the text and the place of its outline in it, the subpixel bin included. The shaped
   lines are kept. Tabs are drawn as the font has them; `core` expands them before it draws.
 - **Mask.** `internal/glyphmask` fills the outline in float32 with `golang.org/x/image/vector` in a
@@ -729,7 +729,7 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
 
 ### The window: package `wgpuwindow`
 
-`renderer/wgpu/window` (package `wgpuwindow`) runs a `render.Host` in a window of its own, without cgo. It is a
+`backend/wgpu/window` (package `wgpuwindow`) runs a `render.Host` in a window of its own, without cgo. It is a
 `window.Runner` (`var _ window.Runner`). `New(config window.Config, opts ...Option)` takes the window the
 application asks for (title, size in logical pixels, minimum size, `Resizable`); the `Option`s left are
 `LibraryPath`, `NoDownload` (no download of wgpu-native; see the install above) and the capture of the tests.
@@ -1037,7 +1037,7 @@ the draw calls are checked against `rendertest.Canvas`.
 - **No GPU library.** The `Ctx` draw calls take a `render.Canvas`; `Clip` returns a canvas limited
   to a logical rect (device pixels, cut to the canvas). No file of `core`, a test included, imports
   Ebitengine or `ebitenrender` (`TestCoreImportsNoEbiten`); its tests use a `testDevice` built on
-  `render/text` and `rendertest`.
+  `internal/text` and `rendertest`.
 - **Theme and tokens**: the look, the tokens and the theme pipeline are in `docs/ui-guidelines.md`
   (Sizes, Color roles, Theming pipeline); the contributor rules for changing them in `style.md`.
 - **Sizes and theme metrics.** `Theme.Metrics` holds what a theme says about sizes: three knobs
@@ -1364,7 +1364,7 @@ without cgo and without Ebitengine (`make deps-check`). `-wgpu-lib` names wgpu-n
   down, the characters typed exactly, buttons, wheel and pointer; not the tick on which events land.
   Within each window, every tick, a duration starts at 1 and grows by 1. The server's key repeat is
   off, or the characters would depend on timing. It has its own XTEST binding: that of
-  `renderer/wgpu` is internal to that module.
+  `backend/wgpu` is internal to that module.
   - **It runs on a private X server only.** The script presses every key there is, the power, sleep
     and lock keys among them, and clicks and drags. `openServer`, the one way to the calls that send
     them, refuses unless `UITOOLKIT_PARITY_DISPLAY` names the display of `DISPLAY` and the root
@@ -1500,7 +1500,7 @@ skips them.
 
 ## examples/wgpu-window: a UI in a wgpu window
 
-The smallest `render.Host` in `renderer/wgpu/window`: a focused text field, a button and its click
+The smallest `render.Host` in `backend/wgpu/window`: a focused text field, a button and its click
 count, built with `CGO_ENABLED=0` and without Ebitengine (`make deps-check`). `-wgpu-lib` is the
 library (by default `UITOOLKIT_WGPU_LIB`, then the installed or downloaded release). Held keys repeat with the
 timing of `desktop/keyrepeat`. It draws no icons: their masks are offscreens of `core.Ctx`, which it
@@ -1513,14 +1513,14 @@ The repo holds four modules; `go.work` (committed, for development only: consume
 | Module | Path | Tag |
 |---|---|---|
 | toolkit (root) | `github.com/gascoigne-ai/uitoolkit` | `vX.Y.Z` |
-| Ebitengine renderer | `github.com/gascoigne-ai/uitoolkit/renderer/ebiten` | `renderer/ebiten/vX.Y.Z` |
-| wgpu renderer | `github.com/gascoigne-ai/uitoolkit/renderer/wgpu` | `renderer/wgpu/vX.Y.Z` |
+| Ebitengine renderer | `github.com/gascoigne-ai/uitoolkit/backend/ebiten` | `backend/ebiten/vX.Y.Z` |
+| wgpu renderer | `github.com/gascoigne-ai/uitoolkit/backend/wgpu` | `backend/wgpu/vX.Y.Z` |
 | examples | `github.com/gascoigne-ai/uitoolkit/examples` | none |
 
 - **Root stands alone.** It never requires a renderer or a GPU library; `make deps-check` and the CI job `deps`
   run `go list -deps -test ./...` with `GOWORK=off` and fail on `hajimehoshi` or `wgpu`, check `go mod tidy -diff`
   and build with `CGO_ENABLED=0`. Root checks run with `GOWORK=off`; the other modules run in the workspace.
-- **Release order.** Tag the root first, then bump the `require` of the root in `renderer/ebiten/go.mod` (and
+- **Release order.** Tag the root first, then bump the `require` of the root in `backend/ebiten/go.mod` (and
   in `examples/go.mod`) to that tag, then tag the renderer.
 - **Before the first tag.** The renderers and the examples require the toolkit (and the examples both renderers) at
   `v0.0.0-00010101000000-000000000000`, and `go.work` replaces exactly that version with the local directory,

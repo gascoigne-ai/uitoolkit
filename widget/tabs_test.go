@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 )
 
 // Regression: a tab in a monospace view (a raw body, a TextArea) was one

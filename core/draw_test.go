@@ -8,8 +8,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 )
 
 // What each Ctx draw call asks of a canvas. The geometry is what the canvases

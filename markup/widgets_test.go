@@ -9,9 +9,9 @@ import (
 	"golang.org/x/image/font/gofont/gomono"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/internal/text"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
-	"github.com/gascoigne-ai/uitoolkit/render/text"
 	"github.com/gascoigne-ai/uitoolkit/view"
 	"github.com/gascoigne-ai/uitoolkit/widget"
 )

@@ -1,14 +1,14 @@
 // Package wgpubackend opens what the wgpu renderer gives the showcase: a
-// window of renderer/wgpu/window.
+// window of backend/wgpu/window.
 package wgpubackend
 
 import (
 	"fmt"
 	"maps"
 
+	"github.com/gascoigne-ai/uitoolkit/backend/wgpu/window"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
-	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/window"
 )
 

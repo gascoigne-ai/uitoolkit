@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
+	ebitenrender "github.com/gascoigne-ai/uitoolkit/backend/ebiten"
+	"github.com/gascoigne-ai/uitoolkit/backend/wgpu/window"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
-	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window"
 	neutral "github.com/gascoigne-ai/uitoolkit/window"
 )
 

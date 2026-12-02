@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden screenshots")

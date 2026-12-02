@@ -3,12 +3,12 @@ package markup
 import (
 	"image"
 
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/internal/text"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
-	"github.com/gascoigne-ai/uitoolkit/render/text"
 )
 
-// testDevice is a device with no GPU: faces measured by render/text, and
+// testDevice is a device with no GPU: faces measured by internal/text, and
 // offscreens and images that only record.
 type testDevice struct{}
 

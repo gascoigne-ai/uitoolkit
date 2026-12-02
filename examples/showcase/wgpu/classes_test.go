@@ -11,8 +11,8 @@ import (
 
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/wgpubackend"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 )
 
 // textNoiseFloor is the noise of text: the toolkit draws a string in two

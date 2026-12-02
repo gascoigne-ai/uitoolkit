@@ -13,7 +13,7 @@ The repository holds three Go modules (Go 1.27.4 or newer):
 | Module | What it is |
 |---|---|
 | `github.com/gascoigne-ai/uitoolkit` | the toolkit: `core`, `view`, `widget`, `markup`, `theming`, `engine`, `desktop/*`, `render`. No GPU library, no cgo. |
-| `github.com/gascoigne-ai/uitoolkit/renderer/ebiten` | the renderer on Ebitengine (package `ebitenrender`) |
+| `github.com/gascoigne-ai/uitoolkit/backend/ebiten` | the renderer on Ebitengine (package `ebitenrender`) |
 | `github.com/gascoigne-ai/uitoolkit/examples` | the showcase: every widget in one window |
 
 No version is tagged yet. The renderer module requires the toolkit at the placeholder version `v0.0.0-00010101000000-000000000000`, which no proxy serves, so a plain `go get` of the renderer does not resolve. Until the first tag, clone the repository and point your module at the clone:
@@ -21,12 +21,12 @@ No version is tagged yet. The renderer module requires the toolkit at the placeh
 ```
 require (
 	github.com/gascoigne-ai/uitoolkit v0.0.0-00010101000000-000000000000
-	github.com/gascoigne-ai/uitoolkit/renderer/ebiten v0.0.0-00010101000000-000000000000
+	github.com/gascoigne-ai/uitoolkit/backend/ebiten v0.0.0-00010101000000-000000000000
 	github.com/hajimehoshi/ebiten/v2 v2.10.5
 )
 
 replace github.com/gascoigne-ai/uitoolkit => ../uitoolkit
-replace github.com/gascoigne-ai/uitoolkit/renderer/ebiten => ../uitoolkit/renderer/ebiten
+replace github.com/gascoigne-ai/uitoolkit/backend/ebiten => ../uitoolkit/backend/ebiten
 ```
 
 Then run `go mod tidy`. Ebitengine needs cgo and, on Linux, the X11 and OpenGL development packages (`libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config` on Debian and Ubuntu).
@@ -49,7 +49,7 @@ import (
 
 	"github.com/gascoigne-ai/uitoolkit/core"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
+	ebitenrender "github.com/gascoigne-ai/uitoolkit/backend/ebiten"
 	"github.com/gascoigne-ai/uitoolkit/theming"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"

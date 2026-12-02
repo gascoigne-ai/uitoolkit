@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 )
 
 func TestPathRecordsSegmentsInOrder(t *testing.T) {

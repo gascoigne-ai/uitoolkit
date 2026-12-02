@@ -2,7 +2,7 @@
 
 package inputparity
 
-// The calls of Xlib and XTEST the script is played with. renderer/wgpu has
+// The calls of Xlib and XTEST the script is played with. backend/wgpu has
 // bindings of its own for the tests of its window, which are internal to it.
 
 import (

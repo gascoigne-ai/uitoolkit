@@ -3,8 +3,8 @@ package core
 import (
 	"testing"
 
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 )
 
 func maskCtx(t *testing.T) *Ctx {

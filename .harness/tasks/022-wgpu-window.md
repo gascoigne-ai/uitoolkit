@@ -1,7 +1,7 @@
 status: todo
 kind: feature
 commit: feat(wgpu): standalone window loop on macOS and X11
-scope: renderer/wgpu/window/**,renderer/wgpu/internal/webgpu/**,renderer/wgpu/*_test.go,examples/showcase/**,Makefile,.github/**,CLAUDE.md,.harness/architecture/toolkit.md,.harness/overview.md
+scope: backend/wgpu/window/**,backend/wgpu/internal/webgpu/**,backend/wgpu/*_test.go,examples/showcase/**,Makefile,.github/**,CLAUDE.md,.harness/architecture/toolkit.md,.harness/overview.md
 not_before: 2026-11-25
 depends_on: 015-wgpu-embed-api
 
@@ -81,4 +81,4 @@ Next, in order:
 
 Not tested anywhere: a real Linux desktop, window manager, XWayland or HiDPI; real Vulkan hardware; linux/arm64; an Intel Mac; a window on another Space.
 
-Known and left, not filed as issues (each scored below 5; filing needs the user's yes): `Close` can block in `wgpuSurfaceRelease` after the X server dies; SIGPIPE can end the process when it dies; a cursor change can still crash if another xcb user reads the loss right after the flush; Xft `*dpi` patterns are not matched; old Greek and Cyrillic keysyms type nothing without an input method; the doc in `renderer/wgpu/embed.go` says a wrong-sized view stretches the UI where it clips; a small difference in input-method duplicate handling; a second window's `Run` started inside a turn drains the shared macOS pool out of order; the class check gives a square-cap stroke wider than about 5 px too little room, so it can fail falsely (1 x 2); the parity summary may differ if one window sees a release a tick later than the other (1 x 2).
+Known and left, not filed as issues (each scored below 5; filing needs the user's yes): `Close` can block in `wgpuSurfaceRelease` after the X server dies; SIGPIPE can end the process when it dies; a cursor change can still crash if another xcb user reads the loss right after the flush; Xft `*dpi` patterns are not matched; old Greek and Cyrillic keysyms type nothing without an input method; the doc in `backend/wgpu/embed.go` says a wrong-sized view stretches the UI where it clips; a small difference in input-method duplicate handling; a second window's `Run` started inside a turn drains the shared macOS pool out of order; the class check gives a square-cap stroke wider than about 5 px too little room, so it can fail falsely (1 x 2); the parity summary may differ if one window sees a release a tick later than the other (1 x 2).

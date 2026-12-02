@@ -36,9 +36,9 @@ jobs:
       - name: fetch the pinned wgpu-native
         run: make wgpu-native
       - name: the layout table matches the pinned headers
-        run: make wgpu-layout && git diff --exit-code renderer/wgpu/internal/webgpu/testdata/layout.txt
+        run: make wgpu-layout && git diff --exit-code backend/wgpu/internal/webgpu/testdata/layout.txt
       - name: the Xlib layout table matches the system headers
-        run: make x11-layout && git diff --exit-code renderer/wgpu/window/internal/x11/testdata/x11-layout.txt
+        run: make x11-layout && git diff --exit-code backend/wgpu/window/internal/x11/testdata/x11-layout.txt
       - name: make check
         run: xvfb-run -a -s "-screen 0 1280x1024x24" make check
   wgpu-macos:
@@ -55,8 +55,8 @@ jobs:
       - name: fetch the pinned wgpu-native
         run: make wgpu-native
       - name: the layout table matches the pinned headers
-        run: make wgpu-layout && git diff --exit-code renderer/wgpu/internal/webgpu/testdata/layout.txt
-      # The tests of renderer/wgpu/window open windows in the session of the
+        run: make wgpu-layout && git diff --exit-code backend/wgpu/internal/webgpu/testdata/layout.txt
+      # The tests of backend/wgpu/window open windows in the session of the
       # runner and post events to their own process.
       - name: native wgpu and window tests
         timeout-minutes: 15
@@ -83,10 +83,10 @@ jobs:
           GOWORK: "off"
         run: go test ./core/...
       - name: build and vet the renderer
-        working-directory: renderer/ebiten
+        working-directory: backend/ebiten
         run: go build ./... && go vet ./...
       - name: build and vet the wgpu renderer without cgo
-        working-directory: renderer/wgpu
+        working-directory: backend/wgpu
         env:
           CGO_ENABLED: "0"
         run: go build ./... && go vet ./...

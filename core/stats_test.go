@@ -4,7 +4,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 )
 
 func TestRoundedFillIsOneMaskDraw(t *testing.T) {

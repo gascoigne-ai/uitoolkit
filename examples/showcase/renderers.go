@@ -1,9 +1,9 @@
 package main
 
 import (
+	ebitenrender "github.com/gascoigne-ai/uitoolkit/backend/ebiten"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/wgpubackend"
-	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
 	"github.com/gascoigne-ai/uitoolkit/window"
 )
 

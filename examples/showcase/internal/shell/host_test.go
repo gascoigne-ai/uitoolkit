@@ -4,11 +4,11 @@ import (
 	"testing"
 	"time"
 
+	ebitenrender "github.com/gascoigne-ai/uitoolkit/backend/ebiten"
 	"github.com/gascoigne-ai/uitoolkit/core"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/sections"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/render"
-	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
-	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
 )
 
 func newTestHost(t *testing.T, readInput func() render.InputState) *host {

@@ -14,7 +14,7 @@ func TestSectionsImportNoEbiten(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, dependency := range strings.Fields(string(out)) {
-		if strings.Contains(dependency, "hajimehoshi") || strings.Contains(dependency, "uitoolkit/renderer/") {
+		if strings.Contains(dependency, "hajimehoshi") || strings.Contains(dependency, "uitoolkit/backend/") {
 			t.Errorf("sections depend on %s", dependency)
 		}
 	}
