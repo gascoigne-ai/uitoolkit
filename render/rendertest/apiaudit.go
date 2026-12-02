@@ -216,15 +216,15 @@ func receiverName(expr ast.Expr) string {
 
 // rootWalk is what is done from one root, given the walker of it and the
 // trail so far.
-type rootWalk func(current *walker, trail []string)
+type rootWalk func(w *walker, trail []string)
 
 // leaks walks each exported root of the package.
 func (result *pkg) leaks(banned []string) []leak {
 	var found []leak
 	root := func(name string, walk rootWalk) {
-		current := &walker{pkg: result, banned: banned, root: name, visited: map[string]bool{}}
-		walk(current, []string{name})
-		found = append(found, current.found...)
+		w := &walker{pkg: result, banned: banned, root: name, visited: map[string]bool{}}
+		walk(w, []string{name})
+		found = append(found, w.found...)
 	}
 	for _, file := range result.files {
 		source := result.sources[file]
@@ -252,7 +252,7 @@ func funcRoot(declaration *ast.FuncDecl, source *sourceFile, root func(string, r
 		}
 		name = receiver + "." + name
 	}
-	root(name, func(current *walker, trail []string) { current.funcType(source, trail, declaration.Type) })
+	root(name, func(w *walker, trail []string) { w.funcType(place{source, trail}, declaration.Type) })
 }
 
 func genRoots(declaration *ast.GenDecl, source *sourceFile, root func(string, rootWalk)) {
@@ -260,215 +260,17 @@ func genRoots(declaration *ast.GenDecl, source *sourceFile, root func(string, ro
 		switch spec := spec.(type) {
 		case *ast.TypeSpec:
 			if spec.Name.IsExported() {
-				root(spec.Name.Name, func(current *walker, trail []string) {
-					current.visited[spec.Name.Name] = true
-					current.typeSpec(source, trail, spec)
+				root(spec.Name.Name, func(w *walker, trail []string) {
+					w.visited[spec.Name.Name] = true
+					w.typeSpec(place{source, trail}, spec)
 				})
 			}
 		case *ast.ValueSpec:
 			for _, name := range spec.Names {
 				if name.IsExported() {
-					root(name.Name, func(current *walker, trail []string) { current.valueSpec(source, trail, spec) })
+					root(name.Name, func(w *walker, trail []string) { w.valueSpec(place{source, trail}, spec) })
 				}
 			}
 		}
 	}
-}
-
-// walker follows the types one root names, and keeps the banned ones it meets.
-type walker struct {
-	pkg     *pkg
-	banned  []string
-	root    string
-	visited map[string]bool
-	found   []leak
-}
-
-func with(trail []string, step string) []string {
-	return append(trail[:len(trail):len(trail)], step)
-}
-
-func (current *walker) report(trail []string, what string) {
-	current.found = append(current.found, leak{root: current.root, path: with(trail, what)})
-}
-
-func (current *walker) typeSpec(source *sourceFile, trail []string, spec *ast.TypeSpec) {
-	current.fields(source, trail, spec.TypeParams, "type parameter")
-	current.expr(source, trail, spec.Type)
-}
-
-// valueSpec checks the type of a constant or variable and, for the value tells
-// a caller what the type does not, every banned selector of its initializer.
-func (current *walker) valueSpec(source *sourceFile, trail []string, spec *ast.ValueSpec) {
-	if spec.Type != nil {
-		current.expr(source, trail, spec.Type)
-	}
-	for _, value := range spec.Values {
-		ast.Inspect(value, func(node ast.Node) bool {
-			if selector, ok := node.(*ast.SelectorExpr); ok {
-				current.selector(source, with(trail, "initializer"), selector)
-			}
-			return true
-		})
-	}
-}
-
-func (current *walker) funcType(source *sourceFile, trail []string, function *ast.FuncType) {
-	current.fields(source, trail, function.TypeParams, "type parameter")
-	current.fields(source, trail, function.Params, "parameter")
-	current.fields(source, trail, function.Results, "result")
-}
-
-// fields walks each field of a parameter, result or type parameter list, named
-// by what it is and what the first name is.
-func (current *walker) fields(source *sourceFile, trail []string, list *ast.FieldList, kind string) {
-	if list == nil {
-		return
-	}
-	for _, field := range list.List {
-		label := kind
-		if len(field.Names) > 0 {
-			label += " " + field.Names[0].Name
-		}
-		current.expr(source, with(trail, label), field.Type)
-	}
-}
-
-func (current *walker) expr(source *sourceFile, trail []string, expr ast.Expr) {
-	switch expr := expr.(type) {
-	case *ast.Ident:
-		current.ident(trail, expr.Name)
-	case *ast.SelectorExpr:
-		current.selector(source, trail, expr)
-	case *ast.StarExpr:
-		current.expr(source, trail, expr.X)
-	case *ast.ParenExpr:
-		current.expr(source, trail, expr.X)
-	case *ast.UnaryExpr:
-		current.expr(source, trail, expr.X)
-	case *ast.BinaryExpr:
-		current.expr(source, trail, expr.X)
-		current.expr(source, trail, expr.Y)
-	case *ast.ArrayType:
-		current.expr(source, trail, expr.Elt)
-	case *ast.Ellipsis:
-		current.expr(source, trail, expr.Elt)
-	case *ast.ChanType:
-		current.expr(source, trail, expr.Value)
-	case *ast.MapType:
-		current.expr(source, trail, expr.Key)
-		current.expr(source, trail, expr.Value)
-	case *ast.IndexExpr:
-		current.expr(source, trail, expr.X)
-		current.expr(source, trail, expr.Index)
-	case *ast.IndexListExpr:
-		current.expr(source, trail, expr.X)
-		for _, index := range expr.Indices {
-			current.expr(source, trail, index)
-		}
-	case *ast.FuncType:
-		current.funcType(source, trail, expr)
-	case *ast.StructType:
-		current.structType(source, trail, expr)
-	case *ast.InterfaceType:
-		current.interfaceType(source, trail, expr)
-	}
-}
-
-// ident follows a name of this package into its declaration. The methods of an
-// exported type are roots of their own; those of an unexported one are what a
-// caller reaches through the value that holds it, so they are followed here.
-func (current *walker) ident(trail []string, name string) {
-	declarations, declared := current.pkg.types[name]
-	if !declared {
-		if name == "uintptr" {
-			current.report(trail, name)
-		}
-		return
-	}
-	if current.visited[name] {
-		return
-	}
-	current.visited[name] = true
-	trail = with(trail, name)
-	for _, declaration := range declarations {
-		current.typeSpec(declaration.file, trail, declaration.spec)
-	}
-	if ast.IsExported(name) {
-		return
-	}
-	for _, method := range current.pkg.methods[name] {
-		if method.decl.Name.IsExported() {
-			current.funcType(method.file, with(trail, "method "+method.decl.Name.Name), method.decl.Type)
-		}
-	}
-}
-
-func (current *walker) selector(source *sourceFile, trail []string, selector *ast.SelectorExpr) {
-	name, ok := selector.X.(*ast.Ident)
-	if !ok {
-		return
-	}
-	importPath, imported := source.imports[name.Name]
-	if !imported {
-		return
-	}
-	if current.isBanned(importPath) || (importPath == "unsafe" && selector.Sel.Name == "Pointer") {
-		current.report(trail, name.Name+"."+selector.Sel.Name)
-	}
-}
-
-func (current *walker) isBanned(importPath string) bool {
-	if strings.Contains(importPath+"/", "/internal/") {
-		return true
-	}
-	return slices.ContainsFunc(current.banned, func(prefix string) bool { return strings.HasPrefix(importPath, prefix) })
-}
-
-// structType follows the exported fields and every embedded one, for an
-// embedded type promotes its exported fields and methods whatever its name.
-func (current *walker) structType(source *sourceFile, trail []string, structure *ast.StructType) {
-	for _, field := range structure.Fields.List {
-		if len(field.Names) == 0 {
-			current.expr(source, with(trail, "embedded "+typeName(field.Type)), field.Type)
-			continue
-		}
-		for _, name := range field.Names {
-			if name.IsExported() {
-				current.expr(source, with(trail, "field "+name.Name), field.Type)
-				break
-			}
-		}
-	}
-}
-
-// interfaceType follows the exported methods and the embedded interfaces; an
-// unexported method seals an interface and a caller cannot name it.
-func (current *walker) interfaceType(source *sourceFile, trail []string, contract *ast.InterfaceType) {
-	for _, field := range contract.Methods.List {
-		if len(field.Names) == 0 {
-			current.expr(source, with(trail, "embedded "+typeName(field.Type)), field.Type)
-			continue
-		}
-		if field.Names[0].IsExported() {
-			current.expr(source, with(trail, "method "+field.Names[0].Name), field.Type)
-		}
-	}
-}
-
-// typeName is the name an embedded type goes by.
-func typeName(expr ast.Expr) string {
-	switch expr := expr.(type) {
-	case *ast.SelectorExpr:
-		return expr.Sel.Name
-	case *ast.Ident:
-		return expr.Name
-	case *ast.StarExpr:
-		return typeName(expr.X)
-	case *ast.IndexExpr:
-		return typeName(expr.X)
-	case *ast.IndexListExpr:
-		return typeName(expr.X)
-	}
-	return ""
 }

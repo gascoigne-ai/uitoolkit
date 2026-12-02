@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math"
 )
 
 // Tolerance is what a golden comparison forgives. A pixel whose channels all
@@ -39,7 +40,7 @@ type Difference struct {
 	// Diff again, which cannot work, as red on black loses the gap. Revisit
 	// for a floor per channel, for spatial rules or for channels wider than 8
 	// bits.
-	Deltas [256]int
+	Deltas [maxChannelGap + 1]int
 	// Diff shows the differing pixels in red on black.
 	Diff *image.RGBA
 }
@@ -60,14 +61,23 @@ func Compare(got, want *image.RGBA) (Difference, error) {
 	return found, nil
 }
 
+// maxChannelGap is the largest gap of a channel of 8 bits.
+const maxChannelGap = math.MaxUint8
+
+// The colors of Difference.Diff: black where a pixel is equal, red where not.
+var (
+	diffSame    = color.RGBA{A: 255}
+	diffDiffers = color.RGBA{R: 255, A: 255}
+)
+
 // add counts the pixel at point, whose channels differ by at most delta.
 func (d *Difference) add(point image.Point, delta uint8) {
 	d.Deltas[delta]++
 	if delta == 0 {
-		d.Diff.SetRGBA(point.X, point.Y, color.RGBA{A: 255})
+		d.Diff.SetRGBA(point.X, point.Y, diffSame)
 		return
 	}
-	d.Diff.SetRGBA(point.X, point.Y, color.RGBA{R: 255, A: 255})
+	d.Diff.SetRGBA(point.X, point.Y, diffDiffers)
 	if d.Pixels == 0 {
 		d.First = point
 	}

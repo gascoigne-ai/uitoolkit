@@ -94,20 +94,27 @@ func RunSuite(t *testing.T, device render.Device, tolerance Tolerance, opts ...S
 	for _, listed := range selected {
 		t.Run(listed.name, func(t *testing.T) {
 			got := paintScene(on, surface, listed)
-			if config.writeDir != "" {
-				if err := writeGolden(config.writeDir, listed.name, got); err != nil {
-					t.Fatal(err)
-				}
-				return
-			}
-			want, err := loadGolden(listed.name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := checkScene(listed.name, got, want, tolerance, t.ArtifactDir()); err != nil {
-				t.Error(err)
-			}
+			checkOrWriteGolden(t, config.writeDir, listed.name, got, tolerance)
 		})
+	}
+}
+
+// checkOrWriteGolden writes got as the golden picture of the scene name when
+// writeDir is set, and otherwise compares it with the golden picture.
+func checkOrWriteGolden(t *testing.T, writeDir, name string, got *image.RGBA, tolerance Tolerance) {
+	t.Helper()
+	if writeDir != "" {
+		if err := writeGolden(writeDir, name, got); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := loadGolden(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkScene(name, got, want, tolerance, t.ArtifactDir()); err != nil {
+		t.Error(err)
 	}
 }
 
