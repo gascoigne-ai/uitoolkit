@@ -207,7 +207,7 @@ func (native *nativeSurface) encode(encoder webgpu.CommandEncoder, view webgpu.T
 	if err := native.renderer.Resize(native.size.X, native.size.Y); err != nil {
 		return err
 	}
-	canvas, err := native.renderer.Begin(wgpurender.NativeEncoder(encoder), wgpurender.NativeView(view))
+	canvas, err := native.renderer.Begin(wgpurender.NativeEncoder(encoder), wgpurender.ViewTarget{View: wgpurender.NativeView(view)})
 	if err != nil {
 		return err
 	}

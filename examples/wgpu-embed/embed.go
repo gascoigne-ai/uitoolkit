@@ -13,6 +13,7 @@ import (
 	"unsafe"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
+	"github.com/gascoigne-ai/uitoolkit/render"
 	wgpurender "github.com/gascoigne-ai/uitoolkit/renderer/wgpu"
 	"github.com/gascoigne-ai/uitoolkit/theming"
 )
@@ -37,6 +38,24 @@ const triangleShader = `
 }
 `
 
+// sampleShader lays the UI texture over the left half of the view: texel for
+// texel, where a fragment at x,y of the view reads the texel x,y of the texture.
+// The pass blends it as premultiplied source-over, as the renderer does for the
+// right half.
+const sampleShader = `
+@group(0) @binding(0) var ui: texture_2d<f32>;
+
+@vertex fn vertex_main(@builtin(vertex_index) corner: u32) -> @builtin(position) vec4f {
+	let right = ((0x32u >> corner) & 1u) == 1u;
+	let low = ((0x2cu >> corner) & 1u) == 1u;
+	return vec4f(select(-1.0, 0.0, right), select(1.0, -1.0, low), 0.0, 1.0);
+}
+
+@fragment fn fragment_main(@builtin(position) at: vec4f) -> @location(0) vec4f {
+	return textureLoad(ui, vec2i(at.xy), 0);
+}
+`
+
 // rowBytes is the bytes of a row of the view; 320 pixels make a multiple of the
 // 256 a copy into a buffer asks for.
 const rowBytes = viewWidth * 4
@@ -46,10 +65,19 @@ const rowBytes = viewWidth * 4
 type app struct {
 	library                          *wgpu
 	instance, adapter, device, queue uintptr
-	texture, view, pipeline, module  uintptr
+	// texture and view are the picture of the frames. The renderer draws the UI
+	// into uiTexture, which the program samples; and into the right half of view,
+	// in a viewport.
+	texture, view, uiTexture, uiView uintptr
+	triangle, sampling               shaded
+	bindLayout, pipelineLayout       uintptr
+	bindGroup                        uintptr
 	renderer                         *wgpurender.Device
 	shown                            *program
 }
+
+// shaded is a render pipeline and the module of its shaders.
+type shaded struct{ module, pipeline uintptr }
 
 // newApp makes the program's device, its target and the renderer on them, from
 // the wgpu-native at path.
@@ -70,10 +98,10 @@ func (app *app) open(path string) error {
 	if err := app.openDevice(); err != nil {
 		return err
 	}
-	if err := app.makeTarget(); err != nil {
+	if err := app.makeTargets(); err != nil {
 		return err
 	}
-	if err := app.makePipeline(); err != nil {
+	if err := app.makePipelines(); err != nil {
 		return err
 	}
 
@@ -90,7 +118,9 @@ func (app *app) open(path string) error {
 		return fmt.Errorf("start the toolkit: %w", err)
 	}
 	app.shown = &program{ctx: ctx}
-	width, height := app.shown.Layout(viewWidth, viewHeight, 1)
+	// The UI is laid out for its own half of the view, whichever target it is
+	// drawn on.
+	width, height := app.shown.Layout(uiWidth, viewHeight, 1)
 	return renderer.Resize(width, height)
 }
 
@@ -132,27 +162,56 @@ func (app *app) openDevice() error {
 	return nil
 }
 
-// makeTarget makes the texture the frames are drawn into, where a window's
-// surface would give one.
-func (app *app) makeTarget() error {
+// makeTargets makes the texture the frames are drawn into, where a window's
+// surface would give one, and the texture the UI is drawn into for the program to
+// sample.
+func (app *app) makeTargets() error {
+	var err error
+	if app.texture, app.view, err = app.makeTexture(viewWidth, viewHeight, usageRenderAttachment|usageCopySrc); err != nil {
+		return err
+	}
+	// The renderer draws on it, so it is a render attachment; the program reads it,
+	// so it is bound.
+	app.uiTexture, app.uiView, err = app.makeTexture(uiWidth, viewHeight, usageRenderAttachment|usageTextureBinding)
+	return err
+}
+
+func (app *app) makeTexture(width, height uint32, usage uint64) (texture, view uintptr, err error) {
 	descriptor := &textureDescriptor{
-		Usage: usageRenderAttachment | usageCopySrc, Dimension: dimension2D,
-		Size:   extent3D{Width: viewWidth, Height: viewHeight, DepthOrArrayLayers: 1},
+		Usage: usage, Dimension: dimension2D,
+		Size:   extent3D{Width: width, Height: height, DepthOrArrayLayers: 1},
 		Format: formatRGBA8Unorm, MipLevelCount: 1, SampleCount: 1,
 	}
 	var pinner runtime.Pinner
 	pinner.Pin(descriptor)
 	defer pinner.Unpin()
-	if app.texture = app.library.deviceCreateTexture(app.device, descriptor); app.texture == 0 {
-		return errors.New("no texture")
+	if texture = app.library.deviceCreateTexture(app.device, descriptor); texture == 0 {
+		return 0, 0, errors.New("no texture")
 	}
-	if app.view = app.library.textureCreateView(app.texture, nil); app.view == 0 {
-		return errors.New("no texture view")
+	if view = app.library.textureCreateView(texture, nil); view == 0 {
+		return texture, 0, errors.New("no texture view")
 	}
-	return nil
+	return texture, view, nil
 }
 
-func (app *app) makePipeline() error {
+func (app *app) makePipelines() error {
+	var err error
+	if app.triangle, err = app.makePipeline(triangleShader, 0, nil); err != nil {
+		return err
+	}
+	if err := app.makeSamplingLayouts(); err != nil {
+		return err
+	}
+	// Premultiplied source-over, so that the UI shows what lies under its
+	// translucent pixels.
+	over := blendComponent{Operation: blendOperationAdd, SrcFactor: blendFactorOne, DstFactor: blendFactorOneMinusSrcAlpha}
+	app.sampling, err = app.makePipeline(sampleShader, app.pipelineLayout, &blendState{Color: over, Alpha: over})
+	return err
+}
+
+// makePipeline makes a pipeline of a shader with vertex_main and fragment_main
+// that draws triangles into the target; layout is zero for one of no bindings.
+func (app *app) makePipeline(shader string, layout uintptr, blend *blendState) (shaded, error) {
 	var pinner runtime.Pinner
 	defer pinner.Unpin()
 	text := func(value string) stringView {
@@ -160,33 +219,80 @@ func (app *app) makePipeline() error {
 		pinner.Pin(&data[0])
 		return stringView{Data: unsafe.Pointer(&data[0]), Length: uintptr(len(data))}
 	}
-	source := &shaderSourceWGSL{Chain: chainedStruct{SType: sTypeShaderSourceWGSL}, Code: text(triangleShader)}
+	source := &shaderSourceWGSL{Chain: chainedStruct{SType: sTypeShaderSourceWGSL}, Code: text(shader)}
 	pinner.Pin(source)
-	shader := &shaderModuleDescriptor{NextInChain: &source.Chain}
-	pinner.Pin(shader)
-	if app.module = app.library.deviceCreateShaderModule(app.device, shader); app.module == 0 {
-		return errors.New("no shader module")
+	module := &shaderModuleDescriptor{NextInChain: &source.Chain}
+	pinner.Pin(module)
+	made := shaded{module: app.library.deviceCreateShaderModule(app.device, module)}
+	if made.module == 0 {
+		return shaded{}, errors.New("no shader module")
 	}
 	target := &colorTargetState{Format: formatRGBA8Unorm, WriteMask: writeMaskAll}
+	if blend != nil {
+		pinner.Pin(blend)
+		target.Blend = unsafe.Pointer(blend)
+	}
 	pinner.Pin(target)
-	fragment := &fragmentState{Module: app.module, EntryPoint: text("fragment_main"), TargetCount: 1, Targets: target}
+	fragment := &fragmentState{Module: made.module, EntryPoint: text("fragment_main"), TargetCount: 1, Targets: target}
 	pinner.Pin(fragment)
 	descriptor := &renderPipelineDescriptor{
-		Vertex:      vertexState{Module: app.module, EntryPoint: text("vertex_main")},
+		Layout:      layout,
+		Vertex:      vertexState{Module: made.module, EntryPoint: text("vertex_main")},
 		Primitive:   primitiveState{Topology: triangleList, FrontFace: frontFaceCCW, CullMode: cullModeNone},
 		Multisample: multisampleState{Count: 1, Mask: ^uint32(0)},
 		Fragment:    fragment,
 	}
 	pinner.Pin(descriptor)
-	if app.pipeline = app.library.deviceCreateRenderPipeline(app.device, descriptor); app.pipeline == 0 {
-		return errors.New("no render pipeline")
+	if made.pipeline = app.library.deviceCreateRenderPipeline(app.device, descriptor); made.pipeline == 0 {
+		return made, errors.New("no render pipeline")
+	}
+	return made, nil
+}
+
+// makeSamplingLayouts makes what the pass that samples the UI texture binds: one
+// texture, read by the fragment shader.
+func (app *app) makeSamplingLayouts() error {
+	library := app.library
+	var pinner runtime.Pinner
+	defer pinner.Unpin()
+	entry := &bindGroupLayoutEntry{
+		Visibility: shaderStageFragment,
+		Texture:    textureBindingLayout{SampleType: textureSampleTypeFloat, ViewDimension: textureViewDimension2D},
+	}
+	layout := &bindGroupLayoutDescriptor{EntryCount: 1, Entries: entry}
+	pinner.Pin(entry)
+	pinner.Pin(layout)
+	if app.bindLayout = library.deviceCreateBindGroupLayout(app.device, layout); app.bindLayout == 0 {
+		return errors.New("no bind group layout")
+	}
+	groups := &[1]uintptr{app.bindLayout}
+	pipeline := &pipelineLayoutDescriptor{BindGroupLayoutCount: 1, BindGroupLayouts: &groups[0]}
+	pinner.Pin(groups)
+	pinner.Pin(pipeline)
+	if app.pipelineLayout = library.deviceCreatePipelineLayout(app.device, pipeline); app.pipelineLayout == 0 {
+		return errors.New("no pipeline layout")
+	}
+	bound := &bindGroupEntry{TextureView: app.uiView}
+	group := &bindGroupDescriptor{Layout: app.bindLayout, EntryCount: 1, Entries: bound}
+	pinner.Pin(bound)
+	pinner.Pin(group)
+	if app.bindGroup = library.deviceCreateBindGroup(app.device, group); app.bindGroup == 0 {
+		return errors.New("no bind group")
 	}
 	return nil
 }
 
-// frame draws frame number, as an embedder of the toolkit does: its own pass,
-// then the UI into the same encoder, which it finishes and submits.
+// frame draws frame number, as an embedder of the toolkit does with two
+// targets: the UI into a texture of its own, which it samples over the left half
+// of its view, and the UI into the right half of the view itself, in a viewport.
+// Each encoder is finished and submitted by the program.
 func (app *app) frame(number int) error {
+	// 1. The toolkit's program draws the UI, if it has something new, into the
+	// texture. A texture is replaced whole each frame: the UI, new or kept, over
+	// transparent.
+	if err := app.drawUITexture(number); err != nil {
+		return err
+	}
 	library := app.library
 	encoder := library.deviceCreateCommandEncoder(app.device, nil)
 	if encoder == 0 {
@@ -194,28 +300,50 @@ func (app *app) frame(number int) error {
 	}
 	defer library.commandEncoderRelease(encoder)
 
-	// 1. The program draws what is its own, clearing the view.
+	// 2. The program draws what is its own, clearing the view, and samples the UI
+	// texture over the left half.
 	app.drawTriangle(encoder, number)
-	// 2. The toolkit's program draws the UI, if it has something new.
-	canvas, err := app.renderer.Begin(wgpurender.NativeEncoder(encoder), wgpurender.NativeView(app.view))
-	if err != nil {
+	app.sampleUI(encoder)
+	// 3. The renderer lays the kept UI over the right half of the view: a frame
+	// that draws nothing new. The UI is that of step 1, for the renderer keeps it.
+	// On an error the encoder is released as it is, unsubmitted.
+	viewport := wgpurender.ViewTarget{View: wgpurender.NativeView(app.view), Viewport: rightHalf}
+	if _, err := app.renderer.Begin(wgpurender.NativeEncoder(encoder), viewport); err != nil {
 		return err
 	}
-	app.shown.frame = number
-	drew := app.shown.Draw(canvas)
-	// 3. The renderer lays the UI, new or kept, over the view. On an error the
-	// encoder is released as it is, unsubmitted.
-	if err := app.renderer.End(drew); err != nil {
+	if err := app.renderer.End(false); err != nil {
 		return err
 	}
 	// 4. The program submits, and here would present.
 	return app.submit(encoder)
 }
 
-func (app *app) drawTriangle(encoder uintptr, number int) {
+// drawUITexture is the frame that makes the UI: Begin onto the texture, Draw,
+// End, and the encoder submitted, so that what the program samples is done.
+func (app *app) drawUITexture(number int) error {
+	library := app.library
+	encoder := library.deviceCreateCommandEncoder(app.device, nil)
+	if encoder == 0 {
+		return errors.New("no command encoder")
+	}
+	defer library.commandEncoderRelease(encoder)
+	onto := wgpurender.TextureTarget{View: wgpurender.NativeView(app.uiView), Format: wgpurender.FormatRGBA8Unorm}
+	canvas, err := app.renderer.Begin(wgpurender.NativeEncoder(encoder), onto)
+	if err != nil {
+		return err
+	}
+	app.shown.frame = number
+	if err := app.renderer.End(app.shown.Draw(canvas)); err != nil {
+		return err
+	}
+	return app.submit(encoder)
+}
+
+// beginPass begins a pass on the view that clears it or keeps what it holds.
+func (app *app) beginPass(encoder uintptr, load uint32) uintptr {
 	channel := func(value uint8) float64 { return float64(value) / 255 }
 	attachment := &renderPassColorAttachment{
-		View: app.view, DepthSlice: depthSliceUndefined, LoadOp: loadOpClear, StoreOp: storeOpStore,
+		View: app.view, DepthSlice: depthSliceUndefined, LoadOp: load, StoreOp: storeOpStore,
 		ClearValue: color64{channel(backgroundColor.R), channel(backgroundColor.G), channel(backgroundColor.B), 1},
 	}
 	descriptor := &renderPassDescriptor{ColorAttachmentCount: 1, ColorAttachments: attachment}
@@ -223,9 +351,23 @@ func (app *app) drawTriangle(encoder uintptr, number int) {
 	pinner.Pin(attachment)
 	pinner.Pin(descriptor)
 	defer pinner.Unpin()
-	pass := app.library.commandEncoderBeginRenderPass(encoder, descriptor)
-	app.library.renderPassEncoderSetPipeline(pass, app.pipeline)
+	return app.library.commandEncoderBeginRenderPass(encoder, descriptor)
+}
+
+func (app *app) drawTriangle(encoder uintptr, number int) {
+	pass := app.beginPass(encoder, loadOpClear)
+	app.library.renderPassEncoderSetPipeline(pass, app.triangle.pipeline)
 	app.library.renderPassEncoderDraw(pass, 3, 1, 0, uint32(number))
+	app.library.renderPassEncoderEnd(pass)
+	app.library.renderPassEncoderRelease(pass)
+}
+
+// sampleUI lays the UI texture over the left half of the view.
+func (app *app) sampleUI(encoder uintptr) {
+	pass := app.beginPass(encoder, loadOpLoad)
+	app.library.renderPassEncoderSetPipeline(pass, app.sampling.pipeline)
+	app.library.renderPassEncoderSetBindGroup(pass, 0, app.bindGroup, 0, nil)
+	app.library.renderPassEncoderDraw(pass, 6, 1, 0, 0)
 	app.library.renderPassEncoderEnd(pass)
 	app.library.renderPassEncoderRelease(pass)
 }
@@ -296,8 +438,15 @@ func (app *app) close() {
 			of(handle)
 		}
 	}
-	release(app.pipeline, app.library.renderPipelineRelease)
-	release(app.module, app.library.shaderModuleRelease)
+	release(app.bindGroup, app.library.bindGroupRelease)
+	release(app.pipelineLayout, app.library.pipelineLayoutRelease)
+	release(app.bindLayout, app.library.bindGroupLayoutRelease)
+	for _, program := range []shaded{app.sampling, app.triangle} {
+		release(program.pipeline, app.library.renderPipelineRelease)
+		release(program.module, app.library.shaderModuleRelease)
+	}
+	release(app.uiView, app.library.textureViewRelease)
+	release(app.uiTexture, app.library.textureRelease)
 	release(app.view, app.library.textureViewRelease)
 	release(app.texture, app.library.textureRelease)
 	release(app.queue, app.library.queueRelease)
@@ -319,4 +468,17 @@ func draw(path string, frames int) (*image.RGBA, error) {
 		}
 	}
 	return made.picture()
+}
+
+// rightHalf is where the UI lies on the view.
+var rightHalf = image.Rect(uiWidth, 0, viewWidth, viewHeight)
+
+// uiInput is the pointer of the host's window as the UI wants it. The canvas has
+// its origin at the corner of the viewport, and nothing else of the input is in
+// pixels of the view, so that is all the host translates. The pointer of a
+// window over the left half, which shows the texture, would be the host's own.
+func uiInput(host render.InputState, viewport image.Rectangle) render.InputState {
+	host.X -= viewport.Min.X
+	host.Y -= viewport.Min.Y
+	return host
 }

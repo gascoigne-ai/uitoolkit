@@ -39,6 +39,50 @@ const (
 	FormatBGRA8Unorm = Format(webgpu.TextureFormatBGRA8Unorm)
 )
 
+// Target is what a frame is laid on: a ViewTarget, or a TextureTarget. The
+// interface is sealed, for the two differ in what End does to what is under the
+// UI, and a third would need a say in that.
+type Target interface{ isTarget() }
+
+// ViewTarget is a view of the host's that End lays the UI over, keeping what the
+// view holds. A view of another size than the last Resize shows the UI stretched
+// over it; the renderer cannot ask a view its size.
+//
+// Viewport is the rectangle of the view the UI lies in, in pixels of the view; the
+// zero rectangle is the whole view. The canvas has the origin at Viewport.Min, so
+// a point of the host's, a pixel of the view, is the canvas' when Viewport.Min is
+// taken from it: that is the whole of the input a host with a viewport has to
+// translate. Begin refuses a non-zero Viewport whose size is not that of the last
+// Resize: a UI laid out for one size and shown at another would be scaled, and a
+// host that wants that resizes the Device instead. A Viewport that reaches past
+// the view is no error, for the renderer cannot ask the view its size and the
+// pinned wgpu-native does not check it: the part past the edge is cut, as when a
+// UI is dragged over the edge of the host's window.
+type ViewTarget struct {
+	View     NativeView
+	Viewport image.Rectangle
+}
+
+// TextureTarget is a texture of the host's, seen through View, that End replaces
+// whole: it clears it to transparent and lays the UI over that, so a pixel
+// where no UI is, is transparent, and that holds for a frame that does not draw
+// too (End(false)), which lays the kept UI, or nothing before the first frame that
+// drew. The host samples the texture later as it likes. A host that wants what the
+// texture held kept, or a part of it, uses a ViewTarget.
+//
+// The texture is of Format, FormatRGBA8Unorm or FormatBGRA8Unorm (a view of an
+// sRGB one that is not, as for NewDevice), has the usage RenderAttachment, one
+// mip level and one sample, and the size of the last Resize: another size shows
+// the UI stretched, as for a view. The host owns the texture and the view; the
+// renderer draws into it from Begin to End, after which the host submits.
+type TextureTarget struct {
+	View   NativeView
+	Format Format
+}
+
+func (ViewTarget) isTarget()    {}
+func (TextureTarget) isTarget() {}
+
 // Option is a setting of NewDevice.
 type Option func(*deviceOptions)
 
@@ -93,6 +137,11 @@ func checkHost(device NativeDevice, queue NativeQueue, format Format) error {
 	if queue == 0 {
 		return errors.New("no queue")
 	}
+	return checkFormat(format)
+}
+
+// checkFormat is whether the renderer draws on views of format.
+func checkFormat(format Format) error {
 	switch webgpu.TextureFormat(format) {
 	case webgpu.TextureFormatRGBA8Unorm, webgpu.TextureFormatBGRA8Unorm:
 		return nil
@@ -184,21 +233,26 @@ func (device *Device) Resize(width, height int) error {
 	return nil
 }
 
-// Begin starts a frame that End will encode into encoder, over view, and returns
-// the canvas of the UI, of the size of the last Resize. The canvas draws on a
-// layer of the renderer's own, which keeps the UI from frame to frame, and not on
-// view. Encoder and view are borrowed until End and are not touched before it.
-// The canvas may be used until End.
+// Begin starts a frame that End will encode into encoder, onto the target, a
+// ViewTarget or a TextureTarget, and returns the canvas of the UI, of the size of
+// the last Resize. The canvas draws on a layer of the renderer's own, which keeps
+// the UI from frame to frame, and not on the target. Encoder and the target's view
+// are borrowed until End and are not touched before it. The canvas may be used
+// until End.
 //
 // The encoder of the frame before has been submitted or released by now: there
 // is one frame in flight. What was drawn on offscreens since then and not yet
 // read is submitted by Begin, by the renderer itself.
 //
-// It fails while a frame is open, before the first Resize and once the device
-// is lost, and panics after Release.
-func (device *Device) Begin(encoder NativeEncoder, view NativeView) (render.Canvas, error) {
+// It fails while a frame is open, before the first Resize, once the device is
+// lost and for a target it cannot draw on (no target, no view, a Viewport that is
+// empty, negative or not of the size of the last Resize, a texture of a format
+// that is not FormatRGBA8Unorm or FormatBGRA8Unorm), and panics after Release.
+// A refused Begin changes nothing.
+func (device *Device) Begin(encoder NativeEncoder, onto Target) (render.Canvas, error) {
 	device.use()
 	var refused error
+	var host hostFrame
 	switch {
 	case device.frame.phase == phaseOpen:
 		refused = errors.New("a frame is open")
@@ -206,11 +260,12 @@ func (device *Device) Begin(encoder NativeEncoder, view NativeView) (render.Canv
 		refused = errDeviceLost
 	case encoder == 0:
 		refused = errors.New("no encoder")
-	case view == 0:
-		refused = errors.New("no view")
 	case device.size == image.Point{}:
 		refused = errors.New("no size: call Resize first")
-	case device.frame.phase == phaseEncoded:
+	default:
+		host, refused = device.hostFrameOf(encoder, onto)
+	}
+	if refused == nil && device.frame.phase == phaseEncoded {
 		refused = device.settle()
 	}
 	if refused == nil {
@@ -219,11 +274,54 @@ func (device *Device) Begin(encoder NativeEncoder, view NativeView) (render.Canv
 	if refused != nil {
 		return nil, fmt.Errorf("wgpurender: begin: %w", refused)
 	}
-	device.frame.host = hostFrame{encoder: webgpu.CommandEncoder(encoder), view: webgpu.TextureView(view)}
+	device.frame.host = host
 	made := device.layer.gone
 	return device.openFrame(&target{
 		kind: targetMain, texture: made.texture, view: made.view, format: offscreenFormat, size: device.layer.size,
 	}), nil
+}
+
+// hostFrameOf is the host's part of a frame onto a target, or why the target
+// cannot be drawn on.
+func (device *Device) hostFrameOf(encoder NativeEncoder, onto Target) (hostFrame, error) {
+	host := hostFrame{encoder: webgpu.CommandEncoder(encoder)}
+	switch kind := onto.(type) {
+	case ViewTarget:
+		if kind.View == 0 {
+			return hostFrame{}, errors.New("no view")
+		}
+		if err := device.checkViewport(kind.Viewport); err != nil {
+			return hostFrame{}, err
+		}
+		host.view, host.format, host.viewport, host.load = webgpu.TextureView(kind.View), device.hostFormat, kind.Viewport, loadKeep
+	case TextureTarget:
+		if kind.View == 0 {
+			return hostFrame{}, errors.New("no view")
+		}
+		if err := checkFormat(kind.Format); err != nil {
+			return hostFrame{}, err
+		}
+		host.view, host.format, host.load = webgpu.TextureView(kind.View), webgpu.TextureFormat(kind.Format), loadClear
+	default:
+		return hostFrame{}, errors.New("no target")
+	}
+	return host, nil
+}
+
+// checkViewport is whether viewport, which is zero for the whole view, is a
+// rectangle of the size of the last Resize inside the largest texture.
+func (device *Device) checkViewport(viewport image.Rectangle) error {
+	switch {
+	case viewport == image.Rectangle{}:
+		return nil
+	case viewport.Empty() || viewport.Min.X < 0 || viewport.Min.Y < 0 ||
+		viewport.Max.X > maxTextureSide || viewport.Max.Y > maxTextureSide:
+		return fmt.Errorf("viewport %v is empty or not inside 0 to %d on both axes", viewport, maxTextureSide)
+	case viewport.Size() != device.size:
+		return fmt.Errorf("viewport %v is of %v, and the last Resize was to %v: "+
+			"the UI is laid out for that size, so Resize to the viewport's", viewport, viewport.Size(), device.size)
+	}
+	return nil
 }
 
 // End encodes the frame into the encoder Begin was given: what was drawn on
@@ -292,9 +390,12 @@ func (device *Device) End(drew bool) error {
 		passes = append(passes, pass{target: main, load: loadClear, first: uint32(len(instances)), runs: device.frame.mainRuns})
 		instances = append(instances, device.frame.mainInstances...)
 	}
-	composited := drew || device.layer.state == layerDrawn
+	// A texture is replaced whole, so it is composited even where no UI is: the
+	// blank layer clears it to transparent. A view that has nothing to lay over
+	// it is left alone.
+	composited := drew || device.layer.state == layerDrawn || host.load == loadClear
 	if composited {
-		over, one := device.composite(host.view)
+		over, one := device.composite(host)
 		over.first = uint32(len(instances))
 		passes, instances = append(passes, over), append(instances, one)
 	}
@@ -335,14 +436,21 @@ func (device *Device) End(drew bool) error {
 	return nil
 }
 
-// composite is the pass that lays the layer over view: one instance that draws
-// it as a picture, texel for texel, source-over what the view holds.
-func (device *Device) composite(view webgpu.TextureView) (pass, instance) {
+// composite is the pass that lays the layer on the host's target: one instance
+// that draws it as a picture, texel for texel, source-over what the target holds,
+// which for a texture that is cleared to transparent is the layer itself. The quad
+// is that of the whole layer; the viewport of the pass puts it in the rectangle.
+func (device *Device) composite(host hostFrame) (pass, instance) {
 	size := device.layer.size
 	one, _ := planImage(size, 0, 0, 1, render.FilterNearest)
 	one.quad, _ = quadOf(boundsOf(one), image.Rectangle{Max: size}, size)
-	onto := &target{kind: targetMain, view: view, format: device.hostFormat, size: size}
-	return pass{target: onto, runs: appendRun(nil, &source{bind: device.layer.gone.bind})}, one
+	// The quad covers the whole view, and the shader draws the pixels of the box,
+	// in pixels of the view: so the box, and no viewport of the pass, puts the UI
+	// in its rectangle, and one that reaches past the view is cut at its edge.
+	one.box[0], one.box[2] = one.box[0]+float32(host.viewport.Min.X), one.box[2]+float32(host.viewport.Min.X)
+	one.box[1], one.box[3] = one.box[1]+float32(host.viewport.Min.Y), one.box[3]+float32(host.viewport.Min.Y)
+	onto := &target{kind: targetMain, view: host.view, format: host.format, size: size}
+	return pass{target: onto, load: host.load, runs: appendRun(nil, &source{bind: device.layer.gone.bind})}, one
 }
 
 // Release frees what the Device made, the UI layer among it, and gives back its

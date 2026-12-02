@@ -102,7 +102,7 @@ func embedded(t *testing.T) (*Device, *fakeGPU) {
 
 func begin(t *testing.T, device *Device) render.Canvas {
 	t.Helper()
-	canvas, err := device.Begin(hostEncoder, hostView)
+	canvas, err := device.Begin(hostEncoder, ViewTarget{View: hostView})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,9 +187,9 @@ func TestFrameTransitions(t *testing.T) {
 	}
 	resizeValid := func(on *scene) error { return on.device.Resize(32, 32) }
 	resizeInvalid := func(on *scene) error { return on.device.Resize(0, 32) }
-	beginEvent := func(on *scene) error { _, err := on.device.Begin(hostEncoder, hostView); return err }
-	noEncoder := func(on *scene) error { _, err := on.device.Begin(0, hostView); return err }
-	noView := func(on *scene) error { _, err := on.device.Begin(hostEncoder, 0); return err }
+	beginEvent := func(on *scene) error { _, err := on.device.Begin(hostEncoder, ViewTarget{View: hostView}); return err }
+	noEncoder := func(on *scene) error { _, err := on.device.Begin(0, ViewTarget{View: hostView}); return err }
+	noView := func(on *scene) error { _, err := on.device.Begin(hostEncoder, ViewTarget{}); return err }
 	drawOnUI := func(on *scene) error {
 		mark(on.canvas, 0)
 		mark(on.canvas.Sub(image.Rect(0, 0, 8, 8)), 1)
@@ -527,7 +527,7 @@ func TestLossDropsTheLayer(t *testing.T) {
 	if device.layer.state != layerNone || !releasedView(fake, view) {
 		t.Errorf("layer state %d, released %v", device.layer.state, fake.released)
 	}
-	if _, err := device.Begin(hostEncoder, hostView); !errors.Is(err, errDeviceLost) {
+	if _, err := device.Begin(hostEncoder, ViewTarget{View: hostView}); !errors.Is(err, errDeviceLost) {
 		t.Errorf("Begin: %v, want %v", err, errDeviceLost)
 	}
 }
@@ -547,7 +547,7 @@ func TestABeginWhoseLayerFailsStartsNoFrame(t *testing.T) {
 			device, fake := embedded(t)
 			fake.targetErr = test.fail
 
-			_, err := device.Begin(hostEncoder, hostView)
+			_, err := device.Begin(hostEncoder, ViewTarget{View: hostView})
 
 			want := test.want
 			if want == nil {

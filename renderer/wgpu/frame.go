@@ -133,9 +133,16 @@ const (
 
 // hostFrame is the host's part of a frame: what Begin is given, borrowed until
 // End.
+//
+// End reads the fields and never asks what kind of target it was: a view is
+// loaded and kept, a texture cleared, and the format is that of the view.
 type hostFrame struct {
 	encoder webgpu.CommandEncoder
 	view    webgpu.TextureView
+	format  webgpu.TextureFormat
+	// viewport is the rectangle of the view the UI lies in; zero is all of it.
+	viewport image.Rectangle
+	load     loadOp
 }
 
 // record adds one instance on a target, which samples from when that is not

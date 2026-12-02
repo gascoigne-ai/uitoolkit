@@ -281,7 +281,7 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
 - **Targets.** No target is sRGB (`NewDevice` and `beginFrame` refuse the format; offscreens and the
   layer are `RGBA8Unorm`), because
   the reference blends in gamma space. Pipelines are keyed by program, color format, sample count
-  and depth format. Each instance is a quad; blending is premultiplied source-over.
+  and depth format (a texture target of the other host format adds a key). Each instance is a quad; blending is premultiplied source-over.
 - **Clipping.** There is no scissor: each quad is a rectangle of whole pixels cut to the canvas's
   clip on the CPU, so a `Sub` never ends a batch.
 - **Textures.** `NewImage` copies its source into a premultiplied RGBA8 texture of its own, at most
@@ -308,7 +308,7 @@ indirectly. Until the toolkit has a tag, `go.mod` replaces its zero pseudo-versi
 | offscreen passes | appended in record order, scanned once a submit | slice | map by target: loses the order | over about 100 passes a frame |
 | instances | appended per call, uploaded whole | a slice of offscreen ones and one of main ones | a slice per pass; one mixed list (the main range would not be contiguous) | over 1M instances, or an upload over 1 ms |
 | runs of a pass | appended in record order | slice | sorting by texture: changes the paint order | over about 500 bind switches a frame (then path masks in the glyph atlas) |
-| pipelines | looked up per run; a few keys | map, no eviction | slice scan | a host that keeps changing formats |
+| pipelines | looked up per run; a few keys (a texture target of the other host format adds one) | map, no eviction | slice scan | a host that keeps changing formats |
 | bind groups | one for each texture | a field of what owns the texture | a map by view | never |
 | glyph slots | looked up per glyph of each `DrawText` (thousands a frame), added on a miss, deleted by page | map by font, size, glyph and place in the mask | an order of use over single glyphs: a shelf packer cannot use one free hole again without a skyline or guillotine packer | a steady state evicts a page more than once a minute (then plots of 256 texels in a page) |
 | atlas pages | searched on a miss; at most 4 kept, and one epoch's overflow | slice, whole pages evicted by the epoch of their last use | growing one texture by copying (a copy in mid-frame); emptying the whole atlas when full (a frame that needs more would do it over and over) | a steady state makes any overflow page |
@@ -327,14 +327,14 @@ The UI layer is one field of the `Device`, not a collection.
 
 `embed.go` is the exported API, for a program that draws with wgpu-native itself.
 `NewDevice(device, queue, format, LibraryPath(path))` takes the host's handles, `Resize(width,
-height)` the size of its view, 1 to 8192 a side, and each frame `Begin(encoder, view)` returns the
+height)` the size of its UI, 1 to 8192 a side, and each frame `Begin(encoder, onto)` returns the
 canvas of the UI and `End(drew)` encodes the frame into the host's encoder. The host finishes,
 submits and presents; the renderer submits what offscreens need and, in `End`, the trial of the view
 (below). Each frame:
 
 1. After a change of size: `w, h := program.Layout(viewW, viewH, scale)`, then `Resize(w, h)`.
 2. The host draws its own passes on the view.
-3. `canvas, err := Begin(encoder, view)`.
+3. `canvas, err := Begin(encoder, ViewTarget{View: view})` or `Begin(encoder, TextureTarget{View: view, Format: format})`.
 4. `drew := program.Draw(canvas)`.
 5. `End(drew)`, then finish, submit, present.
 
@@ -345,15 +345,31 @@ submits and presents; the renderer submits what offscreens need and, in `End`, t
   and any release but the pinned one, whose structs the bindings mirror. A statically linked
   wgpu-native is not supported. Handles are checked for zero only; a wrong one crashes in C.
 - **Ownership.** The `Device` references the host's device and queue until `Release`. The encoder and
-  view are borrowed from `Begin` to `End`, and only `End` encodes into the encoder, passes of its own
-  that it begins, ends and releases. Everything else is the renderer's.
+  the target's view are borrowed from `Begin` to `End`, and only `End` encodes into the encoder,
+  passes of its own that it begins, ends and releases. A `TextureTarget`'s texture is the host's, who
+  samples it after submitting. Everything else is the renderer's.
+- **Targets.** `Target` is sealed: `ViewTarget{View, Viewport}` or `TextureTarget{View, Format}`. A
+  view keeps what it holds and the UI lies in `Viewport`, in pixels of the view (the zero rectangle
+  is all of it); the canvas origin is `Viewport.Min`, so the pointer the UI is given is the host's
+  minus `Viewport.Min` (`examples/wgpu-embed` `uiInput`), and that is all the host translates. `Begin`
+  refuses a non-zero `Viewport` that is empty, negative, past 8192 or not of the size of the last
+  `Resize` (the UI is laid out for that size; a UI shown scaled is the host's to ask for with another
+  `Resize`). One that reaches past the view is no error and is cut at its edge. A `TextureTarget` is
+  replaced whole: `End` clears it to transparent and composites the layer over that, a blank one
+  included, so a texture of a frame that has not drawn is transparent (a view of that frame is left
+  alone). Its format is `RGBA8Unorm` or `BGRA8Unorm` (`checkFormat`, shared with `NewDevice`), its
+  size that of `Resize`, and it has the usage render attachment. No viewport: a host that wants a part
+  of a texture uses a view target on it. Drawing into the host's open render pass is out of scope.
 - **Formats.** `RGBA8Unorm` and `BGRA8Unorm`, those of the host's views. A host with an sRGB texture
   makes a view that is not (`viewFormats`). The format matters to the composite pipeline alone.
 - **The UI layer.** An `RGBA8Unorm` texture of the size of `Resize`, 4 bytes a pixel, kept from frame
   to frame (`layerNone`, `layerBlank`, `layerDrawn`). `End(true)` encodes the offscreen passes, the
   layer's pass, which clears it first, and the composite: a pass that keeps what the view holds and
   draws the layer over it, texel for texel, premultiplied source-over. `End(false)` drops what was
-  drawn on the canvas and composites the layer as it is; a blank layer is not composited. So what
+  drawn on the canvas and composites the layer as it is; a blank layer is not composited on a view,
+  and on a texture it is, as a clear. The viewport is no `SetViewport`: the composite's quad covers
+  the whole view and its instance's box is the layer's, moved by `Viewport.Min`, and the shader
+  draws the fragments of the box, which it reads in pixels of the view. So what
   `render.Host`'s `Draw` returns goes to `End`: a false one leaves the last UI over whatever the host
   drew this frame. A true one repaints all of the UI; partial repaints, which the Ebitengine
   renderer's window allows, are not supported. `Resize` only records the size: `Begin` makes a new,
@@ -1294,7 +1310,10 @@ without cgo and without Ebitengine (`make deps-check`). `-wgpu-lib` names wgpu-n
 A program with a binding of wgpu-native of its own (purego, `binding.go`; the renderer's is
 internal), built with `CGO_ENABLED=0` and without Ebitengine (`make deps-check`). It has no window:
 it draws a turning triangle into a texture and, each frame, the UI over it (`app.frame`), and writes
-the last frame to `-out`. `-frames` is how many, `-lib` the library (by default
+the last frame to `-out`. One `Device` shows both targets in the one picture: the UI is drawn into a
+texture of the program (`TextureTarget`), which a pass of the program samples over the left half of
+the view, and `ViewTarget{Viewport: rightHalf}` lays the kept UI over the right half (`End(false)`).
+`uiInput` is the pointer translation a viewport asks for. `-frames` is how many, `-lib` the library (by default
 `UITOOLKIT_WGPU_LIB`, then the platform's name). Its `program` is a `render.Host` that draws the
 first frame and every tenth one. Pixel tests check it, not a golden, which the reference renderer
 could not draw; `make wgpu-test` runs them with the library, and the race run of `./examples/...`

@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"testing"
+
+	"github.com/gascoigne-ai/uitoolkit/render"
 )
 
 // requiredVariable set to 1 turns a missing library from a skip into a failure.
@@ -137,19 +139,25 @@ func is(t *testing.T, picture *image.RGBA, at image.Point, want color.RGBA) {
 
 // Points of the view. The triangle is centred in it, its corners 96 pixels from
 // the centre, so what is within 48 of the centre is in it at every turn and what
-// is past 96 never is. The panel covers 20,20 to 180,140.
+// is past 96 never is. The UI is 160 wide and shown twice: on the left, from a
+// texture the program samples, and on the right, in a viewport of the view; its
+// panel covers 20,20 to 140,140 of it, so 20,20 to 140,140 and 180,20 to 300,140
+// of the view.
 var (
-	// panelOnTriangle is within 48 of the centre and under the panel, below
-	// its label and button.
-	panelOnTriangle = image.Pt(150, 118)
-	// panelOnBackground is under the panel and never under the triangle.
-	panelOnBackground = image.Pt(24, 130)
-	// triangleAlone is within 48 of the centre and outside the panel.
-	triangleAlone = image.Pt(190, 150)
+	// leftOnTriangle and rightOnTriangle are within 48 of the centre and under a
+	// panel, below its label and button.
+	leftOnTriangle  = image.Pt(130, 118)
+	rightOnTriangle = image.Pt(190, 118)
+	// leftOnBackground and rightOnBackground are under a panel and never under
+	// the triangle.
+	leftOnBackground  = image.Pt(24, 130)
+	rightOnBackground = image.Pt(296, 130)
+	// triangleAlone is within 48 of the centre and outside the panels.
+	triangleAlone = image.Pt(170, 150)
 	// cornerAtTheStart is near a corner of the first frame's triangle, which
-	// has turned past it by frame 5; it is outside the panel.
+	// has turned past it by frame 5; it is outside the panels.
 	cornerAtTheStart = image.Pt(229, 160)
-	backgroundAlone  = image.Pt(300, 20)
+	backgroundAlone  = image.Pt(310, 230)
 )
 
 func TestTheTriangleShowsUnderTheUI(t *testing.T) {
@@ -158,8 +166,10 @@ func TestTheTriangleShowsUnderTheUI(t *testing.T) {
 	is(t, picture, triangleAlone, triangleColor)
 	is(t, picture, cornerAtTheStart, triangleColor)
 	is(t, picture, backgroundAlone, backgroundColor)
-	isPanelOver(t, picture, panelOnTriangle, triangleColor)
-	isPanelOver(t, picture, panelOnBackground, backgroundColor)
+	isPanelOver(t, picture, leftOnTriangle, triangleColor)
+	isPanelOver(t, picture, rightOnTriangle, triangleColor)
+	isPanelOver(t, picture, leftOnBackground, backgroundColor)
+	isPanelOver(t, picture, rightOnBackground, backgroundColor)
 }
 
 func TestTheUIStaysWhileTheTriangleTurns(t *testing.T) {
@@ -171,24 +181,40 @@ func TestTheUIStaysWhileTheTriangleTurns(t *testing.T) {
 
 	is(t, drawn, cornerAtTheStart, triangleColor)
 	is(t, kept, cornerAtTheStart, backgroundColor)
-	isPanelOver(t, kept, panelOnTriangle, triangleColor)
-	isPanelOver(t, kept, panelOnBackground, backgroundColor)
-	// Where the triangle never is, the UI is as it was drawn: its label and
-	// button too.
+	isPanelOver(t, kept, leftOnTriangle, triangleColor)
+	isPanelOver(t, kept, rightOnTriangle, triangleColor)
+	isPanelOver(t, kept, leftOnBackground, backgroundColor)
+	isPanelOver(t, kept, rightOnBackground, backgroundColor)
+	// Where the triangle never is, the UI is as it was drawn on both halves: its
+	// label and button too.
 	compared := 0
-	for y := 20; y < 140; y++ {
-		for x := 20; x < 180; x++ {
-			if math.Hypot(float64(x-viewWidth/2), float64(y-viewHeight/2)) <= 98 {
-				continue
-			}
-			compared++
-			if before, after := drawn.RGBAAt(x, y), kept.RGBAAt(x, y); before != after {
-				t.Fatalf("pixel %d,%d of the UI changed from %v to %v", x, y, before, after)
+	for _, panel := range []image.Rectangle{image.Rect(20, 20, 140, 140), image.Rect(180, 20, 300, 140)} {
+		for y := panel.Min.Y; y < panel.Max.Y; y++ {
+			for x := panel.Min.X; x < panel.Max.X; x++ {
+				if math.Hypot(float64(x-viewWidth/2), float64(y-viewHeight/2)) <= 98 {
+					continue
+				}
+				compared++
+				if before, after := drawn.RGBAAt(x, y), kept.RGBAAt(x, y); before != after {
+					t.Fatalf("pixel %d,%d of the UI changed from %v to %v", x, y, before, after)
+				}
 			}
 		}
 	}
 	if compared < 1000 {
 		t.Fatalf("%d pixels compared", compared)
+	}
+}
+
+// The renderer draws in the viewport and knows nothing of the host's window, so
+// the pointer the UI is given is the host's minus the corner of the viewport.
+func TestInputIsGivenRelativeToTheViewport(t *testing.T) {
+	host := render.InputState{X: 200, Y: 30, TPS: 60}
+
+	got := uiInput(host, rightHalf)
+
+	if got.X != 40 || got.Y != 30 || got.TPS != 60 {
+		t.Errorf("uiInput = %+v, want the pointer at 40,30 and the rest as it was", got)
 	}
 }
 

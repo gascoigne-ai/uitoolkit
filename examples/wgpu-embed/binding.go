@@ -39,6 +39,16 @@ const (
 	cullModeNone          uint32 = 1
 	writeMaskAll          uint64 = 15
 	mapModeRead           uint64 = 1
+
+	// What sampling the UI texture in the program's own pass takes.
+	usageTextureBinding         uint64 = 1 << 2
+	shaderStageFragment         uint64 = 2
+	textureSampleTypeFloat      uint32 = 2
+	textureViewDimension2D      uint32 = 2
+	loadOpLoad                  uint32 = 1
+	blendOperationAdd           uint32 = 1
+	blendFactorOne              uint32 = 2
+	blendFactorOneMinusSrcAlpha uint32 = 6
 )
 
 type stringView struct {
@@ -206,6 +216,89 @@ type texelCopyTextureInfo struct {
 	_        [4]byte
 }
 
+type blendComponent struct{ Operation, SrcFactor, DstFactor uint32 }
+
+type blendState struct{ Color, Alpha blendComponent }
+
+type bindGroupLayoutDescriptor struct {
+	NextInChain *chainedStruct
+	Label       stringView
+	EntryCount  uintptr
+	Entries     *bindGroupLayoutEntry
+}
+
+// bindGroupLayoutEntry holds a layout of each kind of binding; the one that is
+// not left zero is the kind of the entry.
+type bindGroupLayoutEntry struct {
+	NextInChain      *chainedStruct
+	Binding          uint32
+	_                [4]byte
+	Visibility       uint64
+	BindingArraySize uint32
+	_                [4]byte
+	Buffer           bufferBindingLayout
+	Sampler          samplerBindingLayout
+	Texture          textureBindingLayout
+	StorageTexture   storageTextureBindingLayout
+}
+
+type bufferBindingLayout struct {
+	NextInChain      *chainedStruct
+	Type             uint32
+	HasDynamicOffset uint32
+	MinBindingSize   uint64
+}
+
+type samplerBindingLayout struct {
+	NextInChain *chainedStruct
+	Type        uint32
+	_           [4]byte
+}
+
+type textureBindingLayout struct {
+	NextInChain   *chainedStruct
+	SampleType    uint32
+	ViewDimension uint32
+	Multisampled  uint32
+	_             [4]byte
+}
+
+type storageTextureBindingLayout struct {
+	NextInChain   *chainedStruct
+	Access        uint32
+	Format        uint32
+	ViewDimension uint32
+	_             [4]byte
+}
+
+type pipelineLayoutDescriptor struct {
+	NextInChain          *chainedStruct
+	Label                stringView
+	BindGroupLayoutCount uintptr
+	BindGroupLayouts     *uintptr
+	ImmediateSize        uint32
+	_                    [4]byte
+}
+
+type bindGroupDescriptor struct {
+	NextInChain *chainedStruct
+	Label       stringView
+	Layout      uintptr
+	EntryCount  uintptr
+	Entries     *bindGroupEntry
+}
+
+type bindGroupEntry struct {
+	NextInChain *chainedStruct
+	Binding     uint32
+	_           [4]byte
+	Buffer      uintptr
+	Offset      uint64
+	Size        uint64
+	Sampler     uintptr
+	TextureView uintptr
+}
+
 // wgpu is the loaded library: the functions the program calls. Its handles are
 // addresses of the objects of wgpu-native, zero meaning none.
 type wgpu struct {
@@ -230,6 +323,14 @@ type wgpu struct {
 	shaderModuleRelease        func(uintptr)
 	deviceCreateRenderPipeline func(uintptr, *renderPipelineDescriptor) uintptr
 	renderPipelineRelease      func(uintptr)
+
+	deviceCreateBindGroupLayout   func(uintptr, *bindGroupLayoutDescriptor) uintptr
+	deviceCreatePipelineLayout    func(uintptr, *pipelineLayoutDescriptor) uintptr
+	deviceCreateBindGroup         func(uintptr, *bindGroupDescriptor) uintptr
+	bindGroupLayoutRelease        func(uintptr)
+	pipelineLayoutRelease         func(uintptr)
+	bindGroupRelease              func(uintptr)
+	renderPassEncoderSetBindGroup func(pass uintptr, index uint32, group uintptr, offsetCount uintptr, offsets *uint32)
 
 	deviceCreateCommandEncoder        func(device uintptr, descriptor unsafe.Pointer) uintptr
 	commandEncoderBeginRenderPass     func(uintptr, *renderPassDescriptor) uintptr
@@ -269,6 +370,13 @@ func (library *wgpu) symbols() map[string]any {
 		"wgpuShaderModuleRelease":               &library.shaderModuleRelease,
 		"wgpuDeviceCreateRenderPipeline":        &library.deviceCreateRenderPipeline,
 		"wgpuRenderPipelineRelease":             &library.renderPipelineRelease,
+		"wgpuDeviceCreateBindGroupLayout":       &library.deviceCreateBindGroupLayout,
+		"wgpuDeviceCreatePipelineLayout":        &library.deviceCreatePipelineLayout,
+		"wgpuDeviceCreateBindGroup":             &library.deviceCreateBindGroup,
+		"wgpuBindGroupLayoutRelease":            &library.bindGroupLayoutRelease,
+		"wgpuPipelineLayoutRelease":             &library.pipelineLayoutRelease,
+		"wgpuBindGroupRelease":                  &library.bindGroupRelease,
+		"wgpuRenderPassEncoderSetBindGroup":     &library.renderPassEncoderSetBindGroup,
 		"wgpuDeviceCreateCommandEncoder":        &library.deviceCreateCommandEncoder,
 		"wgpuCommandEncoderBeginRenderPass":     &library.commandEncoderBeginRenderPass,
 		"wgpuRenderPassEncoderSetPipeline":      &library.renderPassEncoderSetPipeline,

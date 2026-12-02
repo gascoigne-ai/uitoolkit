@@ -152,8 +152,14 @@ func (host testHost) read(t *testing.T, texture webgpu.Texture, format webgpu.Te
 // paints the UI and says whether it drew, and the host submits.
 func (host testHost) frame(t *testing.T, device *Device, on hostTexture, clr color.RGBA, draw func(render.Canvas) bool) *image.RGBA {
 	t.Helper()
+	return host.frameOnto(t, device, on, clr, ViewTarget{View: NativeView(on.view)}, draw)
+}
+
+// frameOnto is frame onto a target of the host's choice, which is on's view.
+func (host testHost) frameOnto(t *testing.T, device *Device, on hostTexture, clr color.RGBA, onto Target, draw func(render.Canvas) bool) *image.RGBA {
+	t.Helper()
 	encoder := host.encoderCleared(t, on, clr)
-	canvas, err := device.Begin(NativeEncoder(encoder), NativeView(on.view))
+	canvas, err := device.Begin(NativeEncoder(encoder), onto)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,6 +179,12 @@ type hostSurfaces struct {
 	host  testHost
 	on    *hostTexture
 	given bool
+	// margin, when set, makes the host's texture that many pixels larger on each
+	// side than the UI, which lies in a viewport of the rest.
+	margin int
+	// texture makes the frame a TextureTarget, which the host cleared to its color
+	// before, and which End replaces whole.
+	texture bool
 }
 
 func (surfaces *hostSurfaces) NewOffscreen(width, height int) render.Offscreen {
@@ -180,7 +192,12 @@ func (surfaces *hostSurfaces) NewOffscreen(width, height int) render.Offscreen {
 		return surfaces.Device.NewOffscreen(width, height)
 	}
 	surfaces.given = true
-	return &hostSurface{surfaces: surfaces, on: surfaces.host.newTexture(surfaces.t, surfaces.on.format, image.Pt(width, height))}
+	margin := surfaces.margin
+	size := image.Pt(width+2*margin, height+2*margin)
+	return &hostSurface{
+		surfaces: surfaces, on: surfaces.host.newTexture(surfaces.t, surfaces.on.format, size),
+		viewport: image.Rect(margin, margin, margin+width, margin+height),
+	}
 }
 
 // hostSurface stands for a render.Offscreen: Clear opens a frame over the host's
@@ -192,16 +209,25 @@ type hostSurface struct {
 	surfaces *hostSurfaces
 	on       hostTexture
 	encoder  webgpu.CommandEncoder
+	// viewport is where the UI lies in the host's texture.
+	viewport image.Rectangle
 }
 
 func (surface *hostSurface) Clear() {
 	t, host, device := surface.surfaces.t, surface.surfaces.host, surface.surfaces.Device
 	t.Helper()
 	surface.encoder = host.encoderCleared(t, surface.on, hostColor)
-	if err := device.Resize(surface.on.size.X, surface.on.size.Y); err != nil {
+	if err := device.Resize(surface.viewport.Dx(), surface.viewport.Dy()); err != nil {
 		t.Fatal(err)
 	}
-	canvas, err := device.Begin(NativeEncoder(surface.encoder), NativeView(surface.on.view))
+	var onto Target = ViewTarget{View: NativeView(surface.on.view), Viewport: surface.viewport}
+	if surface.surfaces.margin == 0 {
+		onto = ViewTarget{View: NativeView(surface.on.view)}
+	}
+	if surface.surfaces.texture {
+		onto = TextureTarget{View: NativeView(surface.on.view), Format: Format(surface.on.format)}
+	}
+	canvas, err := device.Begin(NativeEncoder(surface.encoder), onto)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,15 +241,35 @@ func (surface *hostSurface) ReadPixels() *image.RGBA {
 		t.Fatal(err)
 	}
 	host.submit(t, surface.encoder)
-	got := host.read(t, surface.on.texture, surface.on.format, surface.on.size)
+	whole := host.read(t, surface.on.texture, surface.on.format, surface.on.size)
+	got := image.NewRGBA(image.Rectangle{Max: surface.viewport.Size()})
+	for y := range got.Rect.Dy() {
+		from := whole.PixOffset(surface.viewport.Min.X, surface.viewport.Min.Y+y)
+		copy(got.Pix[y*got.Stride:(y+1)*got.Stride], whole.Pix[from:from+got.Stride])
+	}
 	// The scenes paint an opaque backdrop, so laying the layer over the host's
 	// color is a copy of it. Held byte for byte, this shows that the composite
 	// adds no rounding, and so that the limits of an offscreen hold here too.
-	kept := host.read(t, device.layer.gone.texture, offscreenFormat, surface.on.size)
+	kept := host.read(t, device.layer.gone.texture, offscreenFormat, surface.viewport.Size())
 	if !slices.Equal(got.Pix, kept.Pix) {
 		t.Errorf("the host's texture is not the UI layer, byte for byte: %d bytes differ", differing(got.Pix, kept.Pix))
 	}
+	if outside := outsideOf(whole, surface.viewport, hostColor); outside > 0 {
+		t.Errorf("%d pixels outside the viewport %v are not the host's %v", outside, surface.viewport, hostColor)
+	}
 	return got
+}
+
+// outsideOf is how many pixels of picture outside rect are not clr.
+func outsideOf(picture *image.RGBA, rect image.Rectangle, clr color.RGBA) (count int) {
+	for y := range picture.Rect.Dy() {
+		for x := range picture.Rect.Dx() {
+			if !image.Pt(x, y).In(rect) && picture.RGBAAt(x, y) != clr {
+				count++
+			}
+		}
+	}
+	return count
 }
 
 func differing(a, b []byte) (count int) {
@@ -239,7 +285,17 @@ func (surface *hostSurface) Release() {}
 
 // The goldens of the suite, drawn as the UI of a frame over a host's texture,
 // with the limits an offscreen is held to (suite_test.go).
-func TestEmbeddedSuite(t *testing.T) {
+func TestEmbeddedSuite(t *testing.T) { embeddedSuite(t, 0, false) }
+
+// The same goldens drawn in a viewport of a larger texture of the host's: the
+// crop is the layer byte for byte, and every pixel outside is the host's.
+func TestEmbeddedSuiteInAViewport(t *testing.T) { embeddedSuite(t, 16, false) }
+
+// The same goldens drawn on a TextureTarget the host had cleared to its color:
+// the texture is the layer whole, the host's color gone.
+func TestEmbeddedSuiteOnATexture(t *testing.T) { embeddedSuite(t, 0, true) }
+
+func embeddedSuite(t *testing.T, margin int, texture bool) {
 	formats := []struct {
 		name   string
 		format webgpu.TextureFormat
@@ -251,7 +307,9 @@ func TestEmbeddedSuite(t *testing.T) {
 		t.Run(listed.name, func(t *testing.T) {
 			host, device := embed(t, listed.format)
 			run := func(t *testing.T, tolerance rendertest.Tolerance, names ...string) {
-				surfaces := &hostSurfaces{Device: device, t: t, host: host, on: &hostTexture{format: listed.format}}
+				surfaces := &hostSurfaces{
+					Device: device, t: t, host: host, on: &hostTexture{format: listed.format}, margin: margin, texture: texture,
+				}
 				rendertest.RunSuite(t, surfaces, tolerance, rendertest.Only(names...))
 				host.noErrors(t)
 			}
@@ -407,7 +465,7 @@ func TestEndReportsAnEncoderWithAPassStillOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	canvas, err := device.Begin(NativeEncoder(encoder), NativeView(on.view))
+	canvas, err := device.Begin(NativeEncoder(encoder), ViewTarget{View: NativeView(on.view)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -480,7 +538,7 @@ func TestEndReportsAViewItCannotDrawOn(t *testing.T) {
 			host.frame(t, device, own, hostColor, translucentUI)
 			for _, drew := range []bool{true, false} {
 				encoder := host.encoderCleared(t, own, color.RGBA{0, 200, 40, 255})
-				canvas, err := device.Begin(NativeEncoder(encoder), NativeView(bad))
+				canvas, err := device.Begin(NativeEncoder(encoder), ViewTarget{View: NativeView(bad)})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -536,7 +594,7 @@ func TestEndGoesOnAfterThousandsOfCompositedFrames(t *testing.T) {
 		if i%2 == 0 {
 			view = bad
 		}
-		if _, err := device.Begin(NativeEncoder(encoder), NativeView(view)); err != nil {
+		if _, err := device.Begin(NativeEncoder(encoder), ViewTarget{View: NativeView(view)}); err != nil {
 			t.Fatalf("frame %d: Begin: %v", i, err)
 		}
 		if err := device.End(false); (err != nil) != (view == bad) {
@@ -596,7 +654,7 @@ func TestTheTrialLeavesTheViewAsItWas(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := device.Begin(NativeEncoder(encoder), NativeView(on.view)); err != nil {
+			if _, err := device.Begin(NativeEncoder(encoder), ViewTarget{View: NativeView(on.view)}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -669,7 +727,7 @@ func TestAFrameSubmittedAfterReleaseStillDraws(t *testing.T) {
 	on := host.newTexture(t, webgpu.TextureFormatRGBA8Unorm, image.Pt(8, 4))
 	resize(t, device, 8, 4)
 	encoder := host.encoderCleared(t, on, hostColor)
-	canvas, err := device.Begin(NativeEncoder(encoder), NativeView(on.view))
+	canvas, err := device.Begin(NativeEncoder(encoder), ViewTarget{View: NativeView(on.view)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -684,6 +742,88 @@ func TestAFrameSubmittedAfterReleaseStillDraws(t *testing.T) {
 
 	if drawn, kept := got.RGBAAt(1, 1), got.RGBAAt(6, 1); drawn != opaque || kept != hostColor {
 		t.Errorf("pixels %v and %v, want %v and %v", drawn, kept, opaque, hostColor)
+	}
+	host.noErrors(t)
+}
+
+// A texture is replaced whole every frame: where the UI is not, it is
+// transparent, whatever the host had in it, and a frame that does not draw lays
+// the kept UI again over the cleared texture.
+func TestATextureTargetIsTransparentWhereNoUIIs(t *testing.T) {
+	host, device := embed(t, webgpu.TextureFormatRGBA8Unorm)
+	on := host.newTexture(t, webgpu.TextureFormatRGBA8Unorm, image.Pt(8, 4))
+	resize(t, device, 8, 4)
+	onto := TextureTarget{View: NativeView(on.view), Format: FormatRGBA8Unorm}
+	keep := func(render.Canvas) bool { return false }
+
+	blank := host.frameOnto(t, device, on, hostColor, onto, keep)
+	got := host.frameOnto(t, device, on, hostColor, onto, translucentUI)
+	kept := host.frameOnto(t, device, on, hostColor, onto, keep)
+
+	if !slices.Equal(blank.Pix, make([]byte, len(blank.Pix))) {
+		t.Errorf("a texture of a frame that has not drawn holds the host's color or other: %v", blank.RGBAAt(1, 1))
+	}
+	for y := range 4 {
+		for x := 4; x < 8; x++ {
+			if pixel := got.RGBAAt(x, y); pixel != (color.RGBA{}) {
+				t.Fatalf("pixel %d,%d under no UI = %v, want transparent", x, y, pixel)
+			}
+		}
+	}
+	if pixel := got.RGBAAt(1, 3); pixel != firstFill {
+		t.Errorf("the one fill over a cleared texture = %v, want it as it is, %v", pixel, firstFill)
+	}
+	if !slices.Equal(got.Pix, kept.Pix) {
+		t.Errorf("the frame that does not draw differs from the one that drew: %d bytes", differing(got.Pix, kept.Pix))
+	}
+	host.noErrors(t)
+}
+
+// A frame that does not draw still lays the UI in the viewport, over what the
+// host drew anew, and leaves the rest of the view alone.
+func TestAFrameThatDoesNotDrawKeepsTheUIInTheViewport(t *testing.T) {
+	host, device := embed(t, webgpu.TextureFormatBGRA8Unorm)
+	on := host.newTexture(t, webgpu.TextureFormatBGRA8Unorm, image.Pt(8, 4))
+	resize(t, device, 4, 4)
+	onto := ViewTarget{View: NativeView(on.view), Viewport: image.Rect(2, 0, 6, 4)}
+	panel := color.RGBA{20, 40, 60, 255}
+	next := color.RGBA{0, 200, 40, 255}
+	host.frameOnto(t, device, on, hostColor, onto, func(canvas render.Canvas) bool {
+		canvas.FillRect(render.Box{X1: 4, Y1: 4}, panel)
+		return true
+	})
+
+	got := host.frameOnto(t, device, on, next, onto, func(render.Canvas) bool { return false })
+
+	for y := range 4 {
+		for x := range 8 {
+			want := next
+			if image.Pt(x, y).In(onto.Viewport) {
+				want = panel
+			}
+			if pixel := got.RGBAAt(x, y); pixel != want {
+				t.Fatalf("pixel %d,%d = %v, want %v", x, y, pixel, want)
+			}
+		}
+	}
+	host.noErrors(t)
+}
+
+// A viewport that reaches past the view, as a UI dragged over the edge of the
+// host's window does, is no error: the pinned wgpu-native does not validate it
+// against the view, and the part past the edge is cut.
+func TestAViewportPastTheViewIsCutAtItsEdge(t *testing.T) {
+	host, device := embed(t, webgpu.TextureFormatRGBA8Unorm)
+	on := host.newTexture(t, webgpu.TextureFormatRGBA8Unorm, image.Pt(8, 4))
+	resize(t, device, 8, 4)
+	onto := ViewTarget{View: NativeView(on.view), Viewport: image.Rect(4, 0, 12, 4)}
+
+	got := host.frameOnto(t, device, on, hostColor, onto, translucentUI)
+
+	// The columns 0 to 3 of the layer lie at 4 to 7 of the view.
+	closeTo(t, "the UI at the edge", got.RGBAAt(5, 3), over(firstFill, exact(hostColor)), 1)
+	if pixel := got.RGBAAt(1, 3); pixel != hostColor {
+		t.Errorf("a pixel left of the viewport = %v, want the host's %v", pixel, hostColor)
 	}
 	host.noErrors(t)
 }

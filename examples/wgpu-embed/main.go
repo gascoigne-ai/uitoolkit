@@ -1,7 +1,11 @@
 // Command wgpu-embed is a program that draws with wgpu-native itself and has the
-// toolkit draw a UI over what it drew: a turning triangle with a panel on it. It
-// opens no window yet: it draws its frames into a texture and can write the last
-// one as a PNG.
+// toolkit draw a UI over what it drew: a turning triangle with a panel on it, shown
+// twice to show both targets of the renderer. The UI is drawn into a texture of
+// the program's (TextureTarget), which the program samples over the left half of
+// its view, and into the right half of the view itself (ViewTarget with a
+// viewport), where the renderer lays it over the triangle. The program is the
+// one that translates the pointer for the UI (uiInput). It opens no window yet:
+// it draws its frames into a texture and can write the last one as a PNG.
 //
 //	make wgpu-native
 //	CGO_ENABLED=0 go run ./examples/wgpu-embed -lib .cache/wgpu-native/<version>/<os>-<arch>/lib/libwgpu_native.so -out frame.png

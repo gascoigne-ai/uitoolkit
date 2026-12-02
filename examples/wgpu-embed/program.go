@@ -12,6 +12,9 @@ import (
 // The size of the view, in pixels.
 const viewWidth, viewHeight = 320, 240
 
+// uiWidth is the width of the UI, which is shown twice side by side in the view.
+const uiWidth = viewWidth / 2
+
 // drawEvery is how often the program has something new to draw: it draws the
 // first frame and every tenth one after it, so that the frames between show
 // what a frame that does not draw leaves.
@@ -49,7 +52,7 @@ func (program *program) Draw(screen render.Canvas) bool {
 	// No background of its own, so what the program drew shows around the
 	// panel.
 	root := view.Col(view.Pad(20),
-		view.Col(view.Bg(core.Panel), view.W(160), view.H(120), view.Pad(12), view.Gap(8),
+		view.Col(view.Bg(core.Panel), view.W(120), view.H(120), view.Pad(12), view.Gap(8),
 			view.Text("Over a triangle"),
 			widget.Button("A button", view.W(100)),
 		),
