@@ -13,20 +13,13 @@ The repository holds four Go modules (Go 1.27.4 or newer):
 | `github.com/gascoigne-ai/uitoolkit/backend/wgpu` | the renderer on wgpu-native, without cgo (packages `wgpurender`, `wgpuwindow`) |
 | `github.com/gascoigne-ai/uitoolkit/examples` | the showcase: every widget in one window |
 
-No version is tagged yet. The renderer module requires the toolkit at the placeholder version `v0.0.0-00010101000000-000000000000`, which no proxy serves, so a plain `go get` of the renderer does not resolve. Until the first tag, clone the repository and point your module at the clone:
+The toolkit is tagged `v0.0.1`; the Ebitengine renderer is tagged `backend/ebiten/v0.0.1` and requires that toolkit tag. The wgpu renderer and the examples still require the placeholder version `v0.0.0-00010101000000-000000000000` and build only inside the workspace. To use the toolkit with Ebitengine:
 
 ```
-require (
-	github.com/gascoigne-ai/uitoolkit v0.0.0-00010101000000-000000000000
-	github.com/gascoigne-ai/uitoolkit/backend/ebiten v0.0.0-00010101000000-000000000000
-	github.com/hajimehoshi/ebiten/v2 v2.10.5
-)
-
-replace github.com/gascoigne-ai/uitoolkit => ../uitoolkit
-replace github.com/gascoigne-ai/uitoolkit/backend/ebiten => ../uitoolkit/backend/ebiten
+go get github.com/gascoigne-ai/uitoolkit@v0.0.1 github.com/gascoigne-ai/uitoolkit/backend/ebiten@v0.0.1
 ```
 
-Then run `go mod tidy`. Ebitengine needs cgo and, on Linux, the X11 and OpenGL development packages (`libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config` on Debian and Ubuntu).
+Run `go mod tidy`. Ebitengine needs cgo and, on Linux, the X11 and OpenGL development packages (`libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config` on Debian and Ubuntu).
 
 To see every widget before you start: `go run ./examples/showcase` in the clone; the smallest program is `examples/hello`.
 

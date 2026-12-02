@@ -3,7 +3,7 @@ module github.com/gascoigne-ai/uitoolkit/backend/ebiten
 go 1.27.4
 
 require (
-	github.com/gascoigne-ai/uitoolkit v0.0.0-00010101000000-000000000000
+	github.com/gascoigne-ai/uitoolkit v0.0.1
 	github.com/hajimehoshi/ebiten/v2 v2.10.5
 	golang.org/x/image v0.45.0
 )
