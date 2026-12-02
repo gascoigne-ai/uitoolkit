@@ -136,7 +136,9 @@ const (
 	KeyMax = KeyMeta
 )
 
-// keyNames is indexed by key. KeyUnknown has no entry, so its name is "".
+// keyNames is indexed by key: the position of a name is the value of its
+// constant, so a new key goes in at the same place in both. KeyUnknown has no
+// entry, so its name is "".
 var keyNames = [KeyMax + 1]string{
 	KeyA:              "A",
 	KeyB:              "B",

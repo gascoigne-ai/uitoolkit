@@ -34,10 +34,10 @@ func (p *Path) LineTo(toX, toY float32) {
 	p.add(VerbLine, [6]float32{toX, toY})
 }
 
-// CubicTo adds a cubic curve with control points (x1, y1) and (x2, y2) that
-// ends at (x3, y3).
-func (p *Path) CubicTo(x1, y1, x2, y2, x3, y3 float32) {
-	p.add(VerbCubic, [6]float32{x1, y1, x2, y2, x3, y3})
+// CubicTo adds a cubic curve with control points (ctrl1X, ctrl1Y) and
+// (ctrl2X, ctrl2Y) that ends at (toX, toY).
+func (p *Path) CubicTo(ctrl1X, ctrl1Y, ctrl2X, ctrl2Y, toX, toY float32) {
+	p.add(VerbCubic, [6]float32{ctrl1X, ctrl1Y, ctrl2X, ctrl2Y, toX, toY})
 }
 
 // Close joins the current contour to its start.

@@ -69,8 +69,8 @@ type Canvas interface {
 	// StrokeRoundRect is StrokeRect with all corners rounded by radius,
 	// anti-aliased.
 	StrokeRoundRect(box Box, radius, width float32, clr color.RGBA)
-	// StrokeLine draws an anti-aliased line from (x0, y0) to (x1, y1).
-	StrokeLine(x0, y0, x1, y1, width float32, clr color.RGBA)
+	// StrokeLine draws an anti-aliased line from (fromX, fromY) to (toX, toY).
+	StrokeLine(fromX, fromY, toX, toY, width float32, clr color.RGBA)
 	// FillPath fills the inside of path by the non-zero winding rule,
 	// anti-aliased.
 	FillPath(path *Path, clr color.RGBA)
