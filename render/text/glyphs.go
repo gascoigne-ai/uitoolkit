@@ -2,27 +2,17 @@ package text
 
 import (
 	"image"
-	"log/slog"
 	"math"
-	"slices"
 
 	"github.com/go-text/typesetting/bidi"
 	"github.com/go-text/typesetting/font"
-	"github.com/go-text/typesetting/font/opentype"
-	"github.com/go-text/typesetting/shaping"
 	"golang.org/x/image/math/fixed"
 )
 
-// A font file says how large its glyphs are and how long their outlines are,
-// and it is untrusted.
-const (
-	// maxGlyphCorner is how far from the origin, in pixels, a corner of a
-	// glyph's box may be. It keeps a side within 2^24 px, which 26.6
-	// arithmetic holds.
-	maxGlyphCorner = 1 << 23
-	// maxOutlineSegments is the longest outline AppendOutline gives.
-	maxOutlineSegments = 1 << 16
-)
+// maxGlyphCorner is how far from the origin, in pixels, a corner of a glyph's
+// box may be. A font file says how large its glyphs are, and it is untrusted.
+// It keeps a side within 2^24 px, which 26.6 arithmetic holds.
+const maxGlyphCorner = 1 << 23
 
 // GlyphID is the number of a glyph in its font. 0 is the glyph drawn for a
 // character the font does not have.
@@ -46,45 +36,6 @@ type Glyph struct {
 	Pen fixed.Point26_6
 }
 
-// OutlineOp is what an OutlineSegment does.
-type OutlineOp uint8
-
-// The outline operations. A contour starts with OutlineMove and is closed by
-// whoever fills it.
-const (
-	// OutlineMove starts a contour at Args[0].
-	OutlineMove OutlineOp = iota
-	// OutlineLine is a straight line to Args[0].
-	OutlineLine
-	// OutlineQuad is a quadratic curve with the control point Args[0] to
-	// Args[1].
-	OutlineQuad
-	// OutlineCube is a cubic curve with the control points Args[0] and
-	// Args[1] to Args[2].
-	OutlineCube
-)
-
-// OutlineSegment is one step of a glyph's outline: x and y pairs in pixels from
-// the glyph's origin, y down. The points its operation does not use are zero.
-// It is not a render.Segment, whose curves are all cubic: a quadratic curve
-// stays one here, because raising it to a cubic changes how it is flattened and
-// so the coverage of the pixels along it.
-type OutlineSegment struct {
-	Op   OutlineOp
-	Args [3][2]float32
-}
-
-// outlineOps is each operation of go-text as ours, with the points it uses.
-var outlineOps = [...]struct {
-	op     OutlineOp
-	points int
-}{
-	opentype.SegmentOpMoveTo: {OutlineMove, 1},
-	opentype.SegmentOpLineTo: {OutlineLine, 1},
-	opentype.SegmentOpQuadTo: {OutlineQuad, 2},
-	opentype.SegmentOpCubeTo: {OutlineCube, 3},
-}
-
 // textLayout is what every glyph of one string at one size is placed with.
 type textLayout struct {
 	// size is the size cut to 1/64 px, which text is shaped at.
@@ -101,33 +52,37 @@ func (f *FontSource) layout(size float64) textLayout {
 	// The bins and the baseline follow the size as asked for, the shaping and
 	// the glyph boxes the size cut to 1/64 px.
 	metrics := f.Metrics(size)
-	fixedSize := fixed.Int26_6(size * 64)
+	fixedSize := toFixed(size)
 	return textLayout{
 		size:     fixedSize,
 		scale:    f.scale(fixedSize),
-		step:     64 / subpixelBins(metrics.Ascent+metrics.Descent),
-		baseline: fixed.Int26_6(metrics.Ascent * 64),
+		step:     subpixelUnits / subpixelBins(metrics.Ascent+metrics.Descent),
+		baseline: toFixed(metrics.Ascent),
 	}
 }
 
 // scale turns font units into pixels at a size in 26.6.
 func (f *FontSource) scale(size fixed.Int26_6) float32 {
-	return float32(float64(size) / 64 / f.upem)
+	return float32(fromFixed(size) / f.upem)
 }
 
 // subpixelBins is how many places across a pixel a glyph's origin is cut to:
 // fewer for taller lines, where a part of a pixel shows less.
 func subpixelBins(lineHeight float64) fixed.Int26_6 {
-	switch {
-	case lineHeight < 20:
-		return 8
-	case lineHeight < 40:
-		return 4
-	case lineHeight < 80:
-		return 2
+	for _, tier := range subpixelTiers {
+		if lineHeight < tier.below {
+			return tier.bins
+		}
 	}
 	return 1
 }
+
+// subpixelTiers is checked in order: text/v2 cuts a line shorter than below px
+// to bins places across a pixel.
+var subpixelTiers = [...]struct {
+	below float64
+	bins  fixed.Int26_6
+}{{20, 8}, {40, 4}, {80, 2}}
 
 // AppendGlyphs appends to dst the glyphs of text drawn at size, line by line
 // and in each line from left to right as they show, which is not the order of
@@ -157,12 +112,7 @@ func (f *FontSource) AppendGlyphs(dst []Glyph, text string, size float64) (glyph
 	layout := f.layout(size)
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			slog.Debug("text: no glyphs, the font made the shaper panic", "reason", recovered)
-			glyphs = dst
-		}
-	}()
+	defer recoverFont("no glyphs, the font made the shaper panic", func() { glyphs = dst })
 	glyphs = dst
 	for text != "" {
 		line, rest := splitLine(text)
@@ -205,65 +155,6 @@ func (f *FontSource) appendLine(dst []Glyph, line string, layout textLayout) []G
 	return dst
 }
 
-// levelledRun is one run of a chunk, to be shaped, with its bidi level.
-type levelledRun struct {
-	input shaping.Input
-	level bidi.Level
-}
-
-// visualRuns splits a chunk into its runs of one script and direction, in the
-// order they show. The result is good until the next call. Callers hold
-// f.mutex.
-func (f *FontSource) visualRuns(chunk string, size fixed.Int26_6) []levelledRun {
-	f.runs = f.runs[:0]
-	for _, input := range f.split(chunk, size) {
-		f.runs = append(f.runs, levelledRun{input: input})
-	}
-	if len(f.runs) < 2 {
-		return f.runs
-	}
-	// The levels are those of the chunk on its own, as text/v2 finds them.
-	levels := f.paragraph.Segment(f.runes, bidi.LeftToRight)
-	if levels.NumRuns() == 0 {
-		return f.runs
-	}
-	index := 0
-	for i := range f.runs {
-		for index+1 < levels.NumRuns() && levels.Run(index).End <= f.runs[i].input.RunStart {
-			index++
-		}
-		f.runs[i].level = levels.Run(index).Level
-	}
-	reorderVisually(f.runs, func(run levelledRun) bidi.Level { return run.level })
-	return f.runs
-}
-
-// reorderVisually puts items, which are in the order of the text, into the
-// order they show from left to right (rule L2 of Unicode's bidi algorithm):
-// from the highest level down to the lowest odd one, every stretch of items at
-// that level or above is reversed.
-func reorderVisually[T any](items []T, levelOf func(T) bidi.Level) {
-	var highest bidi.Level
-	lowestOdd := bidi.Level(math.MaxInt8)
-	for _, item := range items {
-		level := levelOf(item)
-		highest = max(highest, level)
-		if level%2 == 1 {
-			lowestOdd = min(lowestOdd, level)
-		}
-	}
-	for level := highest; level >= lowestOdd; level-- {
-		start := 0
-		for i := 0; i <= len(items); i++ {
-			if i < len(items) && levelOf(items[i]) >= level {
-				continue
-			}
-			slices.Reverse(items[start:i])
-			start = i + 1
-		}
-	}
-}
-
 // place is the glyph with its origin at origin, from the top left of the line
 // box. The origin's x is cut to a subpixel bin toward zero, not downward, and
 // its y to a whole pixel downward. Callers hold f.mutex: asking for extents
@@ -278,9 +169,9 @@ func (f *FontSource) place(id GlyphID, origin fixed.Point26_6, layout textLayout
 		return Glyph{ID: id}
 	}
 	origin.X = origin.X / layout.step * layout.step
-	origin.Y &^= 63
+	origin.Y &^= subpixelMask
 	corner := origin.Add(box.Min)
-	subpixel := fixed.Point26_6{X: corner.X & 63, Y: corner.Y & 63}
+	subpixel := fixed.Point26_6{X: corner.X & subpixelMask, Y: corner.Y & subpixelMask}
 	left, top := corner.X.Floor(), corner.Y.Floor()
 	side := box.Max.Sub(box.Min)
 	return Glyph{
@@ -300,14 +191,13 @@ func glyphBox(extents font.GlyphExtents, scale float32) (fixed.Rectangle26_6, bo
 	left, top := extents.XBearing*scale, -extents.YBearing*scale
 	right, bottom := rightUnits*scale, -bottomUnits*scale
 	for _, corner := range [...]float32{left, top, right, bottom} {
-		// False for a corner that is not a number, too.
-		if !(math.Abs(float64(corner)) <= maxGlyphCorner) {
+		if !withinGlyphCorner(corner) {
 			return fixed.Rectangle26_6{}, false
 		}
 	}
 	box := fixed.Rectangle26_6{
-		Min: fixed.Point26_6{X: fixed.Int26_6(left * 64), Y: fixed.Int26_6(top * 64)},
-		Max: fixed.Point26_6{X: fixed.Int26_6(right * 64), Y: fixed.Int26_6(bottom * 64)},
+		Min: fixed.Point26_6{X: toFixed(float64(left)), Y: toFixed(float64(top))},
+		Max: fixed.Point26_6{X: toFixed(float64(right)), Y: toFixed(float64(bottom))},
 	}
 	if box.Empty() {
 		return fixed.Rectangle26_6{}, false
@@ -315,61 +205,8 @@ func glyphBox(extents font.GlyphExtents, scale float32) (fixed.Rectangle26_6, bo
 	return box, true
 }
 
-// AppendOutline appends to dst the outline of glyph id at size. For a Glyph
-// that AppendGlyphs gave for the same size, moving it by Pen puts it in the
-// mask. The outline is the plain one, also for a color, SVG or bitmap glyph.
-//
-// Nothing is appended for a glyph without an outline, for a number the font has
-// no glyph for, for a size that is not a positive finite number, for an outline
-// of more than 65536 segments or with a point that is not finite, for a
-// composite glyph that would take go-text more than a work budget to expand
-// (see maxOutlineWork), and for a font that makes the parser panic.
-func (f *FontSource) AppendOutline(dst []OutlineSegment, id GlyphID, size float64) (outline []OutlineSegment) {
-	// go-text numbers glyphs in 16 bits: a larger number would wrap.
-	if !validSize(size) || id > math.MaxUint16 {
-		return dst
-	}
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			slog.Debug("text: no outline, the font made the parser panic", "glyph", id, "reason", recovered)
-			outline = dst
-		}
-	}()
-	if _, over := f.overBudget[font.GID(id)]; over {
-		return dst
-	}
-	data, ok := f.face.GlyphDataOutline(font.GID(id))
-	if !ok {
-		return dst
-	}
-	return appendScaled(dst, data.Segments, f.scale(fixed.Int26_6(size*64)))
-}
-
-// appendScaled appends segments, which are in font units with y up, in pixels
-// with y down. It appends nothing if there are more than maxOutlineSegments or
-// a point is not finite.
-func appendScaled(dst []OutlineSegment, segments []font.Segment, scale float32) []OutlineSegment {
-	if len(segments) > maxOutlineSegments {
-		return dst
-	}
-	result := slices.Grow(dst, len(segments))
-	for _, segment := range segments {
-		kind := outlineOps[segment.Op]
-		scaled := OutlineSegment{Op: kind.op}
-		for i, point := range segment.Args[:kind.points] {
-			x, y := point.X*scale, point.Y*-scale
-			if !finite(x) || !finite(y) {
-				return dst
-			}
-			scaled.Args[i] = [2]float32{x, y}
-		}
-		result = append(result, scaled)
-	}
-	return result
-}
-
-func finite(value float32) bool {
-	return !math.IsNaN(float64(value)) && !math.IsInf(float64(value), 0)
+// withinGlyphCorner is false for a corner that is not a number, too: a
+// comparison with NaN is false, so the test is written as "inside".
+func withinGlyphCorner(corner float32) bool {
+	return math.Abs(float64(corner)) <= maxGlyphCorner
 }

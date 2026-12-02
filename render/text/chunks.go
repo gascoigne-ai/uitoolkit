@@ -1,6 +1,7 @@
 package text
 
 import (
+	"slices"
 	"unicode"
 	"unicode/utf8"
 
@@ -60,7 +61,7 @@ func appendCuts(cuts []chunkCut, line string, paragraph *bidi.Paragraph) []chunk
 		run := runs.Run(i)
 		start := advanceTo(run.Start)
 		end := advanceTo(run.End)
-		if run.Level%2 == 1 {
+		if rightToLeft(run.Level) {
 			cuts = append(cuts, chunkCut{end: end, level: run.Level})
 			continue
 		}
@@ -158,11 +159,16 @@ func skipMarks(run string, position int) int {
 // isFullStop is the sentence terminators that do not end a sentence alone
 // (Unicode Sentence_Break ATerm).
 func isFullStop(char rune) bool {
-	switch char {
-	case '.', 0x2024, 0xFE52, 0xFF0E:
-		return true
-	}
-	return false
+	return char == '.' || slices.Contains(fullStopLookalikes, char)
+}
+
+// fullStopLookalikes are one dot leader, small full stop and fullwidth full
+// stop: ATerm characters other than '.'.
+var fullStopLookalikes = []rune{'\u2024', '\uFE52', '\uFF0E'}
+
+// rightToLeft is true for the odd bidi levels, which run right to left.
+func rightToLeft(level bidi.Level) bool {
+	return level%2 == 1
 }
 
 // isTerminator is every sentence terminator: ATerm and STerm. Sentence_Break

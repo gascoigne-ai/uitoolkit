@@ -35,7 +35,7 @@ import (
 const maxSize = 1 << 16
 
 // lineBreaks are the code points that end a line, as in Ebitengine's text.
-const lineBreaks = "\n\v\f\r\u0085  "
+const lineBreaks = "\n\v\f\r\u0085\u2028\u2029"
 
 // FontSource is a font parsed from one TrueType or OpenType file (not a
 // collection), usable at any size. It is a pointer type, as render.FontSource
@@ -91,6 +91,7 @@ func NewFontSource(data []byte) (source *FontSource, err error) {
 		source.ascent = float64(extents.Ascender)
 		source.descent = float64(-extents.Descender)
 	}
+	// One face is ever shaped, so a larger cache would only hold memory.
 	source.shaper.SetFontCacheSize(1)
 	return source, nil
 }
@@ -116,20 +117,27 @@ func (f *FontSource) Measure(text string, size float64) (width float64) {
 	}
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			slog.Debug("text: no width, the font made the shaper panic", "reason", recovered)
-			width = 0
-		}
-	}()
-	fixedSize := fixed.Int26_6(size * 64)
+	defer recoverFont("no width, the font made the shaper panic", func() { width = 0 })
+	fixedSize := toFixed(size)
 	var widest fixed.Int26_6
 	for text != "" {
 		line, rest := splitLine(text)
 		widest = max(widest, f.lineAdvance(line, fixedSize))
 		text = rest
 	}
-	return float64(widest) / 64
+	return fromFixed(widest)
+}
+
+// recoverFont is deferred by the calls that run a font's code, which is
+// untrusted and may panic. It logs the panic at debug and calls fallback to set
+// the result the caller gives instead.
+func recoverFont(reason string, fallback func()) {
+	recovered := recover()
+	if recovered == nil {
+		return
+	}
+	slog.Debug("text: "+reason, "reason", recovered)
+	fallback()
 }
 
 func validSize(size float64) bool {
