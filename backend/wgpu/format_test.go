@@ -1,58 +1,38 @@
 package wgpurender
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
+	"github.com/gascoigne-ai/uitoolkit/backend/wgpu/internal/draw"
 	"github.com/gascoigne-ai/uitoolkit/backend/wgpu/internal/webgpu"
 )
 
 // TestEachFormatReachesWgpuAsItsOwnValue pins that the toolkit's Format and the
 // value wgpu-native gets are one mapping, in both places a host gives a format:
-// the device's, which Begin takes for a ViewTarget, and a TextureTarget's own.
+// the device's, which NewDevice takes for the views that are kept, and a
+// TextureTarget's own, which Begin passes on.
 func TestEachFormatReachesWgpuAsItsOwnValue(t *testing.T) {
 	tests := []struct {
 		name   string
 		format Format
 		want   webgpu.TextureFormat
-		// other is the format of the device when a texture brings its own.
-		other webgpu.TextureFormat
 	}{
-		{"RGBA8", FormatRGBA8Unorm, webgpu.TextureFormatRGBA8Unorm, webgpu.TextureFormatBGRA8Unorm},
-		{"BGRA8", FormatBGRA8Unorm, webgpu.TextureFormatBGRA8Unorm, webgpu.TextureFormatRGBA8Unorm},
+		{"RGBA8", FormatRGBA8Unorm, webgpu.TextureFormatRGBA8Unorm},
+		{"BGRA8", FormatBGRA8Unorm, webgpu.TextureFormatBGRA8Unorm},
 	}
 	for _, test := range tests {
 		got, err := test.format.textureFormat()
 		if err != nil || got != test.want {
 			t.Fatalf("%s: textureFormat = %v, %v, want %v", test.name, got, err, test.want)
 		}
-		for _, onto := range []struct {
-			name   string
-			device webgpu.TextureFormat
-			target Target
-		}{
-			{"a view", got, ViewTarget{View: hostView}},
-			{"a texture", test.other, TextureTarget{View: hostView, Format: test.format}},
-		} {
-			t.Run(test.name+" on "+onto.name, func(t *testing.T) {
-				fake := newFakeGPU()
-				fake.views[webgpu.TextureView(hostView.raw)] = "H"
-				device := newEmbeddedDevice(fake, onto.device)
-				resize(t, device, 8, 8)
-				canvas, err := device.Begin(hostEncoder, onto.target)
-				if err != nil {
-					t.Fatal(err)
-				}
-				mark(canvas, 0)
-
-				end(t, device, true)
-
-				key := pipelineKey{program: programPicture, format: test.want, samples: 1}
-				if !slices.Contains(fake.created, key) {
-					t.Errorf("pipelines %+v, want one for %v", fake.created, test.want)
-				}
-			})
+		onto, err := hostTargetOf(TextureTarget{View: someView, Format: test.format})
+		if err != nil || onto.Format != test.want || !onto.Replace {
+			t.Errorf("%s: hostTargetOf = %+v, %v, want the format %v", test.name, onto, err, test.want)
+		}
+		hosted, err := checkHost(someDevice, someQueue, test.format)
+		if err != nil || hosted != test.want {
+			t.Errorf("%s: checkHost = %v, %v, want %v", test.name, hosted, err, test.want)
 		}
 	}
 }
@@ -74,10 +54,9 @@ func TestNewDeviceAndBeginRefuseAFormatThatIsNone(t *testing.T) {
 				t.Errorf("NewDevice = %v, %v, want that error", device, err)
 			}
 
-			embedded, _ := embedded(t)
-			canvas, err := embedded.Begin(hostEncoder, TextureTarget{View: hostView, Format: test.format})
-			if err == nil || canvas != nil || !strings.Contains(err.Error(), "neither FormatRGBA8Unorm nor FormatBGRA8Unorm") {
-				t.Errorf("Begin = %v, %v, want that error", canvas, err)
+			onto, err := hostTargetOf(TextureTarget{View: someView, Format: test.format})
+			if err == nil || onto != (draw.HostTarget{}) || !strings.Contains(err.Error(), "neither FormatRGBA8Unorm nor FormatBGRA8Unorm") {
+				t.Errorf("hostTargetOf = %v, %v, want that error", onto, err)
 			}
 		})
 	}

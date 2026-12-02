@@ -43,6 +43,10 @@ type importRule struct {
 // by its path from the module root.
 var importRules = map[string]importRule{
 	".": {
+		code:  []string{bindings, installer, ownModule + "/internal/draw", renderModule, internalModule + "/text"},
+		tests: []string{testHelpers, internalModule + "/rendertest"},
+	},
+	"internal/draw": {
 		code:  []string{bindings, installer, glyphMasks, pathMasks, renderModule, internalModule + "/text", fixedPoint},
 		tests: []string{testHelpers, internalModule + "/rendertest", goFonts + "gomono"},
 	},
@@ -56,6 +60,10 @@ var importRules = map[string]importRule{
 	"internal/webgpu":            {code: []string{puregoModule}, tests: []string{objcRuntime}},
 	"internal/webgputest":        {code: []string{bindings}},
 	"window": {
+		code:  []string{ownModule, ownModule + "/window/internal/host", bindings, renderModule, windowModule},
+		tests: []string{testHelpers},
+	},
+	"window/internal/host": {
 		code:  []string{ownModule, bindings, installer, xlib, appKit, renderModule, windowModule},
 		tests: []string{testHelpers, xTest, appKitTest},
 	},

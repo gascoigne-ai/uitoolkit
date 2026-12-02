@@ -1,13 +1,9 @@
 package wgpuwindow
 
 import (
-	"fmt"
-	"image"
-	"sync/atomic"
-	"time"
-
 	wgpurender "github.com/gascoigne-ai/uitoolkit/backend/wgpu"
 	"github.com/gascoigne-ai/uitoolkit/backend/wgpu/internal/webgpu"
+	"github.com/gascoigne-ai/uitoolkit/backend/wgpu/window/internal/host"
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/window"
 )
@@ -15,36 +11,11 @@ import (
 // Option is a setting of New.
 type Option func(*settings)
 
-// settings are what New was asked for.
+// settings are what New was asked for besides the config.
 type settings struct {
-	// config is what the application asked for through the neutral window
-	// package; New has checked it.
-	config      window.Config
 	libraryPath string
 	noDownload  bool
-	// captureUsage and capture are for tests: the usage asked for on top of
-	// RenderAttachment where the surface takes it, and what is called with each
-	// texture of the surface between the submit of its frame and the present.
-	captureUsage webgpu.TextureUsage
-	capture      func(webgpu.Texture, webgpu.TextureFormat, image.Point)
 }
-
-// use is what has been done with a Window: it runs once, and not after Close.
-type use uint8
-
-const (
-	useNew use = iota
-	useRunning
-	// useClosing is a Run that Close was called in, which releases the window as
-	// it returns.
-	useClosing
-	useRan
-	useClosed
-)
-
-// maxSide is the longest side of a window, which is that of the textures of the
-// renderer.
-const maxSide = 8192
 
 // LibraryPath is the wgpu-native to load; empty means the platform's name of it
 // (libwgpu_native.so, on macOS libwgpu_native.dylib).
@@ -75,107 +46,37 @@ func NoDownload() Option {
 // manager runs, X11 opens it at Size.
 // The options left are LibraryPath and the capture of the tests.
 func New(config window.Config, opts ...Option) (*Window, error) {
-	return newWith(openSystem, systemName, config, opts...)
+	loop, err := host.Open(hostSettings(config, opts))
+	if err != nil {
+		return nil, err
+	}
+	return &Window{loop: loop}, nil
 }
 
-// newWith is New over an opener and the name of its window system, so that a
-// test sees what reaches the system without opening one, and checks every
-// system on every host.
-func newWith(open func(settings) (*Window, error), system string, config window.Config, opts ...Option) (*Window, error) {
-	asked := settings{config: config}
+// hostSettings are what New asks the host for: the options fold into the
+// settings in order, so a later one wins.
+func hostSettings(config window.Config, opts []Option) host.Settings {
+	var asked settings
 	for _, option := range opts {
 		option(&asked)
 	}
-	if err := checkConfig(system, config); err != nil {
-		return nil, err
-	}
-	width, height := config.Size()
-	if width > maxSide || height > maxSide {
-		return nil, fmt.Errorf("wgpu window: a size of %d by %d: each side is 1 to %d", width, height, maxSide)
-	}
-	made, err := open(asked)
-	if err != nil {
-		return nil, fmt.Errorf("wgpu window: %w", err)
-	}
-	return made, nil
+	return host.Settings{Config: config, LibraryPath: asked.libraryPath, NoDownload: asked.noDownload}
 }
 
 var _ window.Runner = (*Window)(nil)
 
 // Window is a window a render.Host runs in. It is used by one goroutine, the one
 // that called New.
-type Window struct {
-	// config is what the window was asked for; Run checks it again.
-	config window.Config
-	// windowSystem is the name Check says the system by, for the second check in
-	// Run; a test sets another.
-	windowSystem string
-	platform     platform
-	presenter    presenter
-	device       *wgpurender.Device
-	now          func() time.Time
-
-	inputs inputs
-	// state is the input of the last tick.
-	state   render.InputState
-	use     use
-	phase   phase
-	failure error
-	pacer   pacer
-	// lastCursor is the cursor last set; before the first change the window has
-	// the one of its parent.
-	lastCursor render.Cursor
-	// pixels is the size of the window, at least 1 a side, and scale the device
-	// scale factor.
-	pixels image.Point
-	scale  float64
-	// configured is the size the surface was last configured to, zero before the
-	// first time, so a reconfigure is owed when it differs from pixels.
-	configured image.Point
-	events     []event
-	// inTurn is set while turn runs.
-	inTurn bool
-	// owed is set when something happened that a Scheduler host must draw: an
-	// event, a wake, or a frame the surface did not take. A presented turn clears
-	// it.
-	owed bool
-	// scheduler is the host while Run runs, when it is a render.Scheduler. mustDraw
-	// is set by what the window system did to the window, and by a frame the
-	// surface did not take: such a frame is drawn whatever the host wants.
-	scheduler render.Scheduler
-	mustDraw  bool
-	// asked is what a Scheduler host last said it wants: kept for the sleep it
-	// started, and asked again after each turn.
-	asked time.Time
-	// woken is set by Wake, from any goroutine, and taken by the loop; waking is
-	// set while Run runs, so that a Wake after it does nothing.
-	woken, waking atomic.Bool
-	// framesStart, framesCount and framesPerSecond measure the frames the host drew: each
-	// second of the window's clock the count of the second just passed becomes
-	// the rate.
-	framesStart     time.Time
-	framesCount     int
-	framesPerSecond float64
-	// framesLast is when the host last drew a frame.
-	framesLast time.Time
-}
-
-func newWindow(system platform, surface presenter, pixels image.Point, scale float64, now func() time.Time) *Window {
-	return &Window{
-		config: window.NewConfig(), windowSystem: systemName,
-		platform: system, presenter: surface, pixels: pixels, scale: scale, now: now, phase: phaseOpening,
-		state: render.InputState{TPS: ticksPerSecond},
-	}
-}
+type Window struct{ loop *host.Loop }
 
 // Device is the render.Device that draws into the window. It is there before
 // Run, so the host can be made with it. Close releases it.
-func (window *Window) Device() *wgpurender.Device { return window.device }
+func (window *Window) Device() *wgpurender.Device { return window.loop.Device() }
 
 // Adapter is the GPU the window draws with.
 func (window *Window) Adapter() Adapter {
-	adapter, _ := window.presenter.describe()
-	return adapter
+	info, _ := window.loop.Describe()
+	return adapterOf(info)
 }
 
 // ReadGraphics is the graphics side of the running window, the source for
@@ -185,20 +86,43 @@ func (window *Window) Adapter() Adapter {
 // the surface presents at the screen's pace. The monitor and the image memory
 // are not known and stay empty.
 func (window *Window) ReadGraphics() render.Graphics {
-	adapter, version := window.presenter.describe()
-	return render.Graphics{
-		Renderer: "wgpu", RendererVersion: version, Library: adapter.Backend.String(),
-		Vsync: true, FPS: window.rate(), TPS: ticksPerSecond,
-		DeviceScale: window.scale, WindowW: window.logical(window.pixels.X), WindowH: window.logical(window.pixels.Y),
-	}
+	info, _ := window.loop.Describe()
+	return graphicsOf(window.loop.Graphics(), info)
 }
 
-// rate is the frames a second of the last second that had frames, and 0 once a
-// whole second has passed with none: a window that shows nothing new is idle
-// however often it presents.
-func (window *Window) rate() float64 {
-	if window.framesLast.IsZero() || window.now().Sub(window.framesLast) >= framesWindow {
-		return 0
-	}
-	return window.framesPerSecond
+// graphicsOf is graphics with the library named by the API of the adapter.
+func graphicsOf(graphics render.Graphics, info webgpu.AdapterInfo) render.Graphics {
+	graphics.Library = adapterOf(info).Backend.String()
+	return graphics
 }
+
+// ReadInput is what the devices did up to the tick Host.Update is being called
+// for. Call it from Update. The slices are the caller's.
+func (window *Window) ReadInput() render.InputState { return window.loop.ReadInput() }
+
+// Run shows the window and runs host in it until the window is asked to close,
+// and returns nil, or until host, the window or its surface fails. It runs once.
+//
+// Each turn of the loop takes in what the window system reports, calls
+// host.Layout with the size in logical pixels, calls host.Update and
+// host.Cursor for each tick that is owed, sixty a second, and, while the window
+// is on screen, draws a frame with host.Draw. The presentation waits for the
+// screen (vsync), which paces the loop; a turn that presents nothing waits for
+// the next tick. A frame that Draw reports nothing new for is presented too,
+// with the UI of the last one.
+func (window *Window) Run(host render.Host) error { return window.loop.Run(host) }
+
+// Wake implements render.Waker: the loop of the window runs a turn, though no
+// event came. Calls made before the loop takes the wake coalesce into one wake
+// of the window system. After Run has returned it does nothing.
+func (window *Window) Wake() { window.loop.Wake() }
+
+// Close releases the device, the surface, the window and what New opened.
+// Release the offscreens of the Device first. A second call does nothing.
+//
+// Called inside Run, as by a host that quits, it releases nothing yet: the turn
+// is using it all. It ends Run as a request to close does: the host's Update is
+// not called again, nor Draw unless the call came from it, and Run releases
+// everything as it returns nil. A host releases its offscreens before it calls
+// Close.
+func (window *Window) Close() { window.loop.Close() }

@@ -45,8 +45,9 @@
 // drawn texel for texel from the top left, so a canvas Layout makes smaller than
 // the window leaves black at the right and bottom, and a larger one is clipped.
 //
-// The package is a pure core (the events, the input state, the phases, the
-// pacing, the loop and what X11 and AppKit events mean), which builds and is
-// tested on every system, between two ports: the window system (internal/x11,
-// internal/cocoa) and the surface of wgpu-native.
+// The package is the face of internal/host, which holds the machinery: a pure
+// core (the events, the input state, the phases, the pacing, the loop and what
+// X11 and AppKit events mean), which builds and is tested on every system,
+// between two ports: the window system (internal/x11, internal/cocoa) and the
+// surface of wgpu-native.
 package wgpuwindow

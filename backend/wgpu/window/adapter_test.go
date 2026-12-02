@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/gascoigne-ai/uitoolkit/render"
+
 	"github.com/gascoigne-ai/uitoolkit/backend/wgpu/internal/webgpu"
 )
 
@@ -38,49 +40,26 @@ func TestAdapterOfConvertsWhatWgpuNativeTold(t *testing.T) {
 	}
 }
 
-func TestWindowAdapterIsWhatThePresenterDescribes(t *testing.T) {
-	test := newLoopTest()
-	test.surface.adapter = Adapter{"llvmpipe", BackendVulkan, AdapterTypeCPU}
-
-	if got := test.window.Adapter(); got != test.surface.adapter {
-		t.Fatalf("Adapter = %+v, want %+v", got, test.surface.adapter)
+func TestGraphicsOfNamesTheLibraryByTheAPIOfTheAdapter(t *testing.T) {
+	tests := []struct {
+		name string
+		info webgpu.AdapterInfo
+		want string
+	}{
+		{"vulkan", webgpu.AdapterInfo{Device: "llvmpipe", Backend: webgpu.BackendTypeVulkan}, "Vulkan"},
+		{"metal", webgpu.AdapterInfo{Device: "Apple M2", Backend: webgpu.BackendTypeMetal}, "Metal"},
+		{"an API not listed", webgpu.AdapterInfo{Device: "x", Backend: 99}, "unknown"},
 	}
-}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			asked := render.Graphics{Renderer: "wgpu", RendererVersion: "v29.0.1.1", FPS: 60}
 
-func TestReadGraphicsDescribesTheWindow(t *testing.T) {
-	test := newLoopTest()
-	test.surface.adapter = Adapter{"llvmpipe", BackendVulkan, AdapterTypeCPU}
-	test.surface.version = "v29.0.1.1"
+			got := graphicsOf(asked, test.info)
 
-	got := test.window.ReadGraphics()
-
-	if got.Renderer != "wgpu" || got.RendererVersion != "v29.0.1.1" || got.Library != "Vulkan" {
-		t.Errorf("names %q %q %q", got.Renderer, got.RendererVersion, got.Library)
-	}
-	if !got.Vsync || got.TPS != ticksPerSecond || got.DeviceScale != 1 {
-		t.Errorf("vsync %v tps %v scale %v", got.Vsync, got.TPS, got.DeviceScale)
-	}
-	if got.WindowW != 640 || got.WindowH != 480 {
-		t.Errorf("window %d x %d, want 640 x 480", got.WindowW, got.WindowH)
-	}
-	if got.Monitor != "" || got.MonitorW != 0 || got.MonitorH != 0 || got.GPUImageBytes != 0 {
-		t.Errorf("monitor and image memory are not known: %+v", got)
-	}
-}
-
-func TestReadGraphicsMeasuresFramesPerSecondFromPresents(t *testing.T) {
-	script := [][]event{mapped}
-	for range 180 {
-		script = append(script, nil)
-	}
-	test := newLoopTest(script...)
-	test.run(t)
-
-	got := test.window.ReadGraphics().FPS
-
-	// The fake clock moves one tick, a sixtieth of a second, a turn, and each
-	// turn presents.
-	if got < 55 || got > 65 {
-		t.Fatalf("FPS = %v, want about 60", got)
+			asked.Library = test.want
+			if got != asked {
+				t.Errorf("graphicsOf = %+v, want %+v: only the library is named", got, asked)
+			}
+		})
 	}
 }

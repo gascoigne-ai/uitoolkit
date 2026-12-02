@@ -16,11 +16,11 @@
 // covered by their area. Text is drawn as that renderer draws it, from masks of
 // its glyphs; a color glyph is its plain outline.
 //
-// A canvas records one instance a call, or one a glyph, on the CPU (plan.go,
+// A canvas records one instance a call, or one a glyph, on the CPU (internal/draw/plan.go,
 // paths.go and text.go say which), a frame encodes the records in one go
-// (frame.go), and the shaders cover the pixels (shaders/geometry.wgsl) or
-// sample a texture for them (shaders/pictures.wgsl): a picture, an offscreen,
+// (internal/draw/frame.go), and the shaders cover the pixels (internal/draw/shaders/geometry.wgsl) or
+// sample a texture for them (internal/draw/shaders/pictures.wgsl): a picture, an offscreen,
 // the coverage of a path, which internal/pathmask rasterises on the CPU and a
-// cache keeps, or a page of the glyph atlas (atlas.go), whose masks
+// cache keeps, or a page of the glyph atlas (internal/draw/atlas.go), whose masks
 // internal/glyphmask rasterises.
 package wgpurender

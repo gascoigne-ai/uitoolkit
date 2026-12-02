@@ -62,7 +62,7 @@ endif
 
 # Without cgo and so without the race detector, which needs it on Linux. Not
 # cached: the test cache does not see the shared library the tests load. On
-# Linux, once the library is there, the tests of backend/wgpu/window and of the
+# Linux, once the library is there, the tests of backend/wgpu/window/internal/host and of the
 # showcase need an X server (xvfb-run), the former libXtst too; on macOS the
 # window tests open windows on the screen.
 wgpu-test:
@@ -123,7 +123,7 @@ FUZZ_TARGETS = \
 	./backend/wgpu/internal/pathmask:FuzzStrokeAndMask \
 	./backend/wgpu/internal/glyphmask:FuzzGlyphMask \
 	./backend/wgpu/internal/install:FuzzParsePin \
-	./backend/wgpu/window:FuzzParseXftDPI \
+	./backend/wgpu/window/internal/host:FuzzParseXftDPI \
 	./backend/wgpu/window/internal/x11:FuzzDecode
 fuzz:
 	@for target in $(FUZZ_TARGETS); do \

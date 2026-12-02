@@ -56,7 +56,7 @@ jobs:
         run: make wgpu-native
       - name: the layout table matches the pinned headers
         run: make wgpu-layout && git diff --exit-code backend/wgpu/internal/webgpu/testdata/layout.txt
-      # The tests of backend/wgpu/window open windows in the session of the
+      # The tests of backend/wgpu/window/internal/host open windows in the session of the
       # runner and post events to their own process.
       - name: native wgpu and window tests
         timeout-minutes: 15
