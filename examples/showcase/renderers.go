@@ -17,17 +17,10 @@ func openRenderer(name, wgpuLibrary string) (shell.Backend, error) {
 	return shell.Open(renderers, name, wgpuLibrary)
 }
 
-func openEbiten(string) (shell.Backend, error) {
-	config := window.NewConfig(
-		window.Title(shell.WindowTitle),
-		window.Size(shell.WindowW, shell.WindowH),
-		window.Resizable(),
-	)
-	opened := ebitenrender.NewWindow(config)
+func openEbiten(config window.Config, _ string) (shell.Backend, error) {
 	return shell.Backend{
+		Window:    ebitenrender.NewWindow(config),
 		Device:    ebitenrender.NewDevice(),
 		ReadInput: ebitenrender.ReadInput,
-		Run:       opened.Run,
-		Close:     opened.Close,
 	}, nil
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 // fakeWindow is a window system that reports a script, one batch of events for
@@ -399,7 +400,7 @@ func TestCloseReleasesTheSurfaceThenTheWindowOnce(t *testing.T) {
 
 func TestNewRefusesASizeNoWindowHas(t *testing.T) {
 	for _, size := range []image.Point{{0, 10}, {10, -1}, {8193, 10}, {10, 1 << 40}} {
-		made, err := New(Size(size.X, size.Y))
+		made, err := New(window.NewConfig(window.Size(size.X, size.Y)))
 		if err == nil {
 			made.Close()
 		}

@@ -46,7 +46,7 @@ func TestRecordXEvents(t *testing.T) {
 			lines = append(lines, name+" "+hex.EncodeToString(raw))
 		}
 	}
-	if err := conn.Create("record", 320, 240, true); err != nil {
+	if err := conn.Create(Spec{Title: "record", Width: 320, Height: 240, Resizable: true}); err != nil {
 		t.Fatal(err)
 	}
 	server, err := x11test.Open()

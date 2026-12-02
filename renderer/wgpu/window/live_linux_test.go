@@ -20,6 +20,7 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgputest"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window/internal/x11"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window/internal/x11test"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 // The live tests open windows on the X server DISPLAY names, which is Xvfb in
@@ -85,6 +86,17 @@ type liveWindow struct {
 // on it.
 func openLive(t *testing.T, opts ...Option) liveWindow {
 	t.Helper()
+	return openLiveWith(t, liveConfig(), opts...)
+}
+
+// liveConfig is the resizable window of 320 by 240 pixels the live tests open.
+func liveConfig(extra ...window.Option) window.Config {
+	return window.NewConfig(append([]window.Option{window.Title("live test"), window.Size(320, 240), window.Resizable()}, extra...)...)
+}
+
+// openLiveWith is openLive with the window config asks for.
+func openLiveWith(t *testing.T, config window.Config, opts ...Option) liveWindow {
+	t.Helper()
 	path := os.Getenv(webgputest.LibraryVariable)
 	if _, err := webgpu.Load(path); err != nil {
 		skipOrFail(t, "no wgpu-native (run make wgpu-native)", err)
@@ -102,7 +114,7 @@ func openLive(t *testing.T, opts ...Option) liveWindow {
 		skipOrFail(t, "no XTEST", err)
 	}
 	t.Cleanup(server.Close)
-	made, err := New(append([]Option{Title("live test"), Size(320, 240), Resizable(), LibraryPath(path)}, opts...)...)
+	made, err := New(config, append([]Option{LibraryPath(path)}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,13 +296,23 @@ func TestTheOptionsReachTheWindowManager(t *testing.T) {
 	tests := []struct {
 		name      string
 		resources string
-		opts      []Option
+		config    window.Config
 		pixels    image.Point
-		fixed     bool
+		// limits are the minimum and the maximum size the window manager was told,
+		// 0 where none.
+		limits [4]int
 	}{
-		{"resizable", "", nil, image.Pt(320, 240), false},
-		{"a fixed size at the scale of Xft.dpi", "Xft.dpi:\t144\n", []Option{fixedSize(300, 201)},
-			image.Pt(450, 302), true},
+		{"resizable", "", liveConfig(), image.Pt(320, 240), [4]int{}},
+		{"a fixed size at the scale of Xft.dpi", "Xft.dpi:\t144\n",
+			window.NewConfig(window.Title("live test"), window.Size(300, 201)),
+			image.Pt(450, 302), [4]int{450, 302, 450, 302}},
+		// Without a minimum a resizable window gets no hints at all.
+		{"resizable with a minimum at the scale of Xft.dpi", "Xft.dpi:\t144\n",
+			liveConfig(window.Size(300, 201), window.MinSize(100, 50)),
+			image.Pt(450, 302), [4]int{150, 75, 0, 0}},
+		{"a fixed size ignores its minimum", "",
+			window.NewConfig(window.Title("live test"), window.Size(300, 200), window.MinSize(100, 50)),
+			image.Pt(300, 200), [4]int{300, 200, 300, 200}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -304,7 +326,7 @@ func TestTheOptionsReachTheWindowManager(t *testing.T) {
 				setup.SetResources("")
 				setup.Close()
 			})
-			window := openLive(t, test.opts...)
+			window := openLiveWith(t, test.config)
 
 			title := window.server.Title(window.id)
 			width, height := window.server.Size(window.id)
@@ -316,20 +338,11 @@ func TestTheOptionsReachTheWindowManager(t *testing.T) {
 			if got := image.Pt(width, height); got != test.pixels || window.pixels != test.pixels {
 				t.Errorf("the window is %v and is held to be %v, want %v", got, window.pixels, test.pixels)
 			}
-			limits, want := [4]int{minWidth, minHeight, maxWidth, maxHeight}, [4]int{}
-			if test.fixed {
-				want = [4]int{test.pixels.X, test.pixels.Y, test.pixels.X, test.pixels.Y}
-			}
-			if limits != want {
-				t.Errorf("size limits %v, want %v", limits, want)
+			if limits := [4]int{minWidth, minHeight, maxWidth, maxHeight}; limits != test.limits {
+				t.Errorf("size limits %v, want %v", limits, test.limits)
 			}
 		})
 	}
-}
-
-// fixedSize is Size without the Resizable that openLive asks for.
-func fixedSize(width, height int) Option {
-	return func(asked *settings) { asked.width, asked.height, asked.resizable = width, height, false }
 }
 
 func TestWMDeleteEndsRun(t *testing.T) {
@@ -591,7 +604,7 @@ func TestNewWithoutADisplayFails(t *testing.T) {
 	}
 	t.Setenv("DISPLAY", "")
 
-	made, err := New()
+	made, err := New(liveConfig())
 
 	if err == nil {
 		made.Close()
@@ -642,7 +655,7 @@ func newWithoutADriver(t *testing.T) {
 	if hasVulkanAdapter(t, library) {
 		t.Skip(driversNotSelected)
 	}
-	made, err := New(LibraryPath(library))
+	made, err := New(liveConfig(), LibraryPath(library))
 	if err == nil {
 		made.Close()
 		t.Fatal("New made a window without a driver")

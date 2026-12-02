@@ -40,17 +40,20 @@ const (
 // userDirectories are where a program keeps the files of its user.
 var userDirectories = []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"}
 
+// playerConfig is the window both renderers open, so that the parity of what
+// they report is that of one window.
+var playerConfig = neutral.NewConfig(neutral.Title(title), neutral.Size(windowW, windowH))
+
 // players open a window of each renderer and play the script into it.
 var players = map[string]func(*player) error{
 	"ebiten": func(played *player) error {
-		opened := ebitenrender.NewWindow(neutral.NewConfig(neutral.Title(title), neutral.Size(windowW, windowH)))
+		opened := ebitenrender.NewWindow(playerConfig)
 		defer opened.Close()
 		played.readInput = ebitenrender.ReadInput
 		return opened.Run(played)
 	},
 	"wgpu": func(played *player) error {
-		opened, err := wgpuwindow.New(wgpuwindow.Title(title), wgpuwindow.Size(windowW, windowH),
-			wgpuwindow.LibraryPath(os.Getenv(shell.LibraryVariable)))
+		opened, err := wgpuwindow.New(playerConfig, wgpuwindow.LibraryPath(os.Getenv(shell.LibraryVariable)))
 		if err != nil {
 			return err
 		}
@@ -179,7 +182,7 @@ func TestWindowInputMatchesEbiten(t *testing.T) {
 	}
 	defer held.close()
 	defer held.stopRepeating()()
-	probe, err := wgpuwindow.New(wgpuwindow.LibraryPath(os.Getenv(shell.LibraryVariable)))
+	probe, err := wgpuwindow.New(neutral.NewConfig(), wgpuwindow.LibraryPath(os.Getenv(shell.LibraryVariable)))
 	if err != nil {
 		if os.Getenv(requiredVariable) == "1" {
 			t.Fatalf("%s=1: no wgpu window: %v", requiredVariable, err)

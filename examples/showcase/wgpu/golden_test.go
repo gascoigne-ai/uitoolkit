@@ -79,7 +79,7 @@ func TestTheLibraryOfTheFlagIsTheOneLoaded(t *testing.T) {
 	onMain(func() {
 		var opened shell.Backend
 		if opened, err = shell.Open(renderers, "wgpu", missing); err == nil {
-			opened.Close()
+			opened.Window.Close()
 		}
 	})
 	if err == nil || !strings.Contains(err.Error(), missing) {

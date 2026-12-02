@@ -3,15 +3,16 @@
 package wgpuwindow
 
 import (
-	"fmt"
 	"image"
-	"math"
 	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window/internal/x11"
 )
+
+// systemName is the window system, for what Check says it lacks.
+const systemName = "X11"
 
 // openSystem opens an X11 window and the surface of wgpu-native over it.
 func openSystem(asked settings) (*Window, error) {
@@ -21,14 +22,14 @@ func openSystem(asked settings) (*Window, error) {
 	}
 	// Read once: a change of Xft.dpi takes a new window.
 	scale := scaleOfResources(conn.Resources())
-	physical := func(logical int) int { return max(int(math.Round(float64(logical)*scale)), 1) }
-	pixels := image.Pt(physical(asked.width), physical(asked.height))
-	if pixels.X > maxSide || pixels.Y > maxSide {
+	pixels, minimum, err := physicalSizes(asked.config, scale)
+	if err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("a size of %d by %d pixels at scale %v: each side is at most %d",
-			pixels.X, pixels.Y, scale, maxSide)
+		return nil, err
 	}
-	if err := conn.Create(asked.title, pixels.X, pixels.Y, asked.resizable); err != nil {
+	config := asked.config
+	if err := conn.Create(x11.Spec{Title: config.Title(), Width: pixels.X, Height: pixels.Y,
+		MinWidth: minimum.X, MinHeight: minimum.Y, Resizable: config.Resizable()}); err != nil {
 		conn.Close()
 		return nil, err
 	}
@@ -44,6 +45,7 @@ func openSystem(asked settings) (*Window, error) {
 		translator: x11Translator{deleteWindow: deleteWindow, protocols: protocols, scale: scale},
 	}
 	made := newWindow(system, surface, pixels, scale, time.Now)
+	made.config = asked.config
 	made.device = surface.renderer
 	return made, nil
 }

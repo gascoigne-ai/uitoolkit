@@ -151,6 +151,12 @@ func Title(window uintptr) string {
 	return objc.Send[string](message(objc.ID(window), "title"), objc.RegisterName("UTF8String"))
 }
 
+// ContentMinSize is the smallest content of window, in points.
+func ContentMinSize(window uintptr) (width, height float64) {
+	least := objc.Send[size](objc.ID(window), objc.RegisterName("contentMinSize"))
+	return least.Width, least.Height
+}
+
 // CollectionBehavior is the NSWindowCollectionBehavior of window.
 func CollectionBehavior(window uintptr) uint64 {
 	return uint64(message(objc.ID(window), "collectionBehavior"))

@@ -8,6 +8,7 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
 	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 // NoiseFloor is the channel gap that counts as how a blend rounds, as for the
@@ -97,17 +98,15 @@ var tolerances = map[string]rendertest.Tolerance{
 // Open makes the showcase's window, which Run shows, with the wgpu-native at
 // library; empty is the platform's name of it. On macOS it is called on the
 // main thread.
-func Open(library string) (shell.Backend, error) {
-	opened, err := wgpuwindow.New(wgpuwindow.Title(shell.WindowTitle), wgpuwindow.Size(shell.WindowW, shell.WindowH),
-		wgpuwindow.Resizable(), wgpuwindow.LibraryPath(library))
+func Open(config window.Config, library string) (shell.Backend, error) {
+	opened, err := wgpuwindow.New(config, wgpuwindow.LibraryPath(library))
 	if err != nil {
 		return shell.Backend{}, err
 	}
 	return shell.Backend{
+		Window:     opened,
 		Device:     opened.Device(),
 		ReadInput:  opened.ReadInput,
-		Run:        opened.Run,
-		Close:      opened.Close,
 		Tolerances: maps.Clone(tolerances),
 	}, nil
 }

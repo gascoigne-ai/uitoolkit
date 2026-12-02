@@ -62,7 +62,7 @@ func openWithoutADriver(t *testing.T) {
 	var err error
 	onMain(func() { opened, err = shell.Open(renderers, "wgpu", os.Getenv(shell.LibraryVariable)) })
 	if err == nil {
-		onMain(opened.Close)
+		onMain(opened.Window.Close)
 		t.Fatal("a window opened with the loader allowed no driver")
 	}
 	t.Logf("%s: %v", windowRefused, err)

@@ -11,12 +11,17 @@
 // turn drawn during a resize that drains pools still in use, which ends the
 // process.
 //
-//	opened, err := wgpuwindow.New(wgpuwindow.Title("demo"), wgpuwindow.Resizable())
+//	config := window.NewConfig(window.Title("demo"), window.Resizable())
+//	opened, err := wgpuwindow.New(config)
 //	if err != nil {
 //		return err
 //	}
 //	defer opened.Close()
 //	return opened.Run(newHost(opened.Device(), opened.ReadInput))
+//
+// The window is a window.Runner: New takes the window.Config the application
+// asks for, and checks it before anything opens (Run checks it again). Resizable
+// and MinSize are supported; Fullscreen and Icon are a *window.UnsupportedError.
 //
 // Input is what Ebitengine reports through ebitenrender.ReadInput: states and
 // durations in ticks, sixty a second. The system's key repeat changes no hold,

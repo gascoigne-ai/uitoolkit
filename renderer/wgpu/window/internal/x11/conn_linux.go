@@ -65,9 +65,10 @@ func Connect() (*Conn, error) {
 // at Connect. Anyone connected to the server can write it.
 func (conn *Conn) Resources() string { return conn.functions.resourceManagerString(conn.display) }
 
-// Create makes the window of the connection, width by height pixels, not yet on
-// screen. One that is not resizable tells the window manager to keep its size.
-func (conn *Conn) Create(title string, width, height int, resizable bool) error {
+// Create makes the window of the connection, not yet on screen. One that is not
+// resizable tells the window manager to keep its size; a resizable one with a
+// minimum, to keep to it.
+func (conn *Conn) Create(spec Spec) error {
 	if conn.window != 0 {
 		return fmt.Errorf("the connection has a window")
 	}
@@ -77,7 +78,7 @@ func (conn *Conn) Create(title string, width, height int, resizable bool) error 
 		exposureMask | structureNotifyMask | focusChangeMask
 	binary.LittleEndian.PutUint64(attributes[offsetAttributesMask:], events)
 	conn.window = functions.createWindow(conn.display, functions.defaultRootWindow(conn.display),
-		0, 0, uint32(width), uint32(height), 0, 0, inputOutput, 0, cwEventMask, &attributes[0])
+		0, 0, uint32(spec.Width), uint32(spec.Height), 0, 0, inputOutput, 0, cwEventMask, &attributes[0])
 	if conn.window == 0 {
 		return fmt.Errorf("XCreateWindow made no window")
 	}
@@ -85,10 +86,8 @@ func (conn *Conn) Create(title string, width, height int, resizable bool) error 
 	conn.protocols = functions.internAtom(conn.display, "WM_PROTOCOLS", 0)
 	protocols := []uint64{conn.deleteWindow}
 	functions.setWMProtocols(conn.display, conn.window, &protocols[0], int32(len(protocols)))
-	conn.describe(title)
-	if !resizable {
-		conn.fixSize(width, height)
-	}
+	conn.describe(spec.Title)
+	conn.setSizeHints(spec)
 	var supported int32
 	functions.setDetectableAutoRepeat(conn.display, 1, &supported)
 	conn.detectable = supported != 0
@@ -125,14 +124,12 @@ func (conn *Conn) setProperty(property, kind uint64, value []byte) {
 	conn.functions.changeProperty(conn.display, conn.window, property, kind, 8, propModeReplace, data, int32(len(value)))
 }
 
-func (conn *Conn) fixSize(width, height int) {
-	hints := make([]byte, sizeofSizeHints)
-	binary.LittleEndian.PutUint64(hints[offsetHintFlags:], pMinSize|pMaxSize)
-	for offset, value := range map[int]int{
-		offsetHintMinWidth: width, offsetHintMaxWidth: width,
-		offsetHintMinHeight: height, offsetHintMaxHeight: height,
-	} {
-		binary.LittleEndian.PutUint32(hints[offset:], uint32(value))
+// setSizeHints tells the window manager the limits of the size, when there are
+// any.
+func (conn *Conn) setSizeHints(spec Spec) {
+	hints := normalHints(spec)
+	if hints == nil {
+		return
 	}
 	conn.functions.setWMNormalHints(conn.display, conn.window, &hints[0])
 }

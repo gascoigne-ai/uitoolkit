@@ -26,8 +26,8 @@ func TestWgpuRowIsBuiltWithTheTag(t *testing.T) {
 		}
 		t.Skipf("the row is built, and its window did not open here: %v", err)
 	}
-	defer opened.Close()
-	if opened.Device == nil || opened.ReadInput == nil || opened.Run == nil || opened.Close == nil {
+	defer opened.Window.Close()
+	if opened.Device == nil || opened.ReadInput == nil || opened.Window == nil {
 		t.Fatalf("backend is incomplete: %+v", opened)
 	}
 }

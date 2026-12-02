@@ -8,6 +8,7 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/render"
 	wgpurender "github.com/gascoigne-ai/uitoolkit/renderer/wgpu"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 // Option is a setting of New.
@@ -15,11 +16,10 @@ type Option func(*settings)
 
 // settings are what New was asked for.
 type settings struct {
-	title string
-	// width and height are in logical pixels.
-	width, height int
-	resizable     bool
-	libraryPath   string
+	// config is what the application asked for through the neutral window
+	// package; New has checked it.
+	config      window.Config
+	libraryPath string
 	// captureUsage and capture are for tests: the usage asked for on top of
 	// RenderAttachment where the surface takes it, and what is called with each
 	// texture of the surface between the submit of its frame and the present.
@@ -40,30 +40,9 @@ const (
 	useClosed
 )
 
-// The size of a window nobody gave one, and the longest side of a window, which
-// is that of the textures of the renderer.
-const (
-	defaultWidth  = 640
-	defaultHeight = 480
-	maxSide       = 8192
-)
-
-// Title is the title of the window.
-func Title(title string) Option {
-	return func(settings *settings) { settings.title = title }
-}
-
-// Size is the size of the window in logical pixels, each side 1 to 8192, which
-// times the device scale factor is its size in pixels. The default is 640 by
-// 480.
-func Size(width, height int) Option {
-	return func(settings *settings) { settings.width, settings.height = width, height }
-}
-
-// Resizable lets the user change the size of the window.
-func Resizable() Option {
-	return func(settings *settings) { settings.resizable = true }
-}
+// maxSide is the longest side of a window, which is that of the textures of the
+// renderer.
+const maxSide = 8192
 
 // LibraryPath is the wgpu-native to load; empty means the platform's name of it
 // (libwgpu_native.so, on macOS libwgpu_native.dylib).
@@ -73,24 +52,45 @@ func LibraryPath(path string) Option {
 
 // New makes a window, which Run shows. The window and its Device are used by
 // the goroutine that calls New, which on macOS is the main one.
-func New(opts ...Option) (*Window, error) {
-	asked := settings{width: defaultWidth, height: defaultHeight}
+//
+// config.Check runs here, before anything opens, and again in Run: a config the
+// wgpu renderer cannot honor is refused with the *window.UnsupportedError of
+// Check, unwrapped, and a size past 8192 a side with a plain error. Resizable
+// and MinSize are honored; Fullscreen and Icon are refused for now (backlog
+// tasks 019x-wgpu-fullscreen and 019y-wgpu-x11-icon). The options left are
+// LibraryPath and the capture of the tests.
+func New(config window.Config, opts ...Option) (*Window, error) {
+	return newWith(openSystem, config, opts...)
+}
+
+// newWith is New over an opener, so that a test sees what reaches the system
+// without opening one.
+func newWith(open func(settings) (*Window, error), config window.Config, opts ...Option) (*Window, error) {
+	asked := settings{config: config}
 	for _, option := range opts {
 		option(&asked)
 	}
-	if asked.width < 1 || asked.height < 1 || asked.width > maxSide || asked.height > maxSide {
-		return nil, fmt.Errorf("wgpu window: a size of %d by %d: each side is 1 to %d", asked.width, asked.height, maxSide)
+	if err := checkConfig(config); err != nil {
+		return nil, err
 	}
-	made, err := openSystem(asked)
+	width, height := config.Size()
+	if width > maxSide || height > maxSide {
+		return nil, fmt.Errorf("wgpu window: a size of %d by %d: each side is 1 to %d", width, height, maxSide)
+	}
+	made, err := open(asked)
 	if err != nil {
 		return nil, fmt.Errorf("wgpu window: %w", err)
 	}
 	return made, nil
 }
 
+var _ window.Runner = (*Window)(nil)
+
 // Window is a window a render.Host runs in. It is used by one goroutine, the one
 // that called New.
 type Window struct {
+	// config is what the window was asked for; Run checks it again.
+	config    window.Config
 	platform  platform
 	presenter presenter
 	device    *wgpurender.Device
@@ -120,6 +120,7 @@ type Window struct {
 
 func newWindow(system platform, surface presenter, pixels image.Point, scale float64, now func() time.Time) *Window {
 	return &Window{
+		config:   window.NewConfig(),
 		platform: system, presenter: surface, pixels: pixels, scale: scale, now: now, phase: phaseOpening,
 		state: render.InputState{TPS: ticksPerSecond},
 	}

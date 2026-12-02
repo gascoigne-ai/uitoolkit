@@ -18,6 +18,7 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/core"
 	"github.com/gascoigne-ai/uitoolkit/desktop/keyrepeat"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 const libraryVariable = "UITOOLKIT_WGPU_LIB"
@@ -50,8 +51,9 @@ func run(arguments []string, messages io.Writer) error {
 		return err
 	}
 	delay, interval := keyrepeat.New().Timing()
-	opened, err := wgpuwindow.New(wgpuwindow.Title("wgpu window"), wgpuwindow.Size(480, 220),
-		wgpuwindow.Resizable(), wgpuwindow.LibraryPath(library))
+	opened, err := wgpuwindow.New(
+		window.NewConfig(window.Title("wgpu window"), window.Size(480, 220), window.Resizable()),
+		wgpuwindow.LibraryPath(library))
 	if err != nil {
 		return fmt.Errorf("open the window: %w", err)
 	}

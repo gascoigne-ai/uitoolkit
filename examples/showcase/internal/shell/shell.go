@@ -16,6 +16,7 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/sections"
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 // The window the showcase opens, in device-independent pixels. The goldens
@@ -26,14 +27,20 @@ const (
 	WindowTitle = "Toolkit showcase"
 )
 
+// WindowConfig is the window every renderer row opens: the showcase's size and
+// title, resizable.
+func WindowConfig() window.Config {
+	return window.NewConfig(window.Title(WindowTitle), window.Size(WindowW, WindowH), window.Resizable())
+}
+
 // Backend is what one renderer gives the showcase: the device that makes its
 // pictures, its input, its window loop and what its goldens may differ by.
 type Backend struct {
 	Device    render.Device
 	ReadInput func() render.InputState
-	Run       func(host render.Host) error
-	// Close releases what the renderer opened.
-	Close func()
+	// Window shows the window the renderer opened and releases what it opened;
+	// it is the one the showcase's Run runs in.
+	Window window.Runner
 	// Tolerance is what a golden may differ by, and Tolerances holds the
 	// shots, by name, that have a limit of their own.
 	Tolerance  rendertest.Tolerance
@@ -57,7 +64,7 @@ const LibraryVariable = "UITOOLKIT_WGPU_LIB"
 // renderers have no use for.
 type Renderer struct {
 	Name string
-	Open func(wgpuLibrary string) (Backend, error)
+	Open func(config window.Config, wgpuLibrary string) (Backend, error)
 }
 
 // Open opens the renderer of the table that has name.
@@ -65,7 +72,7 @@ func Open(renderers []Renderer, name, wgpuLibrary string) (Backend, error) {
 	names := make([]string, len(renderers))
 	for i, row := range renderers {
 		if row.Name == name {
-			return row.Open(wgpuLibrary)
+			return row.Open(WindowConfig(), wgpuLibrary)
 		}
 		names[i] = row.Name
 	}
@@ -95,7 +102,7 @@ func Main(renderers []Renderer) {
 
 // Run runs the showcase in the window of opened, which it closes.
 func Run(opened Backend) error {
-	defer opened.Close()
+	defer opened.Window.Close()
 	showcase := sections.New(time.Now)
 	ctx, err := core.NewCtx(showcase.Theme(), opened.Device)
 	if err != nil {
@@ -103,5 +110,5 @@ func Run(opened Backend) error {
 	}
 	ctx.Stats = &core.DrawStats{}
 	ctx.Clipboard = core.SystemClipboard()
-	return opened.Run(newHost(showcase, ctx, opened.ReadInput))
+	return opened.Window.Run(newHost(showcase, ctx, opened.ReadInput))
 }

@@ -25,7 +25,7 @@ func TestRendererTable(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if opened.Device == nil || opened.ReadInput == nil || opened.Run == nil || opened.Close == nil {
+			if opened.Device == nil || opened.ReadInput == nil || opened.Window == nil {
 				t.Fatalf("backend is incomplete: %+v", opened)
 			}
 		})

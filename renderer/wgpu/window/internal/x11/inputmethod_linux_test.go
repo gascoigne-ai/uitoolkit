@@ -80,7 +80,7 @@ func TestTypingGoesOnAfterTheInputMethodServerExits(t *testing.T) {
 		if conn, err = Connect(); err != nil {
 			t.Fatal(err)
 		}
-		if err := conn.Create("xim", 100, 100, false); err != nil {
+		if err := conn.Create(Spec{Title: "xim", Width: 100, Height: 100}); err != nil {
 			t.Fatal(err)
 		}
 		if conn.ic != 0 {

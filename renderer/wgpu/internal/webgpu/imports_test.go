@@ -17,6 +17,7 @@ const (
 	bindings     = ownModule + "/internal/webgpu"
 	testHelpers  = ownModule + "/internal/webgputest"
 	renderModule = "github.com/gascoigne-ai/uitoolkit/render"
+	windowModule = "github.com/gascoigne-ai/uitoolkit/window"
 	pathMasks    = ownModule + "/internal/pathmask"
 	vectorRaster = "golang.org/x/image/vector"
 	fixedPoint   = "golang.org/x/image/math/fixed"
@@ -51,7 +52,7 @@ var importRules = map[string]importRule{
 	"internal/webgpu":     {code: []string{puregoModule}, tests: []string{objcRuntime}},
 	"internal/webgputest": {code: []string{bindings}},
 	"window": {
-		code:  []string{ownModule, bindings, xlib, appKit, renderModule},
+		code:  []string{ownModule, bindings, xlib, appKit, renderModule, windowModule},
 		tests: []string{testHelpers, xTest, appKitTest},
 	},
 	"window/internal/cocoa": {

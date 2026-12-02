@@ -33,6 +33,10 @@ func (window *Window) Run(host render.Host) error {
 	if window.use != useNew {
 		return errors.New("wgpu window: Run runs once, before Close")
 	}
+	// A refused config leaves the window new, so that Close still releases it.
+	if err := checkConfig(window.config); err != nil {
+		return err
+	}
 	window.use = useRunning
 	// Deferred first, so it runs last, once nothing of the loop uses the window.
 	defer window.stopRunning()

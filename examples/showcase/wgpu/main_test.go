@@ -96,6 +96,6 @@ func openedHidden(t *testing.T) shell.Backend {
 		}
 		t.Skipf("no window (run make wgpu-native, on Linux under xvfb-run): %v", err)
 	}
-	t.Cleanup(func() { onMain(opened.Close) })
+	t.Cleanup(func() { onMain(opened.Window.Close) })
 	return opened
 }

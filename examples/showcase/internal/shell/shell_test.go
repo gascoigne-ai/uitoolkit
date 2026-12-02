@@ -2,11 +2,14 @@ package shell
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 	ebitenrender "github.com/gascoigne-ai/uitoolkit/renderer/ebiten"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 func TestToleranceOfAShotIsItsOwnElseTheDefault(t *testing.T) {
@@ -27,11 +30,7 @@ func TestRunClosesTheBackendAfterItsWindow(t *testing.T) {
 	opened := Backend{
 		Device:    ebitenrender.NewDevice(),
 		ReadInput: func() render.InputState { return render.InputState{} },
-		Run: func(render.Host) error {
-			calls = append(calls, "run")
-			return failed
-		},
-		Close: func() { calls = append(calls, "close") },
+		Window:    &recordingWindow{calls: &calls, runErr: failed},
 	}
 
 	err := Run(opened)
@@ -41,5 +40,64 @@ func TestRunClosesTheBackendAfterItsWindow(t *testing.T) {
 	}
 	if len(calls) != 2 || calls[0] != "run" || calls[1] != "close" {
 		t.Errorf("calls = %v, want run, then close", calls)
+	}
+}
+
+// recordingWindow is a window.Runner that logs its calls.
+type recordingWindow struct {
+	calls  *[]string
+	runErr error
+}
+
+func (fake *recordingWindow) Run(render.Host) error {
+	*fake.calls = append(*fake.calls, "run")
+	return fake.runErr
+}
+
+func (fake *recordingWindow) Close() { *fake.calls = append(*fake.calls, "close") }
+
+// describes is what of a config the rows must agree on.
+func describes(config window.Config) string {
+	width, height := config.Size()
+	minWidth, minHeight := config.MinSize()
+	return fmt.Sprintf("%q %dx%d min %dx%d resizable=%v fullscreen=%v icons=%d", config.Title(), width, height,
+		minWidth, minHeight, config.Resizable(), config.Fullscreen(), len(config.Icon()))
+}
+
+func TestWindowConfigIsTheShowcaseWindow(t *testing.T) {
+	want := `"Toolkit showcase" 1024x720 min 0x0 resizable=true fullscreen=false icons=0`
+
+	if got := describes(WindowConfig()); got != want {
+		t.Errorf("WindowConfig is %s, want %s", got, want)
+	}
+}
+
+// Every row opens the same window, so the showcase is one program on any
+// renderer.
+func TestEveryRendererOpensWithTheShellsWindowConfig(t *testing.T) {
+	var seen []string
+	row := func(name string) Renderer {
+		return Renderer{Name: name, Open: func(config window.Config, library string) (Backend, error) {
+			seen = append(seen, name+": "+describes(config)+" library "+library)
+			return Backend{}, nil
+		}}
+	}
+	rows := []Renderer{row("one"), row("two")}
+
+	for _, name := range []string{"one", "two"} {
+		if _, err := Open(rows, name, "lib"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, line := range seen {
+		_, got, _ := strings.Cut(line, ": ")
+		got, _, _ = strings.Cut(got, " library ")
+		if got != describes(WindowConfig()) {
+			t.Errorf("%s, want the config of WindowConfig", line)
+		}
+	}
+	if len(seen) != 2 || !strings.HasSuffix(seen[0], "library lib") {
+		t.Errorf("rows opened: %q, want both, with the library", seen)
 	}
 }

@@ -65,7 +65,8 @@ Invariants:
 - **Runner.** `Run(host)` runs once and calls `Check` before it shows anything; it returns nil when
   the window is asked to close and an error when the host, window or surface fails. `Close`
   releases everything, is safe twice and before or after `Run`, and ends a running `Run` with nil.
-  The Ebitengine renderer implements it (`ebitenrender.NewWindow`, see its section).
+  Both renderers implement it: `ebitenrender.NewWindow` (see its section) and `wgpuwindow.New`
+  ([the wgpu window](#the-window-package-wgpuwindow)).
   The runner is made and run on the main goroutine (macOS). A limit of one renderer (the wgpu
   maximum side) is that renderer's error.
 
@@ -241,7 +242,7 @@ of its own on X11 and macOS ([the window](#the-window-package-wgpuwindow)). What
 | `internal/pathmask` | `render`, `golang.org/x/image/vector` |
 | `internal/webgpu` | purego (its tests also `purego/objc`) |
 | `internal/webgputest` | `internal/webgpu` |
-| `window` | `render`, the root package, `internal/webgpu`, `window/internal/x11`, `window/internal/cocoa` (its tests also `internal/webgputest`, `window/internal/x11test`, `window/internal/cocoatest`) |
+| `window` | `render`, the toolkit's `window`, the root package, `internal/webgpu`, `window/internal/x11`, `window/internal/cocoa` (its tests also `internal/webgputest`, `window/internal/x11test`, `window/internal/cocoatest`) |
 | `window/internal/x11` | purego (its tests also `window/internal/x11test`) |
 | `window/internal/x11test` | purego |
 | `window/internal/cocoa` | purego, `purego/objc` (its tests also `window/internal/cocoatest`) |
@@ -649,8 +650,10 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
 
 ### The window: package `wgpuwindow`
 
-`renderer/wgpu/window` (package `wgpuwindow`) runs a `render.Host` in a window of its own, without cgo. `New(opts...)`
-(`Title`, `Size` in logical pixels, `Resizable`, `LibraryPath`) makes the window and its
+`renderer/wgpu/window` (package `wgpuwindow`) runs a `render.Host` in a window of its own, without cgo. It is a
+`window.Runner` (`var _ window.Runner`). `New(config window.Config, opts ...Option)` takes the window the
+application asks for (title, size in logical pixels, minimum size, `Resizable`); the `Option`s left are
+`LibraryPath` and the capture of the tests. `New` makes the window and its
 `Device`, which is there before `Run(host)` shows it; `ReadInput` is called from `Host.Update`;
 `Run` returns nil when the window is asked to close and an error when the host, the window, the
 surface or the device fails; `Close` releases all of it. Called inside `Run`, as by the host, it
@@ -659,6 +662,14 @@ ends `Run` with nil as a request to close does and releases as `Run` returns
 X11 window on Linux (Wayland through XWayland) and an AppKit window ([macOS](#the-window-on-macos))
 on macOS, where that goroutine is the main one; elsewhere `New` returns an error that wraps
 `errors.ErrUnsupported`.
+
+`config.Check` runs in `New`, before anything opens (so `New` refuses everything `Check` refuses), and again in
+`Run`, before the window is shown; a refused `Run` leaves the window new, so `Close` still releases it. The platform
+string is "the wgpu renderer on X11" (or "macOS", or `runtime.GOOS`). `Resizable` and `MinSize` are supported:
+on X11 `MinSize` is `PMinSize` of `WM_NORMAL_HINTS` in physical pixels (scaled by the Xft.dpi factor, a side of 0
+left 0), on Cocoa `contentMinSize` in points; a window that is not resizable ignores it, its size is the only one.
+`Fullscreen` and `Icon` are a `*window.UnsupportedError` for now (backlog tasks `019x-wgpu-fullscreen` and
+`019y-wgpu-x11-icon`). A side of `Size` past 8192 is a plain error of this renderer (its texture size).
 
 It has a pure core, built and tested on every system, between two ports:
 
@@ -716,6 +727,7 @@ Ticks run in opening, shown and hidden; only shown draws.
 | macOS cursors | array by `render.Cursor` of what AppKit calls them; the objects made, in a map by that, per window | a new object each change | a new `render.Cursor` |
 | the window of an Objective-C method | map by the object's address, under a mutex | a Go pointer in an ivar | never |
 | phase transitions | 2D array of enums | map of pairs | a sixth phase |
+| `supportedFeatures` (the features `Check` accepts) | fixed slice, the same on every system, scanned by `Check` | a table per system; a map (two entries) | `019x` or `019y` makes systems differ |
 | surface formats | ordered slice, scanned once | none | never |
 
 **Input on X11 is Ebitengine's**, as read from the source of Ebitengine 2.10.5 and its GLFW, and
@@ -1191,12 +1203,12 @@ without cgo and without Ebitengine (`make deps-check`). `-wgpu-lib` names wgpu-n
 `UITOOLKIT_WGPU_LIB`, then the platform's name. Its packages:
 
 - **`internal/shell`** is what the two programs share and imports no renderer: the type of a row of
-  the `renderers` table (`Renderer`: a name and how to open a `Backend` of device, input, window
-  loop, close and golden tolerances), the flags (`Main`), `host` and the golden shots (`Shots`,
+  the `renderers` table (`Renderer`: a name and how to open a `Backend` of device, input, a
+  `window.Runner` and golden tolerances, given the one `WindowConfig` every row opens), the flags (`Main`), `host` and the golden shots (`Shots`,
   `Shot.Render`). `host` is the `render.Host`: the canvas is the window in device pixels and the
   context's scale is the display factor times the chosen step.
-- **`internal/wgpubackend`** opens the wgpu backend, a window of `renderer/wgpu/window`, and holds
-  its table of tolerances.
+- **`internal/wgpubackend`** opens the wgpu backend, `wgpuwindow.New(config, LibraryPath(library))`, as the
+  backend's `Window`, and holds its table of tolerances.
 - **`internal/inputparity`** is a test alone, for Linux (`TestWindowInputMatchesEbiten`): one script
   of XTEST events (every keycode, taps within a tick, holds, modifiers let go in the tick of a key,
   buttons 1 to 7, drags out of the window, the focus going with keys held) is played into a window

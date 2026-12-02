@@ -67,9 +67,9 @@ type madeCursor struct {
 	source string
 }
 
-// Open makes a window with a content of width by height points, in the middle of
-// the screen, not yet shown.
-func Open(title string, width, height int, resizable bool) (*Window, error) {
+// Open makes a window with a content of spec.Width by spec.Height points, in the
+// middle of the screen, not yet shown.
+func Open(spec Spec) (*Window, error) {
 	if err := errors.Join(bindSystem(), loadFrameworks()); err != nil {
 		return nil, err
 	}
@@ -78,18 +78,18 @@ func Open(title string, width, height int, resizable bool) (*Window, error) {
 	}
 	var window *Window
 	var err error
-	Pool(func() { window, err = open(title, width, height, resizable) })
+	Pool(func() { window, err = open(spec) })
 	return window, err
 }
 
-func open(title string, width, height int, resizable bool) (*Window, error) {
+func open(spec Spec) (*Window, error) {
 	send(class("NSApplication"), "sharedApplication")
 	registerDefaults()
 	style, behavior := uint64(styleTitled|styleClosable|styleMiniaturizable), uint64(fullScreenNone)
-	if resizable {
+	if spec.Resizable {
 		style, behavior = style|styleResizable, managed|fullScreenPrimary
 	}
-	frame := rect{Size: size{float64(width), float64(height)}}
+	frame := rect{Size: size{float64(spec.Width), float64(spec.Height)}}
 	made := send(alloc("NSWindow"), "initWithContentRect:styleMask:backing:defer:",
 		frame, style, uint64(backingBuffered), false)
 	if made == 0 {
@@ -116,8 +116,11 @@ func open(title string, width, height int, resizable bool) (*Window, error) {
 	send(window.view, "addTrackingArea:", area)
 	send(area, "release")
 	send(made, "setContentView:", window.view)
+	if spec.MinWidth > 0 || spec.MinHeight > 0 {
+		send(made, "setContentMinSize:", size{float64(spec.MinWidth), float64(spec.MinHeight)})
+	}
 	send(made, "makeFirstResponder:", window.view)
-	send(made, "setTitle:", nsString(validTitle(title)))
+	send(made, "setTitle:", nsString(validTitle(spec.Title)))
 	send(made, "setRestorable:", false)
 	send(made, "setCollectionBehavior:", behavior)
 	send(made, "setTabbingMode:", tabbingDisallowed)

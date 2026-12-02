@@ -19,6 +19,7 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgputest"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window/internal/cocoatest"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 // The live tests open windows on the screen of whoever runs them, small ones
@@ -74,16 +75,26 @@ type liveWindow struct {
 	id uintptr
 }
 
+// liveConfig is the resizable window of 320 by 240 points the live tests open.
+func liveConfig(extra ...window.Option) window.Config {
+	return window.NewConfig(append([]window.Option{window.Title("uitoolkit test"), window.Size(320, 240), window.Resizable()}, extra...)...)
+}
+
 // withWindow runs run on the main thread with a window of 320 by 240 points.
 func withWindow(t *testing.T, run func(liveWindow), opts ...Option) {
+	t.Helper()
+	withConfig(t, liveConfig(), run, opts...)
+}
+
+// withConfig is withWindow with the window config asks for.
+func withConfig(t *testing.T, config window.Config, run func(liveWindow), opts ...Option) {
 	t.Helper()
 	required := os.Getenv(webgputest.RequiredVariable) == "1"
 	var made *Window
 	var err error
 	onMain(func() {
-		opts = append([]Option{Title("uitoolkit test"), Size(320, 240), Resizable(),
-			LibraryPath(os.Getenv(webgputest.LibraryVariable))}, opts...)
-		made, err = New(opts...)
+		opts = append([]Option{LibraryPath(os.Getenv(webgputest.LibraryVariable))}, opts...)
+		made, err = New(config, opts...)
 		if err != nil {
 			return
 		}
@@ -175,7 +186,7 @@ func (window liveWindow) post(kind cocoatest.EventType, code uint16, flags uint6
 }
 
 func TestNewOffTheMainThreadFails(t *testing.T) {
-	made, err := New()
+	made, err := New(window.NewConfig())
 
 	if made != nil || err == nil || !strings.Contains(err.Error(), "main thread") {
 		t.Errorf("New off the main thread returned %v, %v", made, err)
@@ -654,11 +665,11 @@ func TestAnyTitleOpensAWindow(t *testing.T) {
 		{"", ""},
 	}
 	for _, title := range titles {
-		withWindow(t, func(window liveWindow) {
+		withConfig(t, liveConfig(window.Title(title.title)), func(window liveWindow) {
 			if got := cocoatest.Title(window.id); got != title.want {
 				t.Errorf("the title of %q is %q, want %q", title.title, got, title.want)
 			}
-		}, Title(title.title))
+		})
 	}
 }
 
@@ -762,7 +773,7 @@ func TestAFailedNewLeavesThePoolOfAnotherWindow(t *testing.T) {
 		window.platform.poll(0, nil)
 		drained := cocoatest.Autoreleased()
 
-		made, err := New(LibraryPath(t.TempDir() + "/no-such-library.dylib"))
+		made, err := New(liveConfig(), LibraryPath(t.TempDir()+"/no-such-library.dylib"))
 
 		if made != nil || err == nil {
 			t.Errorf("New with no wgpu-native returned %v, %v", made, err)
@@ -853,25 +864,49 @@ func TestPressAndHoldIsOffByARegisteredDefault(t *testing.T) {
 // (NSWindow.h: Managed 1<<2, FullScreenPrimary 1<<7, FullScreenNone 1<<9).
 func TestTheCollectionBehaviourIsEbitengines(t *testing.T) {
 	tests := []struct {
-		name string
-		size Option
-		want uint64
+		name   string
+		config window.Config
+		want   uint64
 	}{
-		{"resizable", func(*settings) {}, 1<<2 | 1<<7},
-		{"of a fixed size", fixedSize(320, 240), 1 << 9},
+		{"resizable", liveConfig(), 1<<2 | 1<<7},
+		{"of a fixed size", fixedConfig(), 1 << 9},
 	}
 	for _, one := range tests {
 		t.Run(one.name, func(t *testing.T) {
-			withWindow(t, func(window liveWindow) {
+			withConfig(t, one.config, func(window liveWindow) {
 				if got := cocoatest.CollectionBehavior(window.id); got != one.want {
 					t.Errorf("collection behaviour %#x, want %#x", got, one.want)
 				}
-			}, one.size)
+			})
 		})
 	}
 }
 
-// fixedSize is Size without the Resizable that withWindow asks for.
-func fixedSize(width, height int) Option {
-	return func(asked *settings) { asked.width, asked.height, asked.resizable = width, height, false }
+// fixedConfig is liveConfig without the Resizable.
+func fixedConfig() window.Config {
+	return window.NewConfig(window.Title("uitoolkit test"), window.Size(320, 240))
+}
+
+// A MinSize of the config is the contentMinSize of the AppKit window, in points
+// (the logical pixels of the config); without one AppKit keeps what it set.
+func TestOpenSetsTheContentMinSize(t *testing.T) {
+	tests := []struct {
+		name          string
+		config        window.Config
+		width, height float64
+	}{
+		{"both sides", liveConfig(window.MinSize(150, 90)), 150, 90},
+		{"one side", liveConfig(window.MinSize(150, 0)), 150, 0},
+		{"none", liveConfig(), 0, 0},
+	}
+	for _, one := range tests {
+		t.Run(one.name, func(t *testing.T) {
+			withConfig(t, one.config, func(window liveWindow) {
+				width, height := cocoatest.ContentMinSize(window.id)
+				if width != one.width || height != one.height {
+					t.Errorf("content minimum size %vx%v, want %vx%v", width, height, one.width, one.height)
+				}
+			})
+		})
+	}
 }

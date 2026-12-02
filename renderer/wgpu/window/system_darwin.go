@@ -12,11 +12,15 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window/internal/cocoa"
+	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 // AppKit is used from the main thread only. The main goroutine starts there, and
 // this keeps it there.
 func init() { runtime.LockOSThread() }
+
+// systemName is the window system, for what Check says it lacks.
+const systemName = "macOS"
 
 // openSystem opens an AppKit window and the surface of wgpu-native over its
 // layer.
@@ -28,8 +32,16 @@ func openSystem(asked settings) (made *Window, err error) {
 	return made, err
 }
 
+// cocoaSpec is the window of config; a point is a logical pixel.
+func cocoaSpec(config window.Config) cocoa.Spec {
+	width, height := config.Size()
+	minWidth, minHeight := config.MinSize()
+	return cocoa.Spec{Title: config.Title(), Width: width, Height: height,
+		MinWidth: minWidth, MinHeight: minHeight, Resizable: config.Resizable()}
+}
+
 func openCocoa(asked settings) (*Window, error) {
-	conn, err := cocoa.Open(asked.title, asked.width, asked.height, asked.resizable)
+	conn, err := cocoa.Open(cocoaSpec(asked.config))
 	if err != nil {
 		return nil, err
 	}
@@ -49,6 +61,7 @@ func openCocoa(asked settings) (*Window, error) {
 		return nil, err
 	}
 	made := newWindow(system, surface, image.Pt(pixels.X, pixels.Y), size.scale, time.Now)
+	made.config = asked.config
 	made.device = surface.renderer
 	return made, nil
 }
