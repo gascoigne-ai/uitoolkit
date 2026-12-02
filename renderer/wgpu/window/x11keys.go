@@ -1,4 +1,4 @@
-package window
+package wgpuwindow
 
 // x11Keys is the key of each X keycode of a server that uses the evdev rules,
 // as Xorg, XWayland and Xvfb do: an X keycode is the Linux input code plus 8. The

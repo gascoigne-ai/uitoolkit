@@ -1,4 +1,4 @@
-// Package window runs a render.Host in a window of its own, drawn by
+// Package wgpuwindow runs a render.Host in a window of its own, drawn by
 // wgpurender, without cgo. The window is an X11 one on Linux (under Wayland
 // through XWayland) and an AppKit one on macOS; on other systems New fails with
 // an error that wraps errors.ErrUnsupported.
@@ -11,7 +11,7 @@
 // turn drawn during a resize that drains pools still in use, which ends the
 // process.
 //
-//	opened, err := window.New(window.Title("demo"), window.Resizable())
+//	opened, err := wgpuwindow.New(wgpuwindow.Title("demo"), wgpuwindow.Resizable())
 //	if err != nil {
 //		return err
 //	}
@@ -32,4 +32,4 @@
 // pacing, the loop and what X11 and AppKit events mean), which builds and is
 // tested on every system, between two ports: the window system (internal/x11,
 // internal/cocoa) and the surface of wgpu-native.
-package window
+package wgpuwindow

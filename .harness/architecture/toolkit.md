@@ -230,8 +230,8 @@ the tick as a `render.InputState` and drops a key with no render name; what it m
 `renderer/wgpu` is the module `github.com/gascoigne-ai/uitoolkit/renderer/wgpu` (package
 `wgpurender`) and builds with `CGO_ENABLED=0`. It draws solid and gradient rects, rounded fills,
 rect and rounded outlines, lines, filled and stroked paths, images, masks, text, offscreens and
-clips on offscreens and on the UI of a program that embeds it. Its package `window` opens a window
-of its own on X11 and macOS ([the window](#the-window-package-window)). What each directory may import beside the standard library is a table,
+clips on offscreens and on the UI of a program that embeds it. Its package `wgpuwindow` (directory `window`) opens a window
+of its own on X11 and macOS ([the window](#the-window-package-wgpuwindow)). What each directory may import beside the standard library is a table,
 `TestModuleImportsFollowThePerDirectoryTable`:
 
 | directory | may import |
@@ -647,9 +647,9 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
   is not a software one (Mesa's lavapipe, from `mesa-vulkan-drivers` and `libvulkan1`). On macOS
   they run on Metal.
 
-### The window: package `window`
+### The window: package `wgpuwindow`
 
-`renderer/wgpu/window` runs a `render.Host` in a window of its own, without cgo. `New(opts...)`
+`renderer/wgpu/window` (package `wgpuwindow`) runs a `render.Host` in a window of its own, without cgo. `New(opts...)`
 (`Title`, `Size` in logical pixels, `Resizable`, `LibraryPath`) makes the window and its
 `Device`, which is there before `Run(host)` shows it; `ReadInput` is called from `Host.Update`;
 `Run` returns nil when the window is asked to close and an error when the host, the window, the

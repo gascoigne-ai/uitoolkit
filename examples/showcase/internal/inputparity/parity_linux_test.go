@@ -49,8 +49,8 @@ var players = map[string]func(*player) error{
 		return opened.Run(played)
 	},
 	"wgpu": func(played *player) error {
-		opened, err := window.New(window.Title(title), window.Size(windowW, windowH),
-			window.LibraryPath(os.Getenv(shell.LibraryVariable)))
+		opened, err := wgpuwindow.New(wgpuwindow.Title(title), wgpuwindow.Size(windowW, windowH),
+			wgpuwindow.LibraryPath(os.Getenv(shell.LibraryVariable)))
 		if err != nil {
 			return err
 		}
@@ -179,7 +179,7 @@ func TestWindowInputMatchesEbiten(t *testing.T) {
 	}
 	defer held.close()
 	defer held.stopRepeating()()
-	probe, err := window.New(window.LibraryPath(os.Getenv(shell.LibraryVariable)))
+	probe, err := wgpuwindow.New(wgpuwindow.LibraryPath(os.Getenv(shell.LibraryVariable)))
 	if err != nil {
 		if os.Getenv(requiredVariable) == "1" {
 			t.Fatalf("%s=1: no wgpu window: %v", requiredVariable, err)

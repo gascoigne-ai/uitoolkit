@@ -1,7 +1,7 @@
 package cocoa
 
 // Event is what the window or its view reports. The set is closed, a type for
-// each kind. These are what AppKit says; package window says what they mean.
+// each kind. These are what AppKit says; package wgpuwindow says what they mean.
 type Event interface{ cocoaEvent() }
 
 // Key is a keyDown:, or with Down false a keyUp:, of the view. A press is also

@@ -16,7 +16,7 @@ import (
 const requiredVariable = "UITOOLKIT_WGPU_REQUIRED"
 
 // mainThread is what the tests have the main goroutine run. On macOS a window
-// is made and used on the main thread, which package window keeps the main
+// is made and used on the main thread, which package wgpuwindow keeps the main
 // goroutine on.
 var mainThread = make(chan func())
 

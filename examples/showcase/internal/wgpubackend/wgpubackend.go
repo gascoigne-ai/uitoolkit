@@ -98,8 +98,8 @@ var tolerances = map[string]rendertest.Tolerance{
 // library; empty is the platform's name of it. On macOS it is called on the
 // main thread.
 func Open(library string) (shell.Backend, error) {
-	opened, err := window.New(window.Title(shell.WindowTitle), window.Size(shell.WindowW, shell.WindowH),
-		window.Resizable(), window.LibraryPath(library))
+	opened, err := wgpuwindow.New(wgpuwindow.Title(shell.WindowTitle), wgpuwindow.Size(shell.WindowW, shell.WindowH),
+		wgpuwindow.Resizable(), wgpuwindow.LibraryPath(library))
 	if err != nil {
 		return shell.Backend{}, err
 	}

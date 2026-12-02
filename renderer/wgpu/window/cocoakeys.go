@@ -1,4 +1,4 @@
-package window
+package wgpuwindow
 
 // cocoaKeys is the key of each virtual key code of macOS, the kVK_ constants of
 // HIToolbox's Events.h (testdata/virtual-keycodes.txt), as Ebitengine reads

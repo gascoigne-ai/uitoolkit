@@ -1,4 +1,4 @@
-package window
+package wgpuwindow
 
 import "github.com/gascoigne-ai/uitoolkit/render"
 

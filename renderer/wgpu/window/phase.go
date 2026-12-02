@@ -1,4 +1,4 @@
-package window
+package wgpuwindow
 
 // phase is where the window is in its life. The numbers start at 1, so a cell
 // of transitions that nobody wrote is told from every phase.

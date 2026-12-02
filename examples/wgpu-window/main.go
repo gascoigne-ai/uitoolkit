@@ -50,8 +50,8 @@ func run(arguments []string, messages io.Writer) error {
 		return err
 	}
 	delay, interval := keyrepeat.New().Timing()
-	opened, err := window.New(window.Title("wgpu window"), window.Size(480, 220),
-		window.Resizable(), window.LibraryPath(library))
+	opened, err := wgpuwindow.New(wgpuwindow.Title("wgpu window"), wgpuwindow.Size(480, 220),
+		wgpuwindow.Resizable(), wgpuwindow.LibraryPath(library))
 	if err != nil {
 		return fmt.Errorf("open the window: %w", err)
 	}

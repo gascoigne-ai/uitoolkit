@@ -1,4 +1,4 @@
-// Package cocoatest is what the live tests of package window do to its window
+// Package cocoatest is what the live tests of package wgpuwindow do to its window
 // on macOS, from inside the process: they post NSEvents to the queue of their
 // own application and send messages to their own windows. Nothing is posted to
 // the system, so no permission is asked and no other program sees any of it.

@@ -1,6 +1,6 @@
 //go:build (linux || darwin) && (amd64 || arm64)
 
-package window
+package wgpuwindow
 
 // What the live tests of the two window systems share.
 
