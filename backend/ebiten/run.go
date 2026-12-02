@@ -133,6 +133,6 @@ func (g *game) Draw(screen *ebiten.Image) {
 	}
 	g.screen.dst = screen
 	if g.host.Draw(g.screen) && g.window != nil {
-		g.window.drawn.note(time.Now())
+		g.window.drawn.Note(time.Now())
 	}
 }

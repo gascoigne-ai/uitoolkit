@@ -1,4 +1,4 @@
-package ebitenrender
+package draw
 
 // These tests moved here with the mask code, from core/cornermask_test.go.
 
@@ -124,7 +124,7 @@ func TestSliceQuadsDiscQuarters(t *testing.T) {
 
 func TestCornerMasksBuildOncePerRadius(t *testing.T) {
 	built := 0
-	masks := &cornerMasks{make: func(int) *ebiten.Image { built++; return nil }}
+	masks := &CornerMasks{make: func(int) *ebiten.Image { built++; return nil }}
 	for _, radius := range []int{4, 4, 6, 4, 6} {
 		masks.get(radius)
 	}
@@ -135,7 +135,7 @@ func TestCornerMasksBuildOncePerRadius(t *testing.T) {
 
 func TestCornerMasksAreBounded(t *testing.T) {
 	built := 0
-	masks := &cornerMasks{make: func(int) *ebiten.Image { built++; return nil }}
+	masks := &CornerMasks{make: func(int) *ebiten.Image { built++; return nil }}
 	for radius := 1; radius <= maskLimit; radius++ {
 		masks.get(radius)
 	}
@@ -225,7 +225,7 @@ func TestRingQuadsSamplesTheMask(t *testing.T) {
 
 func TestRingMasksAreKeyedByWidth(t *testing.T) {
 	built := 0
-	masks := &cornerMasks{makeRing: func(int, int) *ebiten.Image { built++; return nil }, make: func(int) *ebiten.Image { built++; return nil }}
+	masks := &CornerMasks{makeRing: func(int, int) *ebiten.Image { built++; return nil }, make: func(int) *ebiten.Image { built++; return nil }}
 	masks.getRing(4, 1)
 	masks.getRing(4, 1)
 	masks.getRing(4, 2)

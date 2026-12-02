@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/gascoigne-ai/uitoolkit/backend/ebiten/internal/loop"
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/window"
 )
@@ -54,7 +55,7 @@ type Window struct {
 	goos   string
 	phase  phase
 	// drawn counts the frames the host drew, for ReadGraphics.
-	drawn drawnFrames
+	drawn loop.Meter
 }
 
 var _ window.Runner = (*Window)(nil)
@@ -104,7 +105,7 @@ func (win *Window) Run(host render.Host) error {
 // Call it only while Run runs, from the goroutine of the host.
 func (win *Window) ReadGraphics() render.Graphics {
 	graphics := ReadGraphics()
-	graphics.FPS = win.drawn.rate(time.Now())
+	graphics.FPS = win.drawn.Rate(time.Now())
 	return graphics
 }
 

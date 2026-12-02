@@ -1,7 +1,7 @@
 // The corner masks of rounded fills and outlines, and the shapes drawn from
 // them.
 
-package ebitenrender
+package draw
 
 import (
 	"image/color"
@@ -11,6 +11,11 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
+
+// NewCornerMasks returns an empty cache that builds its masks on the GPU.
+func NewCornerMasks() CornerMasks {
+	return CornerMasks{make: buildCornerMask, makeRing: buildRingMask}
+}
 
 // maskLimit bounds the cached corner masks: a UI uses a handful of radii, so
 // the limit is reached only by a runaway (a radius animated every frame).
@@ -31,11 +36,11 @@ type cornerKey struct {
 	width  int
 }
 
-// cornerMasks caches white corner masks by radius, in device pixels. It is
+// CornerMasks caches white corner masks by radius, in device pixels. It is
 // owned by one Device and used from the draw goroutine only. A mask is made in
 // device pixels, so a change of scale or theme needs no reset. The makers are
 // fields so a test can count builds without a GPU.
-type cornerMasks struct {
+type CornerMasks struct {
 	images map[cornerKey]*ebiten.Image
 	make   func(radius int) *ebiten.Image
 	// makeRing builds a ring mask of the given radius and line width.
@@ -44,17 +49,17 @@ type cornerMasks struct {
 
 // get returns the mask for radius, building it on a miss. When the cache is
 // full it drops every mask first: a simple bound beats tracking use.
-func (masks *cornerMasks) get(radius int) *ebiten.Image {
+func (masks *CornerMasks) get(radius int) *ebiten.Image {
 	return masks.lookup(cornerKey{radius: radius}, func() *ebiten.Image { return masks.make(radius) })
 }
 
 // getRing is get for the ring mask of a line width, in device pixels.
-func (masks *cornerMasks) getRing(radius, width int) *ebiten.Image {
+func (masks *CornerMasks) getRing(radius, width int) *ebiten.Image {
 	key := cornerKey{radius: radius, kind: maskRing, width: width}
 	return masks.lookup(key, func() *ebiten.Image { return masks.makeRing(radius, width) })
 }
 
-func (masks *cornerMasks) lookup(key cornerKey, build func() *ebiten.Image) *ebiten.Image {
+func (masks *CornerMasks) lookup(key cornerKey, build func() *ebiten.Image) *ebiten.Image {
 	if img, ok := masks.images[key]; ok {
 		return img
 	}

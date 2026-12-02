@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 
+	"github.com/gascoigne-ai/uitoolkit/backend/ebiten/internal/draw"
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -13,13 +14,13 @@ import (
 // Device makes what draws with Ebitengine and owns the corner masks the
 // canvases made from it share. Make one with NewDevice: the zero value cannot
 // build a mask. Like its canvases it is used by one goroutine at a time.
-type Device struct{ masks cornerMasks }
+type Device struct{ masks draw.CornerMasks }
 
 var _ render.Device = (*Device)(nil)
 
 // NewDevice returns a device with an empty mask cache.
 func NewDevice() *Device {
-	return &Device{masks: cornerMasks{make: buildCornerMask, makeRing: buildRingMask}}
+	return &Device{masks: draw.NewCornerMasks()}
 }
 
 // NewCanvas returns a canvas on dst, for example the screen that a caller's
