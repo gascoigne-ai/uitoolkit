@@ -19,7 +19,7 @@ import (
 func init() { runtime.LockOSThread() }
 
 // systemName is the window system, for what Check says it lacks.
-const systemName = "macOS"
+const systemName = macOSName
 
 // openSystem opens an AppKit window and the surface of wgpu-native over its
 // layer.

@@ -12,7 +12,7 @@ import (
 )
 
 // systemName is the window system, for what Check says it lacks.
-const systemName = "X11"
+const systemName = x11Name
 
 // openSystem opens an X11 window and the surface of wgpu-native over it.
 func openSystem(asked settings) (*Window, error) {

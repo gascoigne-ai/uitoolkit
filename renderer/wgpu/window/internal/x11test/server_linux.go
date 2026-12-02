@@ -27,6 +27,10 @@ const (
 	// read.
 	atomAtom  = 4
 	maxStates = 64
+	// atomCardinal is XA_CARDINAL, and maxIconLongs the longs of _NET_WM_ICON
+	// Icon reads at most: what the window package sets is bounded to 1<<21.
+	atomCardinal = 6
+	maxIconLongs = 1 << 21
 )
 
 // Server is the test's own connection to the server.
@@ -183,6 +187,35 @@ func (server *Server) States(window uint64) []string {
 		}
 	}
 	return names
+}
+
+// Icon is the longs of _NET_WM_ICON of window as a client reads them: width,
+// height and the pixels of each image, one 0xAARRGGBB in the low 32 bits of a
+// long. It is nil when the window has no such property, or one that is not of
+// type CARDINAL and format 32, or too long to read whole: a cut-off read must
+// fail a test, not pass as a shorter icon.
+func (server *Server) Icon(window uint64) []uint64 {
+	var kind, count, after uint64
+	var format int32
+	var data unsafe.Pointer
+	property := server.internAtom(server.display, "_NET_WM_ICON", 0)
+	// The length is in 32-bit units, whatever the size of a long.
+	if server.getProperty(server.display, window, property, 0, maxIconLongs, 0, atomCardinal,
+		&kind, &format, &count, &after, &data) != 0 || data == nil {
+		return nil
+	}
+	defer server.free(data)
+	if kind != atomCardinal || format != 32 || after != 0 {
+		return nil
+	}
+	read := make([]uint64, 0, count)
+	// A property of format 32 is an array of C longs; Xlib has the 32 bits of an
+	// item in the low half and, where it sign extends, a copy of the top bit in
+	// the upper one, so the upper half is cut off.
+	for _, long := range unsafe.Slice((*uint64)(data), count) {
+		read = append(read, uint64(uint32(long)))
+	}
+	return read
 }
 
 // cString is the text of the NUL terminated string at name, up to utf8Max.

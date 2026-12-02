@@ -1,6 +1,9 @@
 package x11
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"image"
+)
 
 // Spec is the window Create makes. Sizes are in physical pixels.
 type Spec struct {
@@ -18,6 +21,10 @@ type Spec struct {
 	// Width by Height, which is what it has where no window manager runs and what
 	// the manager restores when the user leaves fullscreen.
 	Fullscreen bool
+	// Icon is the icon of the window, one image per size, in the order the
+	// window manager is told them (_NET_WM_ICON, see iconProperty); none sets
+	// no property.
+	Icon []image.Image
 }
 
 // normalHints is the XSizeHints the window manager is told through

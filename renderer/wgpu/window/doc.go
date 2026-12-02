@@ -21,7 +21,8 @@
 //
 // The window is a window.Runner: New takes the window.Config the application
 // asks for, and checks it before anything opens (Run checks it again). Resizable,
-// MinSize and Fullscreen are supported; Icon is a *window.UnsupportedError.
+// MinSize and Fullscreen are supported, and Icon on X11; Icon on macOS is a
+// *window.UnsupportedError.
 //
 // Input is what Ebitengine reports through ebitenrender.ReadInput: states and
 // durations in ticks, sixty a second. The system's key repeat changes no hold,

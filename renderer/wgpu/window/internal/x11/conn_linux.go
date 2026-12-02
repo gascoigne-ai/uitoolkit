@@ -73,6 +73,11 @@ func (conn *Conn) Create(spec Spec) error {
 	if conn.window != 0 {
 		return fmt.Errorf("the connection has a window")
 	}
+	// Before the window, so that an icon X cannot hold leaves none.
+	icon, err := iconProperty(spec.Icon)
+	if err != nil {
+		return err
+	}
 	functions := conn.functions
 	var attributes [sizeofSetWindowAttributes]byte
 	const events = keyPressMask | keyReleaseMask | buttonPressMask | buttonReleaseMask |
@@ -90,6 +95,7 @@ func (conn *Conn) Create(spec Spec) error {
 	conn.describe(spec.Title)
 	conn.setSizeHints(spec)
 	conn.setStates(spec)
+	conn.setIcon(icon)
 	var supported int32
 	functions.setDetectableAutoRepeat(conn.display, 1, &supported)
 	conn.detectable = supported != 0
@@ -151,6 +157,18 @@ func (conn *Conn) setStates(spec Spec) {
 	conn.functions.changeProperty(conn.display, conn.window,
 		conn.functions.internAtom(conn.display, "_NET_WM_STATE", 0),
 		atomAtom, 32, propModeReplace, &atoms[0], int32(len(names)))
+}
+
+// setIcon sets _NET_WM_ICON, which the window manager reads when it maps the
+// window, to value, the result of iconProperty; none sets nothing.
+func (conn *Conn) setIcon(value []byte) {
+	if len(value) == 0 {
+		return
+	}
+	// A property of format 32 is an array of C longs, and the count is of them.
+	conn.functions.changeProperty(conn.display, conn.window,
+		conn.functions.internAtom(conn.display, "_NET_WM_ICON", 0),
+		atomCardinal, 32, propModeReplace, &value[0], int32(len(value)/sizeofLong))
 }
 
 // openInput opens the input method of the user (XMODIFIERS), or the one built

@@ -9,7 +9,7 @@ import (
 )
 
 // systemName is the system, for what Check says it lacks.
-var systemName = runtime.GOOS
+const systemName = runtime.GOOS
 
 // openSystem opens the window of the system.
 func openSystem(settings) (*Window, error) {

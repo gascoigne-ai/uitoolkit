@@ -726,9 +726,15 @@ on macOS, where that goroutine is the main one; elsewhere `New` returns an error
 string is "the wgpu renderer on X11" (or "macOS", or `runtime.GOOS`). `Resizable` and `MinSize` are supported:
 on X11 `MinSize` is `PMinSize` of `WM_NORMAL_HINTS` in physical pixels (scaled by the Xft.dpi factor, a side of 0
 left 0), on Cocoa `contentMinSize` in points; a window that is not resizable ignores it, its size is the only one.
-`Fullscreen` is supported (below); `Icon` is a `*window.UnsupportedError` (X11 until backlog task
-`019y-wgpu-x11-icon`, macOS for good: its windows have none of their own). A side of `Size` past 8192 is a plain
-error of this renderer (its texture size).
+`Fullscreen` is supported (below). `Icon` is honored on X11 and refused on macOS for good with a
+`*window.UnsupportedError` (its windows have none of their own; the Dock icon is `desktop.SetDockIcon`): which
+system honors which feature is the table `featuresBySystem`, read by name in `New` and `Run`, and a system outside
+it honors none. On X11 the icon is `_NET_WM_ICON`, set before the window is mapped, as the window manager reads it
+then: a property of type CARDINAL and format 32, so C longs, and for each image, in the order given, the width, the
+height and the pixels row by row from the top, each `0xAARRGGBB` with a straight (not premultiplied) alpha
+(`iconProperty`, pure and tested without a server). An icon X cannot hold (a nil image, a side outside 1 to 1024,
+more than 2 Mi longs in all) is a plain error from `New`, after the connection opens and before the window is made.
+A side of `Size` past 8192 is a plain error of this renderer (its texture size).
 
 `Fullscreen` is a fact of `x11.Spec` and `cocoa.Spec` (`Spec.Fullscreen`, independent of `Resizable`) that the
 window manager or AppKit holds: the phase table has no state for it, and the Go side never stores whether the
@@ -799,7 +805,9 @@ Ticks run in opening, shown and hidden; only shown draws.
 | macOS cursors | array by `render.Cursor` of what AppKit calls them; the objects made, in a map by that, per window | a new object each change | a new `render.Cursor` |
 | the window of an Objective-C method | map by the object's address, under a mutex | a Go pointer in an ivar | never |
 | phase transitions | 2D array of enums | map of pairs | a sixth phase |
-| `supportedFeatures` (the features `Check` accepts) | fixed slice, the same on every system, scanned by `Check` | a table per system; a map (three entries) | `019y`: `Icon` on X11 alone makes systems differ |
+| `featuresBySystem` (the features `Check` accepts, by system name), read in `New` and `Run` | map from the system's name to its features; a name outside it has none (as Ebitengine's `featuresByOS`) | one slice for every system; a variable per build tag (a test sees only its own host); an array by an enum of systems | a feature that differs by more than the system (the window manager, the desktop) |
+| `x11.Spec.Icon`, read once whole, in order | `[]image.Image` as `Config.Icon()` gives it | encoded bytes in the `Spec` (the encoding is X11's, and a fake would carry it); a map by size (the order is the window manager's choice of the first fit) | an icon that is not a list of images |
+| the value of `_NET_WM_ICON` (`iconProperty`), built once and handed whole to `XChangeProperty` | one contiguous `[]byte` of little endian 8-byte longs, as `setStates` builds its atoms | a `[]uint64` handed over with `unsafe`; `PropModeAppend` once per image (a window manager may read between) | a 32-bit `long` (not a system this supports) |
 | `_NET_WM_STATE` of a new window (`wmStates`) | slice of atom names, empty for none, which sets no property | a bool for the one state there is | a second state (maximized, above) |
 | `WM_NORMAL_HINTS` (`normalHints`) | bytes, nil when there is nothing to tell: for a resizable window with no minimum and for every fullscreen one | hints that match the screen | a manager that refuses a fullscreen window with none |
 | surface formats (`surfaceFormats`: the surface's format, the view's, and the renderer's `Format` of the view) | ordered slice, scanned once | none | never; the renderer's column stays beside the other two because no conversion from the view format may exist |
@@ -830,7 +838,7 @@ or a scale other than 1:
 - If the C locale is in force when Xlib is loaded, `LC_CTYPE` is set from the environment, for the
   process: without it a dead key composes only Latin-1 (acute then c gives ç, not ć).
 
-**Where the X11 window differs from Ebitengine:** `Fullscreen` sets `_NET_WM_STATE_FULLSCREEN` before the window is
+**Where the X11 window differs from Ebitengine:** the icon is bounded (a side of 1024, 2 Mi longs in all) where GLFW sets no limit, because a request past what the server takes fails with `BadLength`, which the error handler ignores; and `Check` cannot see a desktop that ignores the icon (GNOME takes it from the `.desktop` file of the application). `Fullscreen` sets `_NET_WM_STATE_FULLSCREEN` before the window is
 mapped, where Ebitengine (GLFW) sends the `ClientMessage` after the map; without a window manager (Xvfb) it only
 sets the property, so the window opens at `Size`, where GLFW falls back to an override-redirect window that covers
 the screen; and `_NET_WM_BYPASS_COMPOSITOR` is not set. Cursors are the glyphs of the X cursor font (Ebitengine uses

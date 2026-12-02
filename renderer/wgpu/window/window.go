@@ -56,23 +56,27 @@ func LibraryPath(path string) Option {
 // config.Check runs here, before anything opens, and again in Run: a config the
 // wgpu renderer cannot honor is refused with the *window.UnsupportedError of
 // Check, unwrapped, and a size past 8192 a side with a plain error. Resizable,
-// MinSize and Fullscreen are honored; Icon is refused (X11 until backlog task
-// 019y-wgpu-x11-icon, macOS for good). A Fullscreen window is asked of the
-// window manager on X11 before it is mapped, and on macOS entered after its
-// first presented frame; where no window manager runs, X11 opens it at Size.
+// MinSize and Fullscreen are honored, and Icon on X11 (_NET_WM_ICON, set before
+// the window is mapped); Icon is refused on macOS for good. An icon X cannot
+// hold (a nil image, a side outside 1 to 1024, too many pixels in all) is a
+// plain error, after the connection opens and before the window is made. A
+// Fullscreen window is asked of the window manager on X11 before it is mapped,
+// and on macOS entered after its first presented frame; where no window
+// manager runs, X11 opens it at Size.
 // The options left are LibraryPath and the capture of the tests.
 func New(config window.Config, opts ...Option) (*Window, error) {
-	return newWith(openSystem, config, opts...)
+	return newWith(openSystem, systemName, config, opts...)
 }
 
-// newWith is New over an opener, so that a test sees what reaches the system
-// without opening one.
-func newWith(open func(settings) (*Window, error), config window.Config, opts ...Option) (*Window, error) {
+// newWith is New over an opener and the name of its window system, so that a
+// test sees what reaches the system without opening one, and checks every
+// system on every host.
+func newWith(open func(settings) (*Window, error), system string, config window.Config, opts ...Option) (*Window, error) {
 	asked := settings{config: config}
 	for _, option := range opts {
 		option(&asked)
 	}
-	if err := checkConfig(config); err != nil {
+	if err := checkConfig(system, config); err != nil {
 		return nil, err
 	}
 	width, height := config.Size()
@@ -92,11 +96,14 @@ var _ window.Runner = (*Window)(nil)
 // that called New.
 type Window struct {
 	// config is what the window was asked for; Run checks it again.
-	config    window.Config
-	platform  platform
-	presenter presenter
-	device    *wgpurender.Device
-	now       func() time.Time
+	config window.Config
+	// windowSystem is the name Check says the system by, for the second check in
+	// Run; a test sets another.
+	windowSystem string
+	platform     platform
+	presenter    presenter
+	device       *wgpurender.Device
+	now          func() time.Time
 
 	inputs inputs
 	// state is the input of the last tick.
@@ -122,7 +129,7 @@ type Window struct {
 
 func newWindow(system platform, surface presenter, pixels image.Point, scale float64, now func() time.Time) *Window {
 	return &Window{
-		config:   window.NewConfig(),
+		config: window.NewConfig(), windowSystem: systemName,
 		platform: system, presenter: surface, pixels: pixels, scale: scale, now: now, phase: phaseOpening,
 		state: render.InputState{TPS: ticksPerSecond},
 	}

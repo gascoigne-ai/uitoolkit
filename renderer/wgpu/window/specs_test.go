@@ -43,3 +43,16 @@ func TestSpecsCarryTheRestOfTheConfig(t *testing.T) {
 		t.Errorf("AppKit spec %+v, want the title, the size and minimum in points, resizable", cocoa)
 	}
 }
+
+func TestTheX11SpecCarriesTheIcon(t *testing.T) {
+	first, second := image.NewNRGBA(image.Rect(0, 0, 16, 16)), image.NewNRGBA(image.Rect(0, 0, 32, 32))
+
+	spec := x11Spec(window.NewConfig(window.Icon(first, second)), image.Pt(640, 480), image.Point{})
+
+	if len(spec.Icon) != 2 || spec.Icon[0] != image.Image(first) || spec.Icon[1] != image.Image(second) {
+		t.Errorf("the X11 spec has the icons %v, want the two asked for, in order", spec.Icon)
+	}
+	if plain := x11Spec(window.NewConfig(), image.Pt(640, 480), image.Point{}); len(plain.Icon) != 0 {
+		t.Errorf("the X11 spec of a window with no icon has the icons %v", plain.Icon)
+	}
+}

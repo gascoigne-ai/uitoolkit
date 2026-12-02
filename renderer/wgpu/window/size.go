@@ -8,10 +8,22 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
-// supportedFeatures are the options of the neutral window this renderer honors,
-// on every system. Icon is refused by Check: X11 until backlog task
-// 019y-wgpu-x11-icon, macOS for good, as its windows have none of their own.
-var supportedFeatures = []window.Feature{window.FeatureResizable, window.FeatureMinSize, window.FeatureFullscreen}
+// The window systems by the name Check says them, and the key of
+// featuresBySystem.
+const (
+	x11Name   = "X11"
+	macOSName = "macOS"
+)
+
+// featuresBySystem are the options of the neutral window this renderer honors,
+// by window system. A system outside the table honors none, as the table of
+// featuresByOS of the Ebitengine renderer does; Check then refuses the first
+// option asked. macOS has no window icon: the Dock icon is
+// desktop.SetDockIcon, so Icon is refused there for good.
+var featuresBySystem = map[string][]window.Feature{
+	x11Name:   {window.FeatureResizable, window.FeatureMinSize, window.FeatureFullscreen, window.FeatureIcon},
+	macOSName: {window.FeatureResizable, window.FeatureMinSize, window.FeatureFullscreen},
+}
 
 // physicalSizes returns the size and the smallest size of the window in
 // physical pixels at scale. The size is at least 1 a side; a minimum side of 0
@@ -29,7 +41,8 @@ func physicalSizes(config window.Config, scale float64) (size, minimum image.Poi
 	return size, image.Pt(scaled(minWidth), scaled(minHeight)), nil
 }
 
-// checkConfig is Check of the config for this renderer on this system.
-func checkConfig(config window.Config) error {
-	return config.Check("the wgpu renderer on "+systemName, supportedFeatures...)
+// checkConfig is Check of the config for this renderer on system, one of the
+// names above or any other, which honors nothing.
+func checkConfig(system string, config window.Config) error {
+	return config.Check("the wgpu renderer on "+system, featuresBySystem[system]...)
 }

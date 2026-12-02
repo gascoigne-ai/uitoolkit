@@ -37,7 +37,7 @@ func TestNewRefusesWhatCheckRefusesBeforeAnythingOpens(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			made, err := newWith(neverOpened(t), test.config)
+			made, err := newWith(neverOpened(t), macOSName, test.config)
 
 			if made != nil || err == nil {
 				t.Fatalf("newWith returned %v, %v, want a refusal", made, err)
@@ -50,8 +50,8 @@ func TestNewRefusesWhatCheckRefusesBeforeAnythingOpens(t *testing.T) {
 			}
 			var unsupported *window.UnsupportedError
 			if !errors.As(err, &unsupported) || unsupported.Feature != test.feature ||
-				unsupported.Platform != "the wgpu renderer on "+systemName {
-				t.Errorf("error %#v, want an UnsupportedError of %v on the wgpu renderer on %s", err, test.feature, systemName)
+				unsupported.Platform != "the wgpu renderer on "+macOSName {
+				t.Errorf("error %#v, want an UnsupportedError of %v on the wgpu renderer on %s", err, test.feature, macOSName)
 			}
 			if !errors.Is(err, errors.ErrUnsupported) {
 				t.Errorf("error %v does not wrap ErrUnsupported", err)
@@ -90,7 +90,7 @@ func TestNewHandsTheConfigAndOptionsToTheSystem(t *testing.T) {
 				return nil, nil
 			}
 
-			if _, err := newWith(opened, test.config, test.opts...); err != nil {
+			if _, err := newWith(opened, x11Name, test.config, test.opts...); err != nil {
 				t.Fatal(err)
 			}
 
@@ -101,10 +101,27 @@ func TestNewHandsTheConfigAndOptionsToTheSystem(t *testing.T) {
 	}
 }
 
+func TestNewHandsTheIconToTheSystemOnX11(t *testing.T) {
+	icon := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	var got []image.Image
+	opened := func(asked settings) (*Window, error) {
+		got = asked.config.Icon()
+		return nil, nil
+	}
+
+	if _, err := newWith(opened, x11Name, window.NewConfig(window.Icon(icon))); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got) != 1 || got[0] != image.Image(icon) {
+		t.Errorf("the system was handed the icons %v, want the one asked for", got)
+	}
+}
+
 func TestNewWrapsWhatTheSystemFailsWith(t *testing.T) {
 	opened := func(settings) (*Window, error) { return nil, errors.ErrUnsupported }
 
-	_, err := newWith(opened, window.NewConfig())
+	_, err := newWith(opened, x11Name, window.NewConfig())
 
 	if !errors.Is(err, errors.ErrUnsupported) || !strings.HasPrefix(err.Error(), "wgpu window: ") {
 		t.Errorf("error %v, want the one of the system after the prefix \"wgpu window: \"", err)
@@ -113,6 +130,7 @@ func TestNewWrapsWhatTheSystemFailsWith(t *testing.T) {
 
 func TestRunChecksTheConfigBeforeItShowsTheWindow(t *testing.T) {
 	test := newLoopTest(mapped)
+	test.window.windowSystem = macOSName
 	test.window.config = window.NewConfig(window.Icon(image.NewRGBA(image.Rect(0, 0, 16, 16))))
 
 	err := test.window.Run(test.host)
