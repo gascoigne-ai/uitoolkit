@@ -1,8 +1,8 @@
 // Package ebitenrender implements the render contract over Ebitengine, with
 // its vector and text/v2 packages: Device makes the canvases, offscreens,
-// images and font sources, Run runs a render.Host in a window, and ReadInput
+// images and font sources, Window runs a render.Host in a window, and ReadInput
 // reports a tick's pointer, wheel, characters and keys. Of the toolkit it
-// imports render only.
+// imports render and window.
 //
 // The package lives in its own module, github.com/gascoigne-ai/uitoolkit/renderer/ebiten,
 // so that the toolkit module needs no Ebitengine. Its name is not the last
