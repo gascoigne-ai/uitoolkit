@@ -15,17 +15,8 @@ import (
 
 // The constants of AppKit this file uses.
 const (
-	// NSWindowStyleMask.
-	styleTitled         = 1 << 0
-	styleClosable       = 1 << 1
-	styleMiniaturizable = 1 << 2
-	styleResizable      = 1 << 3
 	// NSBackingStoreBuffered.
 	backingBuffered = 2
-	// NSWindowCollectionBehavior.
-	managed           = 1 << 2
-	fullScreenPrimary = 1 << 7
-	fullScreenNone    = 1 << 9
 	// NSWindowTabbingModeDisallowed.
 	tabbingDisallowed = 2
 	// NSTrackingAreaOptions: ask for cursorUpdate:, while the window is key,
@@ -57,6 +48,13 @@ type Window struct {
 	// when the cursor changes.
 	cursor  objc.ID
 	cursors map[CursorShape]madeCursor
+	// fullscreenOwed is whether the window still has to enter full screen: true
+	// from Open when Spec asks, false once it is asked of AppKit, and never set
+	// again, so a user who leaves full screen is not put back.
+	fullscreenOwed bool
+	// addedResizable is whether the resizable bit of the style mask is there only
+	// for the length of a change of full screen, and the window's to take back.
+	addedResizable bool
 	// marked is the length of the text an input method has not committed.
 	marked uint64
 }
@@ -85,17 +83,14 @@ func Open(spec Spec) (*Window, error) {
 func open(spec Spec) (*Window, error) {
 	send(class("NSApplication"), "sharedApplication")
 	registerDefaults()
-	style, behavior := uint64(styleTitled|styleClosable|styleMiniaturizable), uint64(fullScreenNone)
-	if spec.Resizable {
-		style, behavior = style|styleResizable, managed|fullScreenPrimary
-	}
+	style, behavior := windowStyle(spec)
 	frame := rect{Size: size{float64(spec.Width), float64(spec.Height)}}
 	made := send(alloc("NSWindow"), "initWithContentRect:styleMask:backing:defer:",
 		frame, style, uint64(backingBuffered), false)
 	if made == 0 {
 		return nil, errors.New("AppKit made no window: is there a session with a screen?")
 	}
-	window := &Window{window: made, cursors: map[CursorShape]madeCursor{}}
+	window := &Window{window: made, cursors: map[CursorShape]madeCursor{}, fullscreenOwed: spec.Fullscreen}
 	// close must not release the window a second time.
 	send(made, "setReleasedWhenClosed:", false)
 	window.view = send(send(objc.ID(viewClass), "alloc"), "initWithFrame:", frame)
@@ -246,6 +241,57 @@ func pump(wait time.Duration) {
 		send(application, "sendEvent:", happened)
 		until = send(class("NSDate"), "distantPast")
 	}
+}
+
+// FramePresented tells the window that a frame has been presented. The first one
+// after Open of a Spec with Fullscreen enters full screen; every other call does
+// nothing.
+//
+// It is the first frame because AppKit enters full screen only after a buffer of
+// the layer has been swapped: asked earlier, the window goes black and does not
+// come back (Ebitengine issue 2599, which has its Update wait for a frame too).
+// toggleFullScreen: is asynchronous: the window grows into its Space over about a
+// second, and each step of it reaches the loop as windowDidResize:, as a drag of
+// an edge does. It is asked once and never again: a user who leaves full screen
+// stays out.
+func (window *Window) FramePresented() {
+	if !window.fullscreenOwed || window.window == 0 {
+		return
+	}
+	window.fullscreenOwed = false
+	Pool(window.toggleFullScreen)
+}
+
+// toggleFullScreen asks AppKit to toggle full screen, which it does for a window
+// whose collection behavior has FullScreenPrimary only, so a fixed window, whose
+// behavior is FullScreenNone, has the behavior of a resizable one for the length
+// of the call and its own back after (as Ebitengine does). The resizable bit it
+// also wants is added by the delegate, when AppKit says the change begins.
+func (window *Window) toggleFullScreen() {
+	current := ask[uint64](window.window, "collectionBehavior")
+	send(window.window, "setCollectionBehavior:", fullScreenBehavior(current))
+	send(window.window, "toggleFullScreen:", objc.ID(0))
+	send(window.window, "setCollectionBehavior:", current)
+}
+
+// addResizable adds the resizable bit to the style mask of a window that lacks
+// it, which AppKit needs on the window for as long as it changes full screen. The
+// window takes it back with takeBackResizable.
+func (window *Window) addResizable() {
+	style := ask[uint64](window.window, "styleMask")
+	if style&styleResizable != 0 {
+		return
+	}
+	send(window.window, "setStyleMask:", style|styleResizable)
+	window.addedResizable = true
+}
+
+func (window *Window) takeBackResizable() {
+	if !window.addedResizable {
+		return
+	}
+	window.addedResizable = false
+	send(window.window, "setStyleMask:", ask[uint64](window.window, "styleMask")&^styleResizable)
 }
 
 // OnLiveResize sets what is run, from inside whatever call of AppKit changed the

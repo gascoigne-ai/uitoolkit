@@ -67,7 +67,8 @@ func (conn *Conn) Resources() string { return conn.functions.resourceManagerStri
 
 // Create makes the window of the connection, not yet on screen. One that is not
 // resizable tells the window manager to keep its size; a resizable one with a
-// minimum, to keep to it.
+// minimum, to keep to it; a fullscreen one asks for the whole screen, as a
+// state it has before it is mapped.
 func (conn *Conn) Create(spec Spec) error {
 	if conn.window != 0 {
 		return fmt.Errorf("the connection has a window")
@@ -88,6 +89,7 @@ func (conn *Conn) Create(spec Spec) error {
 	functions.setWMProtocols(conn.display, conn.window, &protocols[0], int32(len(protocols)))
 	conn.describe(spec.Title)
 	conn.setSizeHints(spec)
+	conn.setStates(spec)
 	var supported int32
 	functions.setDetectableAutoRepeat(conn.display, 1, &supported)
 	conn.detectable = supported != 0
@@ -132,6 +134,23 @@ func (conn *Conn) setSizeHints(spec Spec) {
 		return
 	}
 	conn.functions.setWMNormalHints(conn.display, conn.window, &hints[0])
+}
+
+// setStates sets _NET_WM_STATE, which the window manager reads when it maps the
+// window, to the states of spec.
+func (conn *Conn) setStates(spec Spec) {
+	names := wmStates(spec)
+	if len(names) == 0 {
+		return
+	}
+	// A property of format 32 is an array of C longs.
+	var atoms []byte
+	for _, name := range names {
+		atoms = binary.LittleEndian.AppendUint64(atoms, conn.functions.internAtom(conn.display, name, 0))
+	}
+	conn.functions.changeProperty(conn.display, conn.window,
+		conn.functions.internAtom(conn.display, "_NET_WM_STATE", 0),
+		atomAtom, 32, propModeReplace, &atoms[0], int32(len(names)))
 }
 
 // openInput opens the input method of the user (XMODIFIERS), or the one built

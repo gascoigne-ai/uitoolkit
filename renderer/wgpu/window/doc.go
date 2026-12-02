@@ -20,8 +20,8 @@
 //	return opened.Run(newHost(opened.Device(), opened.ReadInput))
 //
 // The window is a window.Runner: New takes the window.Config the application
-// asks for, and checks it before anything opens (Run checks it again). Resizable
-// and MinSize are supported; Fullscreen and Icon are a *window.UnsupportedError.
+// asks for, and checks it before anything opens (Run checks it again). Resizable,
+// MinSize and Fullscreen are supported; Icon is a *window.UnsupportedError.
 //
 // Input is what Ebitengine reports through ebitenrender.ReadInput: states and
 // durations in ticks, sixty a second. The system's key repeat changes no hold,

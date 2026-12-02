@@ -32,7 +32,6 @@ func TestNewRefusesWhatCheckRefusesBeforeAnythingOpens(t *testing.T) {
 		{"a size of no width", window.NewConfig(window.Size(0, 10)), 0, "size"},
 		{"a negative minimum", window.NewConfig(window.MinSize(-1, 0)), 0, "minimum"},
 		{"a minimum over the size", window.NewConfig(window.Size(100, 100), window.MinSize(200, 50)), 0, "minimum"},
-		{"fullscreen", window.NewConfig(window.Fullscreen()), window.FeatureFullscreen, ""},
 		{"an icon", window.NewConfig(window.Icon(image.NewRGBA(image.Rect(0, 0, 16, 16)))), window.FeatureIcon, ""},
 		{"a side past 8192", window.NewConfig(window.Size(9000, 10)), 0, "8192"},
 	}
@@ -65,8 +64,8 @@ func TestNewRefusesWhatCheckRefusesBeforeAnythingOpens(t *testing.T) {
 func describes(asked settings) string {
 	width, height := asked.config.Size()
 	minWidth, minHeight := asked.config.MinSize()
-	return fmt.Sprintf("%q %dx%d min %dx%d resizable=%v library %q", asked.config.Title(), width, height,
-		minWidth, minHeight, asked.config.Resizable(), asked.libraryPath)
+	return fmt.Sprintf("%q %dx%d min %dx%d resizable=%v fullscreen=%v library %q", asked.config.Title(), width, height,
+		minWidth, minHeight, asked.config.Resizable(), asked.config.Fullscreen(), asked.libraryPath)
 }
 
 func TestNewHandsTheConfigAndOptionsToTheSystem(t *testing.T) {
@@ -77,9 +76,11 @@ func TestNewHandsTheConfigAndOptionsToTheSystem(t *testing.T) {
 		want   string
 	}{
 		{"every setting", window.NewConfig(window.Title("demo"), window.Size(300, 200), window.MinSize(100, 50), window.Resizable()),
-			[]Option{LibraryPath("lib/wgpu")}, `"demo" 300x200 min 100x50 resizable=true library "lib/wgpu"`},
+			[]Option{LibraryPath("lib/wgpu")}, `"demo" 300x200 min 100x50 resizable=true fullscreen=false library "lib/wgpu"`},
+		{"fullscreen", window.NewConfig(window.Fullscreen()), nil,
+			`"" 640x480 min 0x0 resizable=false fullscreen=true library ""`},
 		{"a plain config is the default window", window.NewConfig(), nil,
-			`"" 640x480 min 0x0 resizable=false library ""`},
+			`"" 640x480 min 0x0 resizable=false fullscreen=false library ""`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -112,13 +113,13 @@ func TestNewWrapsWhatTheSystemFailsWith(t *testing.T) {
 
 func TestRunChecksTheConfigBeforeItShowsTheWindow(t *testing.T) {
 	test := newLoopTest(mapped)
-	test.window.config = window.NewConfig(window.Fullscreen())
+	test.window.config = window.NewConfig(window.Icon(image.NewRGBA(image.Rect(0, 0, 16, 16))))
 
 	err := test.window.Run(test.host)
 
 	var unsupported *window.UnsupportedError
-	if !errors.As(err, &unsupported) || unsupported.Feature != window.FeatureFullscreen {
-		t.Errorf("Run returned %v, want an UnsupportedError of Fullscreen", err)
+	if !errors.As(err, &unsupported) || unsupported.Feature != window.FeatureIcon {
+		t.Errorf("Run returned %v, want an UnsupportedError of Icon", err)
 	}
 	if test.system.shown || len(test.host.layouts) != 0 || test.host.updates != 0 {
 		t.Errorf("Run showed the window (%v), laid out %v and updated %d times", test.system.shown, test.host.layouts, test.host.updates)

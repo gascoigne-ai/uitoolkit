@@ -202,6 +202,12 @@ func delegateMethods() []objc.MethodDef {
 			window.showCursor()
 		}),
 		method("windowDidResignKey:", func(window *Window, _ objc.ID) { window.add(Focus{}) }),
+		// A window that is not resizable has the bit while it enters or leaves
+		// full screen, as Ebitengine does.
+		method("windowWillEnterFullScreen:", func(window *Window, _ objc.ID) { window.addResizable() }),
+		method("windowDidEnterFullScreen:", func(window *Window, _ objc.ID) { window.takeBackResizable() }),
+		method("windowWillExitFullScreen:", func(window *Window, _ objc.ID) { window.addResizable() }),
+		method("windowDidExitFullScreen:", func(window *Window, _ objc.ID) { window.takeBackResizable() }),
 	}
 }
 

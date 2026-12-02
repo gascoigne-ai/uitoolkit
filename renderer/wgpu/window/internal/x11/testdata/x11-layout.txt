@@ -29,6 +29,7 @@ QueuedAfterReading 1
 ShiftMask 1
 StructureNotifyMask 131072
 UnmapNotify 18
+XA_ATOM 4
 XA_CARDINAL 6
 XA_STRING 31
 XA_WM_CLASS 67

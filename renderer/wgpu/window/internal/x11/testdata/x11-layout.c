@@ -73,6 +73,7 @@ int main(void) {
 	VALUE(PMinSize);
 	VALUE(PMaxSize);
 	VALUE(PropModeReplace);
+	VALUE(XA_ATOM);
 	VALUE(XA_CARDINAL);
 	VALUE(XA_STRING);
 	VALUE(XA_WM_CLASS);

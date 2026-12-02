@@ -12,7 +12,6 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/window/internal/cocoa"
-	"github.com/gascoigne-ai/uitoolkit/window"
 )
 
 // AppKit is used from the main thread only. The main goroutine starts there, and
@@ -30,14 +29,6 @@ func openSystem(asked settings) (made *Window, err error) {
 	}
 	cocoa.Pool(func() { made, err = openCocoa(asked) })
 	return made, err
-}
-
-// cocoaSpec is the window of config; a point is a logical pixel.
-func cocoaSpec(config window.Config) cocoa.Spec {
-	width, height := config.Size()
-	minWidth, minHeight := config.MinSize()
-	return cocoa.Spec{Title: config.Title(), Width: width, Height: height,
-		MinWidth: minWidth, MinHeight: minHeight, Resizable: config.Resizable()}
 }
 
 func openCocoa(asked settings) (*Window, error) {
@@ -98,6 +89,9 @@ func (system *cocoaPlatform) onLiveResize(redraw func([]event)) {
 	}
 	system.conn.OnLiveResize(func(happened []cocoa.Event) { redraw(system.translate(nil, happened)) })
 }
+
+// presented implements presentWatcher.
+func (system *cocoaPlatform) presented() { system.conn.FramePresented() }
 
 func (system *cocoaPlatform) show() { system.conn.Show() }
 

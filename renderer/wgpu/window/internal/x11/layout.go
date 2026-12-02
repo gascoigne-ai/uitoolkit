@@ -60,6 +60,7 @@ const (
 	pMinSize           = 1 << 4
 	pMaxSize           = 1 << 5
 	propModeReplace    = 0
+	atomAtom           = 4
 	atomCardinal       = 6
 	atomString         = 31
 	atomWMClass        = 67

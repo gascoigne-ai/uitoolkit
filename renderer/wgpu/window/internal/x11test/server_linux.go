@@ -23,6 +23,10 @@ const (
 	atomString          = 31
 	// utf8Max bounds a title that is read.
 	utf8Max = 4096
+	// atomAtom is XA_ATOM, and maxStates bounds the atoms of a property that are
+	// read.
+	atomAtom  = 4
+	maxStates = 64
 )
 
 // Server is the test's own connection to the server.
@@ -47,9 +51,12 @@ type Server struct {
 	changeText    func(display uintptr, window, property, kind uint64, format, mode int32, data *byte, count int32) int32
 	deleteText    func(display uintptr, window, property uint64) int32
 	changeKeys    func(display uintptr, first, perKeycode int32, keysyms *uint64, count int32) int32
-	fakeKey       func(display uintptr, keycode uint32, press int32, delay uint64) int32
-	fakeButton    func(display uintptr, button uint32, press int32, delay uint64) int32
-	fakeMotion    func(display uintptr, screen, x, y int32, delay uint64) int32
+	getProperty   func(display uintptr, window, property uint64, offset, length int64, remove int32, kind uint64,
+		actualKind *uint64, format *int32, count, after *uint64, data *unsafe.Pointer) int32
+	atomName   func(display uintptr, atom uint64) unsafe.Pointer
+	fakeKey    func(display uintptr, keycode uint32, press int32, delay uint64) int32
+	fakeButton func(display uintptr, button uint32, press int32, delay uint64) int32
+	fakeMotion func(display uintptr, screen, x, y int32, delay uint64) int32
 }
 
 // Open connects to the server DISPLAY names.
@@ -79,6 +86,7 @@ func Open() (*Server, error) {
 		{x11, "XFetchName", &server.fetchName}, {x11, "XFree", &server.free},
 		{x11, "XGetWMNormalHints", &server.normalHints}, {x11, "XChangeProperty", &server.changeText},
 		{x11, "XDeleteProperty", &server.deleteText}, {x11, "XChangeKeyboardMapping", &server.changeKeys},
+		{x11, "XGetWindowProperty", &server.getProperty}, {x11, "XGetAtomName", &server.atomName},
 		{xtst, "XTestFakeKeyEvent", &server.fakeKey}, {xtst, "XTestFakeButtonEvent", &server.fakeButton},
 		{xtst, "XTestFakeMotionEvent", &server.fakeMotion},
 	} {
@@ -148,6 +156,42 @@ func (server *Server) SizeLimits(window uint64) (minWidth, minHeight, maxWidth, 
 		return int(int32(binary.LittleEndian.Uint32(hints[offset:])))
 	}
 	return read(pMinSize, 24), read(pMinSize, 28), read(pMaxSize, 32), read(pMaxSize, 36)
+}
+
+// States are the names of the atoms of _NET_WM_STATE of window, which a window
+// manager keeps up to date once the window is mapped and the creator sets before;
+// none when the window has no such property.
+func (server *Server) States(window uint64) []string {
+	var kind, count, after uint64
+	var format int32
+	var data unsafe.Pointer
+	property := server.internAtom(server.display, "_NET_WM_STATE", 0)
+	if server.getProperty(server.display, window, property, 0, maxStates, 0, atomAtom,
+		&kind, &format, &count, &after, &data) != 0 || data == nil {
+		return nil
+	}
+	defer server.free(data)
+	if kind != atomAtom || format != 32 {
+		return nil
+	}
+	var names []string
+	// A property of format 32 is an array of C longs.
+	for _, atom := range unsafe.Slice((*uint64)(data), min(count, maxStates)) {
+		if name := server.atomName(server.display, atom); name != nil {
+			names = append(names, cString(name))
+			server.free(name)
+		}
+	}
+	return names
+}
+
+// cString is the text of the NUL terminated string at name, up to utf8Max.
+func cString(name unsafe.Pointer) string {
+	length := 0
+	for length < utf8Max && *(*byte)(unsafe.Add(name, length)) != 0 {
+		length++
+	}
+	return string(unsafe.Slice((*byte)(name), length))
 }
 
 // SetResources replaces the resource string of the server, which a connection

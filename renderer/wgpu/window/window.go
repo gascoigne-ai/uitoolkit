@@ -55,10 +55,12 @@ func LibraryPath(path string) Option {
 //
 // config.Check runs here, before anything opens, and again in Run: a config the
 // wgpu renderer cannot honor is refused with the *window.UnsupportedError of
-// Check, unwrapped, and a size past 8192 a side with a plain error. Resizable
-// and MinSize are honored; Fullscreen and Icon are refused for now (backlog
-// tasks 019x-wgpu-fullscreen and 019y-wgpu-x11-icon). The options left are
-// LibraryPath and the capture of the tests.
+// Check, unwrapped, and a size past 8192 a side with a plain error. Resizable,
+// MinSize and Fullscreen are honored; Icon is refused (X11 until backlog task
+// 019y-wgpu-x11-icon, macOS for good). A Fullscreen window is asked of the
+// window manager on X11 before it is mapped, and on macOS entered after its
+// first presented frame; where no window manager runs, X11 opens it at Size.
+// The options left are LibraryPath and the capture of the tests.
 func New(config window.Config, opts ...Option) (*Window, error) {
 	return newWith(openSystem, config, opts...)
 }

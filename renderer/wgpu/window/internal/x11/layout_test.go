@@ -34,7 +34,7 @@ func layout() map[string]int {
 		"ButtonReleaseMask": buttonReleaseMask, "ExposureMask": exposureMask,
 		"StructureNotifyMask": structureNotifyMask, "FocusChangeMask": focusChangeMask,
 		"CWEventMask": cwEventMask, "InputOutput": inputOutput, "PMinSize": pMinSize, "PMaxSize": pMaxSize,
-		"PropModeReplace": propModeReplace, "XA_CARDINAL": atomCardinal, "XA_STRING": atomString,
+		"PropModeReplace": propModeReplace, "XA_ATOM": atomAtom, "XA_CARDINAL": atomCardinal, "XA_STRING": atomString,
 		"XA_WM_CLASS": atomWMClass, "QueuedAfterReading": queuedAfterReading,
 		"XBufferOverflow": bufferOverflow, "XLookupChars": lookupChars, "XLookupBoth": lookupBoth,
 		"XIMPreeditNothing": preeditNothing, "XIMStatusNothing": statusNothing, "LC_CTYPE": lcCType,

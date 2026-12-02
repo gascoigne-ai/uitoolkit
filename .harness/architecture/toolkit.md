@@ -726,8 +726,19 @@ on macOS, where that goroutine is the main one; elsewhere `New` returns an error
 string is "the wgpu renderer on X11" (or "macOS", or `runtime.GOOS`). `Resizable` and `MinSize` are supported:
 on X11 `MinSize` is `PMinSize` of `WM_NORMAL_HINTS` in physical pixels (scaled by the Xft.dpi factor, a side of 0
 left 0), on Cocoa `contentMinSize` in points; a window that is not resizable ignores it, its size is the only one.
-`Fullscreen` and `Icon` are a `*window.UnsupportedError` for now (backlog tasks `019x-wgpu-fullscreen` and
-`019y-wgpu-x11-icon`). A side of `Size` past 8192 is a plain error of this renderer (its texture size).
+`Fullscreen` is supported (below); `Icon` is a `*window.UnsupportedError` (X11 until backlog task
+`019y-wgpu-x11-icon`, macOS for good: its windows have none of their own). A side of `Size` past 8192 is a plain
+error of this renderer (its texture size).
+
+`Fullscreen` is a fact of `x11.Spec` and `cocoa.Spec` (`Spec.Fullscreen`, independent of `Resizable`) that the
+window manager or AppKit holds: the phase table has no state for it, and the Go side never stores whether the
+window is full screen (tests read `_NET_WM_STATE` and the style mask). On X11 the window is created at `Size` with
+`_NET_WM_STATE` set to `_NET_WM_STATE_FULLSCREEN` before it is mapped, which is where a window manager reads it
+(no `ClientMessage`), and with no `WM_NORMAL_HINTS`: a user who leaves full screen with a shortcut of the manager
+then has a window with no size limits. Where no window manager runs (Xvfb), the property is all there is: the
+window opens, and is drawn, at `Size`. On macOS the window opens at `Size` and asks AppKit for full screen once,
+after the first presented frame (`toggleFullScreen:`, below); a window the user takes out of full screen stays
+out.
 
 It has a pure core, built and tested on every system, between two ports:
 
@@ -742,7 +753,10 @@ It has a pure core, built and tested on every system, between two ports:
 events go through the table below, input events into `inputs`; `Host.Layout` with the logical size
 (pixels / scale, rounded up); then `Host.Update` and `Host.Cursor` for each tick owed, 60 a second
 (`pacer`; after a lag over 100ms the debt is dropped); then, while shown, a frame: configure when
-the configured size differs from the window's, acquire, and do what the surface says.
+the configured size differs from the window's, acquire, and do what the surface says. A platform that is also a
+`presentWatcher` hears `presented()` inside the turn after each frame that was presented (not after a skip, nor
+after a failed one), which is how AppKit learns that a first frame is on its way; a change of size it delivers
+from there is taken in, not drawn, like any from inside a turn.
 
 | surface action | frame |
 |---|---|
@@ -785,7 +799,9 @@ Ticks run in opening, shown and hidden; only shown draws.
 | macOS cursors | array by `render.Cursor` of what AppKit calls them; the objects made, in a map by that, per window | a new object each change | a new `render.Cursor` |
 | the window of an Objective-C method | map by the object's address, under a mutex | a Go pointer in an ivar | never |
 | phase transitions | 2D array of enums | map of pairs | a sixth phase |
-| `supportedFeatures` (the features `Check` accepts) | fixed slice, the same on every system, scanned by `Check` | a table per system; a map (two entries) | `019x` or `019y` makes systems differ |
+| `supportedFeatures` (the features `Check` accepts) | fixed slice, the same on every system, scanned by `Check` | a table per system; a map (three entries) | `019y`: `Icon` on X11 alone makes systems differ |
+| `_NET_WM_STATE` of a new window (`wmStates`) | slice of atom names, empty for none, which sets no property | a bool for the one state there is | a second state (maximized, above) |
+| `WM_NORMAL_HINTS` (`normalHints`) | bytes, nil when there is nothing to tell: for a resizable window with no minimum and for every fullscreen one | hints that match the screen | a manager that refuses a fullscreen window with none |
 | surface formats (`surfaceFormats`: the surface's format, the view's, and the renderer's `Format` of the view) | ordered slice, scanned once | none | never; the renderer's column stays beside the other two because no conversion from the view format may exist |
 
 **Input on X11 is Ebitengine's**, as read from the source of Ebitengine 2.10.5 and its GLFW, and
@@ -814,7 +830,10 @@ or a scale other than 1:
 - If the C locale is in force when Xlib is loaded, `LC_CTYPE` is set from the environment, for the
   process: without it a dead key composes only Latin-1 (acute then c gives ç, not ć).
 
-**Where the X11 window differs from Ebitengine:** cursors are the glyphs of the X cursor font (Ebitengine uses
+**Where the X11 window differs from Ebitengine:** `Fullscreen` sets `_NET_WM_STATE_FULLSCREEN` before the window is
+mapped, where Ebitengine (GLFW) sends the `ClientMessage` after the map; without a window manager (Xvfb) it only
+sets the property, so the window opens at `Size`, where GLFW falls back to an override-redirect window that covers
+the screen; and `_NET_WM_BYPASS_COMPOSITOR` is not set. Cursors are the glyphs of the X cursor font (Ebitengine uses
 the theme's through libXcursor); the scale is `Xft.dpi`/96 read once (1 when absent or outside 0.25
 to 10; patterns such as `*dpi` are not matched); `Layout` rounds the logical size up, where
 Ebitengine truncates; the canvas is not scaled to the window; the input method shows no preedit
@@ -881,8 +900,20 @@ and, when it has none, an application delegate; a program's own delegate or menu
   of a window ordered out; neither blocks the loop. A window in the Dock is hidden: ticks, no frame.
   A fully covered one stays shown, and its frames are skipped. Measured on Metal over 8s each,
   fully covered by an opaque window of the process (`occlusionState` without Visible) and
-  miniaturized: 59.9 updates a second, 3.6% of one core, no acquire blocked. Another Space is not
+  miniaturized: 59.9 updates a second, 3.6% of one core, no acquire blocked. A window in full screen
+  (a Space of its own) is drawn at the size of the screen and its frames are presented
+  (`TestFullscreenEntersAfterTheFirstFrame`); a window in a Space that is not the active one is not
   measured.
+- **Full screen.** `Fullscreen` enters once, after the first presented frame (`presentWatcher`, which the
+  loop calls inside the turn, so a resize AppKit delivers from the call is taken in and never starts a nested
+  turn): AppKit enters only after one buffer swap of the layer, and asked sooner the window goes black
+  (Ebitengine issue 2599). `toggleFullScreen:` works for a window whose collection behaviour has
+  FullScreenPrimary, so a fixed window has the behaviour of a resizable one for the length of the call and
+  its own again after, as in Ebitengine. A window that is not resizable also needs the resizable bit while it
+  changes: the delegate adds it at `windowWillEnterFullScreen:` and `windowWillExitFullScreen:` and takes it
+  back at the `Did` ones. The call is asynchronous: the window grows into its Space over about a second, and
+  each step arrives as `windowDidResize:`, which the live resize path already handles. `MinSize` does not
+  block it, and a window closed in full screen needs nothing.
 - **Close.** The close button, Command+Q and a request to quit make `Run` return nil: the delegate
   answers the application `NSTerminateCancel`.
 - **Menu bar.** Ebitengine's: About, Services, Hide, Hide Others, Show All and Quit, and a Window
@@ -891,8 +922,9 @@ and, when it has none, an application delegate; a program's own delegate or menu
   Command+M, Control+Command+F) are Ebitengine's, so those chords do not reach the host as keys
   either; the other items have none. AppKit adds items of its own, as Enter Full Screen with Fn+F.
   A program that has a menu keeps it (`TestAProgramsOwnMenuIsLeftAlone`,
-  `TestTheMenuBarIsEbitengines`). A resizable window can go full screen (collection behaviour
-  Managed and FullScreenPrimary, a fixed one FullScreenNone, as in Ebitengine).
+  `TestTheMenuBarIsEbitengines`). A resizable window can go full screen from the green button (collection behaviour
+  Managed and FullScreenPrimary, a fixed one FullScreenNone, as in Ebitengine); `Fullscreen` is the one
+  way a fixed window does.
 
 **Input is Ebitengine's**, as read from the source of Ebitengine 2.10.5 on macOS (no test compares
 the two). What the X11 list above says of ticks, taps, releases at lost focus, the wheel filter and

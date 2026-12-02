@@ -28,8 +28,7 @@ func openSystem(asked settings) (*Window, error) {
 		return nil, err
 	}
 	config := asked.config
-	if err := conn.Create(x11.Spec{Title: config.Title(), Width: pixels.X, Height: pixels.Y,
-		MinWidth: minimum.X, MinHeight: minimum.Y, Resizable: config.Resizable()}); err != nil {
+	if err := conn.Create(x11Spec(config, pixels, minimum)); err != nil {
 		conn.Close()
 		return nil, err
 	}

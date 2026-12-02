@@ -162,6 +162,40 @@ func CollectionBehavior(window uintptr) uint64 {
 	return uint64(message(objc.ID(window), "collectionBehavior"))
 }
 
+// The NSWindowStyleMask and NSWindowCollectionBehavior bits the tests read and
+// set (NSWindow.h).
+const (
+	styleResizable    = 1 << 3
+	styleFullScreen   = 1 << 14
+	fullScreenPrimary = 1 << 7
+	fullScreenNone    = 1 << 9
+)
+
+func styleMask(window uintptr) uint64 { return uint64(message(objc.ID(window), "styleMask")) }
+
+// FullScreen reports whether window is in full screen: whether its style mask has
+// NSWindowStyleMaskFullScreen, which AppKit sets once the window has entered.
+func FullScreen(window uintptr) bool { return styleMask(window)&styleFullScreen != 0 }
+
+// Resizable reports whether the style mask of window has the resizable bit.
+func Resizable(window uintptr) bool { return styleMask(window)&styleResizable != 0 }
+
+// ScreenWidth is the width in points of the screen window is on.
+func ScreenWidth(window uintptr) float64 {
+	screen := message(objc.ID(window), "screen")
+	return objc.Send[rect](screen, objc.RegisterName("frame")).Size.Width
+}
+
+// ToggleFullScreen enters or leaves full screen, as the green button does.
+// AppKit does it only for a window that may, so the window may for as long as it
+// takes, whatever its collection behavior is.
+func ToggleFullScreen(window uintptr) {
+	behavior := message(objc.ID(window), "collectionBehavior")
+	message(objc.ID(window), "setCollectionBehavior:", (uint64(behavior)|fullScreenPrimary)&^fullScreenNone)
+	message(objc.ID(window), "toggleFullScreen:", objc.ID(0))
+	message(objc.ID(window), "setCollectionBehavior:", uint64(behavior))
+}
+
 func standardDefaults() objc.ID { return message(class("NSUserDefaults"), "standardUserDefaults") }
 
 // boolOf is the boolean of key in a dictionary of defaults, when it has one.

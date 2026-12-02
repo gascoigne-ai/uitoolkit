@@ -9,9 +9,9 @@ import (
 )
 
 // supportedFeatures are the options of the neutral window this renderer honors,
-// on every system. Fullscreen and Icon are refused by Check until backlog tasks
-// 019x-wgpu-fullscreen and 019y-wgpu-x11-icon.
-var supportedFeatures = []window.Feature{window.FeatureResizable, window.FeatureMinSize}
+// on every system. Icon is refused by Check: X11 until backlog task
+// 019y-wgpu-x11-icon, macOS for good, as its windows have none of their own.
+var supportedFeatures = []window.Feature{window.FeatureResizable, window.FeatureMinSize, window.FeatureFullscreen}
 
 // physicalSizes returns the size and the smallest size of the window in
 // physical pixels at scale. The size is at least 1 a side; a minimum side of 0

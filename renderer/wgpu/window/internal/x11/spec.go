@@ -12,13 +12,27 @@ type Spec struct {
 	// only one.
 	MinWidth, MinHeight int
 	Resizable           bool
+	// Fullscreen asks the window manager, before the window is mapped, to show
+	// it over the whole screen (_NET_WM_STATE_FULLSCREEN). It is independent of
+	// Resizable: a fixed window can be fullscreen. The window is created at
+	// Width by Height, which is what it has where no window manager runs and what
+	// the manager restores when the user leaves fullscreen.
+	Fullscreen bool
 }
 
 // normalHints is the XSizeHints the window manager is told through
 // WM_NORMAL_HINTS: the size as both limits of a window that is not resizable,
 // the minimum of one that is and has one, and nil for a resizable window with
 // none, which gets no hints at all.
+//
+// A fullscreen window gets none either, as under GLFW: the manager sizes it to
+// the screen, and a limit would be a reason for some to refuse. A user who
+// leaves fullscreen with a shortcut of the manager then has a window with no
+// size limits.
 func normalHints(spec Spec) []byte {
+	if spec.Fullscreen {
+		return nil
+	}
 	minWidth, minHeight, maxWidth, maxHeight := spec.MinWidth, spec.MinHeight, 0, 0
 	flags := uint64(pMinSize)
 	switch {
@@ -37,4 +51,17 @@ func normalHints(spec Spec) []byte {
 		binary.LittleEndian.PutUint32(hints[offset:], uint32(value))
 	}
 	return hints
+}
+
+// wmStates are the states of _NET_WM_STATE the window is created with, by the
+// names of their atoms; none means the property is not set. Only Fullscreen has
+// one, and it is set before the window is mapped, where the window manager reads
+// it, rather than sent as a ClientMessage after (as GLFW does): that needs no
+// window manager to be there to answer, and the window never shows at the other
+// size first.
+func wmStates(spec Spec) []string {
+	if spec.Fullscreen {
+		return []string{"_NET_WM_STATE_FULLSCREEN"}
+	}
+	return nil
 }

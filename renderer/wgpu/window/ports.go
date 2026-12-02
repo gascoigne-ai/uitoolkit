@@ -52,3 +52,14 @@ type liveResizer interface {
 	// to then, which the poll does not report again. Nil sets none.
 	onLiveResize(redraw func(happened []event))
 }
+
+// presentWatcher is a platform that wants to know of each frame the loop
+// presented, as AppKit does: a window enters full screen only after one buffer
+// swap, so the first presented frame is what it waits for.
+type presentWatcher interface {
+	// presented is called inside the turn that presented a frame, after the frame
+	// and what it needed, as the surface configured again, are done. The system
+	// may deliver a change of size from inside it, which is taken in like one
+	// inside a poll: the host is not run again within this turn.
+	presented()
+}

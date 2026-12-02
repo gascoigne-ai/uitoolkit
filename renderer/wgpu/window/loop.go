@@ -152,6 +152,9 @@ func (window *Window) turn(host render.Host) bool {
 	if err != nil {
 		window.fail(err)
 	}
+	if watcher, ok := window.platform.(presentWatcher); ok && presented && err == nil {
+		watcher.presented()
+	}
 	return presented
 }
 

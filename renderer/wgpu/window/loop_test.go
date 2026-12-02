@@ -32,6 +32,20 @@ type fakeWindow struct {
 	// inside is set while live runs.
 	inside bool
 	log    *[]string
+	// watching makes the fake a presentWatcher that logs each presented frame;
+	// whenPresented runs in it.
+	watching      bool
+	whenPresented func()
+}
+
+func (fake *fakeWindow) presented() {
+	if !fake.watching {
+		return
+	}
+	*fake.log = append(*fake.log, "presented")
+	if fake.whenPresented != nil {
+		fake.whenPresented()
+	}
 }
 
 func (fake *fakeWindow) poll(wait time.Duration, into []event) []event {
@@ -243,6 +257,60 @@ func TestASkippedFrameWaitsForTheNextTick(t *testing.T) {
 	want := []time.Duration{0, 0, tickPeriod, 0}
 	if !slices.Equal(test.system.waits, want) {
 		t.Errorf("waits %v, want %v", test.system.waits, want)
+	}
+}
+
+// A platform that wants to know of the first frame, as AppKit does to enter full
+// screen, is told after the frame is on its way, not after a skipped one.
+func TestThePlatformHearsOfEachPresentedFrameInsideTheTurn(t *testing.T) {
+	tests := []struct {
+		name    string
+		actions []webgpu.SurfaceAction
+		want    []string
+	}{
+		{"a drawn frame", nil, []string{"configure 640x480", "acquire", "draw", "present drew=true", "presented"}},
+		{"a skipped one is not told", []webgpu.SurfaceAction{webgpu.SurfaceSkip},
+			[]string{"configure 640x480", "acquire"}},
+		{"an outdated surface is not told", []webgpu.SurfaceAction{webgpu.SurfaceReconfigureThenSkip},
+			[]string{"configure 640x480", "acquire", "configure 640x480"}},
+		{"a suboptimal frame is told once the surface is configured again", []webgpu.SurfaceAction{webgpu.SurfaceDrawThenReconfigure},
+			[]string{"configure 640x480", "acquire", "draw", "present drew=true", "configure 640x480", "presented"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			loop := newLoopTest(mapped)
+			loop.system.watching = true
+			loop.surface.actions = test.actions
+
+			loop.run(t)
+
+			loop.wantLog(t, test.want...)
+		})
+	}
+}
+
+// A change of size the system delivers from inside the call is taken in, and
+// drawn by the next turn: the host is not run inside its own turn.
+func TestAChangeOfSizeInsideThePresentedCallIsTakenInWithoutANestedTurn(t *testing.T) {
+	test := newLoopTest(mapped, nil)
+	test.system.watching = true
+	layoutsInside, layoutsBefore := -1, -1
+	test.system.whenPresented = func() {
+		if layoutsBefore >= 0 {
+			return
+		}
+		layoutsBefore = len(test.host.layouts)
+		test.system.live([]event{resizeEvent{pixels: image.Pt(300, 200), scale: 1}})
+		layoutsInside = len(test.host.layouts)
+	}
+
+	test.run(t)
+
+	if layoutsInside != layoutsBefore {
+		t.Errorf("Layout ran %d times inside presented, want no nested turn", layoutsInside-layoutsBefore)
+	}
+	if want := []string{"640x480 at 1", "300x200 at 1"}; !slices.Equal(test.host.layouts[:2], want) {
+		t.Errorf("Layout %v, want the next turn to have the new size: %v", test.host.layouts, want)
 	}
 }
 

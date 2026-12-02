@@ -2,8 +2,48 @@ package x11
 
 import (
 	"encoding/binary"
+	"slices"
 	"testing"
 )
+
+// A fullscreen window has no size limits to tell the window manager: GLFW, and
+// so Ebitengine, sets none either.
+func TestNormalHintsOfAFullscreenWindowAreNone(t *testing.T) {
+	tests := []struct {
+		name string
+		spec Spec
+	}{
+		{"a fixed window", Spec{Width: 450, Height: 302, Fullscreen: true}},
+		{"a resizable window with a minimum", Spec{Width: 450, Height: 302, MinWidth: 150, MinHeight: 90, Resizable: true, Fullscreen: true}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if hints := normalHints(test.spec); hints != nil {
+				t.Errorf("hints %v, want none", hints)
+			}
+		})
+	}
+}
+
+func TestOnlyAFullscreenWindowAsksForTheFullscreenState(t *testing.T) {
+	tests := []struct {
+		name string
+		spec Spec
+		want []string
+	}{
+		{"fullscreen", Spec{Fullscreen: true}, []string{"_NET_WM_STATE_FULLSCREEN"}},
+		{"resizable and fullscreen", Spec{Resizable: true, Fullscreen: true}, []string{"_NET_WM_STATE_FULLSCREEN"}},
+		{"neither", Spec{}, nil},
+		{"resizable", Spec{Resizable: true}, nil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := wmStates(test.spec); !slices.Equal(got, test.want) {
+				t.Errorf("states %v, want %v", got, test.want)
+			}
+		})
+	}
+}
 
 func TestNormalHintsBytes(t *testing.T) {
 	tests := []struct {

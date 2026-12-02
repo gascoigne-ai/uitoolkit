@@ -9,4 +9,7 @@ type Spec struct {
 	// a side is none.
 	MinWidth, MinHeight int
 	Resizable           bool
+	// Fullscreen has the window enter full screen once, after the first frame
+	// is presented (see FramePresented). It is independent of Resizable.
+	Fullscreen bool
 }
