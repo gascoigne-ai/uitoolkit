@@ -1,4 +1,4 @@
-# The one pin of wgpu-native: the Makefile, fetch-wgpu-native.sh and the tests
+# The one pin of wgpu-native: the Makefile, the fetch command and the tests
 # read it. The hashes are of the downloaded bytes and equal the digests the
 # GitHub release publishes for its assets.
 version v29.0.1.1

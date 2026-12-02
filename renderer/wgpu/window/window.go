@@ -3,6 +3,7 @@ package wgpuwindow
 import (
 	"fmt"
 	"image"
+	"sync/atomic"
 	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
@@ -20,6 +21,7 @@ type settings struct {
 	// package; New has checked it.
 	config      window.Config
 	libraryPath string
+	noDownload  bool
 	// captureUsage and capture are for tests: the usage asked for on top of
 	// RenderAttachment where the surface takes it, and what is called with each
 	// texture of the surface between the submit of its frame and the present.
@@ -48,6 +50,14 @@ const maxSide = 8192
 // (libwgpu_native.so, on macOS libwgpu_native.dylib).
 func LibraryPath(path string) Option {
 	return func(settings *settings) { settings.libraryPath = path }
+}
+
+// NoDownload keeps New from downloading wgpu-native: the library comes from
+// LibraryPath, UITOOLKIT_WGPU_LIB, the copy installed earlier or, failing those,
+// the platform's search path. UITOOLKIT_WGPU_NO_DOWNLOAD=1 does the same without
+// code.
+func NoDownload() Option {
+	return func(settings *settings) { settings.noDownload = true }
 }
 
 // New makes a window, which Run shows. The window and its Device are used by
@@ -125,6 +135,29 @@ type Window struct {
 	events     []event
 	// inTurn is set while turn runs.
 	inTurn bool
+	// owed is set when something happened that a Scheduler host must draw: an
+	// event, a wake, or a frame the surface did not take. A presented turn clears
+	// it.
+	owed bool
+	// scheduler is the host while Run runs, when it is a render.Scheduler. mustDraw
+	// is set by what the window system did to the window, and by a frame the
+	// surface did not take: such a frame is drawn whatever the host wants.
+	scheduler render.Scheduler
+	mustDraw  bool
+	// asked is what a Scheduler host last said it wants: kept for the sleep it
+	// started, and asked again after each turn.
+	asked time.Time
+	// woken is set by Wake, from any goroutine, and taken by the loop; waking is
+	// set while Run runs, so that a Wake after it does nothing.
+	woken, waking atomic.Bool
+	// framesStart, framesCount and framesPerSecond measure the frames the host drew: each
+	// second of the window's clock the count of the second just passed becomes
+	// the rate.
+	framesStart     time.Time
+	framesCount     int
+	framesPerSecond float64
+	// framesLast is when the host last drew a frame.
+	framesLast time.Time
 }
 
 func newWindow(system platform, surface presenter, pixels image.Point, scale float64, now func() time.Time) *Window {
@@ -138,3 +171,34 @@ func newWindow(system platform, surface presenter, pixels image.Point, scale flo
 // Device is the render.Device that draws into the window. It is there before
 // Run, so the host can be made with it. Close releases it.
 func (window *Window) Device() *wgpurender.Device { return window.device }
+
+// Adapter is the GPU the window draws with.
+func (window *Window) Adapter() Adapter {
+	adapter, _ := window.presenter.describe()
+	return adapter
+}
+
+// ReadGraphics is the graphics side of the running window, the source for
+// systeminfo.Info.Graphics. Call it from the goroutine that runs the window,
+// as from the host's Update. The renderer is "wgpu", its version that of
+// wgpu-native and the library the graphics API of the adapter. Vsync is on:
+// the surface presents at the screen's pace. The monitor and the image memory
+// are not known and stay empty.
+func (window *Window) ReadGraphics() render.Graphics {
+	adapter, version := window.presenter.describe()
+	return render.Graphics{
+		Renderer: "wgpu", RendererVersion: version, Library: adapter.Backend.String(),
+		Vsync: true, FPS: window.rate(), TPS: ticksPerSecond,
+		DeviceScale: window.scale, WindowW: window.logical(window.pixels.X), WindowH: window.logical(window.pixels.Y),
+	}
+}
+
+// rate is the frames a second of the last second that had frames, and 0 once a
+// whole second has passed with none: a window that shows nothing new is idle
+// however often it presents.
+func (window *Window) rate() float64 {
+	if window.framesLast.IsZero() || window.now().Sub(window.framesLast) >= framesWindow {
+		return 0
+	}
+	return window.framesPerSecond
+}

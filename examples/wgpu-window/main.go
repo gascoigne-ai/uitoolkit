@@ -3,8 +3,12 @@
 // without Ebitengine, for Linux (X11, XWayland under Wayland) and macOS. From
 // the repository root:
 //
-//	make wgpu-native
-//	CGO_ENABLED=0 go run ./examples/wgpu-window -wgpu-lib "$(ls "$PWD"/.cache/wgpu-native/*/*/lib/libwgpu_native.*)"
+//	CGO_ENABLED=0 go run ./examples/wgpu-window
+//
+// The first run downloads the pinned wgpu-native into the user's data
+// directory and checks its sha256. -wgpu-lib (or UITOOLKIT_WGPU_LIB) names a
+// library to load instead, and UITOOLKIT_WGPU_NO_DOWNLOAD=1 turns the download
+// off.
 package main
 
 import (
@@ -33,12 +37,13 @@ func main() {
 }
 
 // parse returns the wgpu-native library: -wgpu-lib, else the variable, else
-// empty, which is the platform's name of it.
+// empty, which leaves the choice to the window: the installed or downloaded
+// release.
 func parse(arguments []string, messages io.Writer) (string, error) {
 	flags := flag.NewFlagSet("wgpu-window", flag.ContinueOnError)
 	flags.SetOutput(messages)
 	library := flags.String("wgpu-lib", os.Getenv(libraryVariable),
-		"the wgpu-native shared library; the default is "+libraryVariable+", then the platform's name of it")
+		"the wgpu-native shared library; the default is "+libraryVariable+", then the pinned release, which is downloaded once (UITOOLKIT_WGPU_NO_DOWNLOAD=1 turns that off)")
 	if err := flags.Parse(arguments); err != nil {
 		return "", err
 	}

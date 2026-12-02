@@ -9,11 +9,9 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strings"
-	"time"
 
-	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/examples/showcase/sections"
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/render/rendertest"
 	"github.com/gascoigne-ai/uitoolkit/window"
@@ -45,6 +43,12 @@ type Backend struct {
 	// shots, by name, that have a limit of their own.
 	Tolerance  rendertest.Tolerance
 	Tolerances map[string]rendertest.Tolerance
+	// Graphics is the graphics side of the running window, for the System
+	// page; nil when the renderer tells none.
+	Graphics func() render.Graphics
+	// GPU is the adapter the renderer draws with as a line of text; nil when
+	// the renderer does not tell.
+	GPU func() string
 }
 
 // ToleranceOf is what the golden of the shot of that name may differ by.
@@ -61,16 +65,34 @@ const LibraryVariable = "UITOOLKIT_WGPU_LIB"
 
 // Renderer is one row of a program's table of renderers. Open is given the
 // wgpu-native to load, empty for the platform's name of it, which the other
-// renderers have no use for.
+// renderers have no use for. A row the binary lacks has Missing, the reason in
+// a few words, and no Open: the System page shows the reason and Open of the
+// table returns it.
 type Renderer struct {
-	Name string
-	Open func(config window.Config, wgpuLibrary string) (Backend, error)
+	Name    string
+	Open    func(config window.Config, wgpuLibrary string) (Backend, error)
+	Runs    RunLimit
+	Missing string
 }
+
+// RunLimit is how often a renderer can run a window in one process.
+type RunLimit uint8
+
+const (
+	// RunsMany renderers open a window again after they closed one.
+	RunsMany RunLimit = iota
+	// RunsOncePerProcess renderers cannot: Ebitengine runs one game for the
+	// life of the process. Going back to one that ran restarts the program.
+	RunsOncePerProcess
+)
 
 // Open opens the renderer of the table that has name.
 func Open(renderers []Renderer, name, wgpuLibrary string) (Backend, error) {
 	names := make([]string, len(renderers))
 	for i, row := range renderers {
+		if row.Name == name && row.Missing != "" {
+			return Backend{}, fmt.Errorf("renderer %q %s", name, row.Missing)
+		}
 		if row.Name == name {
 			return row.Open(WindowConfig(), wgpuLibrary)
 		}
@@ -80,7 +102,10 @@ func Open(renderers []Renderer, name, wgpuLibrary string) (Backend, error) {
 }
 
 // Main is the program of a table of renderers: it reads the flags, opens the
-// renderer they name, the first by default, and runs the showcase in it.
+// renderer they name and runs the showcase in it. The System page can flip to
+// another renderer of the table without leaving the process, except to one
+// that ran once already (see RunLimit), which restarts the program with
+// -renderer set.
 func Main(renderers []Renderer) {
 	log.SetFlags(0)
 	names := make([]string, len(renderers))
@@ -89,26 +114,14 @@ func Main(renderers []Renderer) {
 	}
 	name := flag.String("renderer", names[0], "the renderer to draw with: "+strings.Join(names, " or "))
 	library := flag.String("wgpu-lib", os.Getenv(LibraryVariable),
-		"the wgpu-native library; empty is the platform's name of it (default $"+LibraryVariable+")")
+		"the wgpu-native library; empty is the pinned release, downloaded once into the user's data directory unless UITOOLKIT_WGPU_NO_DOWNLOAD=1 (default $"+LibraryVariable+")")
 	flag.Parse()
 	opened, err := Open(renderers, *name, *library)
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := Run(opened); err != nil {
+	sess := newSession(renderers, slices.Index(names, *name), *library, newDesktopReader())
+	if err := sess.run(opened); err != nil {
 		log.Fatal(err)
 	}
-}
-
-// Run runs the showcase in the window of opened, which it closes.
-func Run(opened Backend) error {
-	defer opened.Window.Close()
-	showcase := sections.New(time.Now)
-	ctx, err := core.NewCtx(showcase.Theme(), opened.Device)
-	if err != nil {
-		return fmt.Errorf("start: %w", err)
-	}
-	ctx.Stats = &core.DrawStats{}
-	ctx.Clipboard = core.SystemClipboard()
-	return opened.Window.Run(newHost(showcase, ctx, opened.ReadInput))
 }

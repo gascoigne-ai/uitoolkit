@@ -3,7 +3,8 @@
 //
 //	CGO_ENABLED=0 go run ./examples/showcase/wgpu
 //
-// The program with a choice of renderers is examples/showcase.
+// Its System page has the one renderer, with nothing to flip to. The program
+// with a choice of renderers is examples/showcase.
 package main
 
 import (

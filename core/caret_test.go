@@ -152,3 +152,46 @@ func TestASteadyCaretCountsNoReads(t *testing.T) {
 		t.Fatalf("CaretReads = %d for a steady caret, want 0", ctx.CaretReads)
 	}
 }
+
+func TestNextCaretFlip(t *testing.T) {
+	start := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
+	focused := fakeFocuser{}
+	cases := []struct {
+		name   string
+		steady bool
+		owner  Focuser
+		since  time.Time
+		after  time.Duration
+		want   time.Duration // after start; -1 means zero time
+	}{
+		{"before the first half period", false, focused, start, 100 * time.Millisecond, 500 * time.Millisecond},
+		{"at a flip the next is a period on", false, focused, start, 500 * time.Millisecond, 1000 * time.Millisecond},
+		{"later in a period", false, focused, start, 1700 * time.Millisecond, 2000 * time.Millisecond},
+		{"steady asks for nothing", true, focused, start, 100 * time.Millisecond, -1},
+		{"no focus owner asks for nothing", false, nil, start, 100 * time.Millisecond, -1},
+		{"no restart yet asks for nothing", false, focused, time.Time{}, 100 * time.Millisecond, -1},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			ctx, err := NewCtx(testTheme(), testDevice{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx.Now = func() time.Time { return start.Add(testCase.after) }
+			ctx.Caret.Steady, ctx.FocusOwner, ctx.CaretSince = testCase.steady, testCase.owner, testCase.since
+			want := time.Time{}
+			if testCase.want >= 0 {
+				want = start.Add(testCase.want)
+			}
+			if got := ctx.NextCaretFlip(); !got.Equal(want) {
+				t.Errorf("NextCaretFlip = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// fakeFocuser is a focus owner that has the focus.
+type fakeFocuser struct{}
+
+func (fakeFocuser) HasFocus() bool { return true }
+func (fakeFocuser) SetFocus(bool)  {}

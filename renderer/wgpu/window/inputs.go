@@ -60,50 +60,68 @@ type inputs struct {
 	pointerX, pointerY int
 	// buttons are held; pressed went down since the last tick.
 	buttons, pressed render.MouseButtons
-	wheelX, wheelY   float64
-	wheel            wheelFilter
-	typed            []rune
+	// pointerSeen is set by the first position: until then there is none to compare.
+	pointerSeen    bool
+	wheelX, wheelY float64
+	wheel          wheelFilter
+	typed          []rune
 }
 
-// apply takes in one event that happened at now. Events that say nothing about
-// input are ignored.
-func (in *inputs) apply(happened event, now time.Time) {
+// apply takes in one event that happened at now, and reports whether it changed
+// what the next tick tells the host. Events that say nothing about input, and
+// those that repeat what is already so (a pointer that stayed, a key the system
+// repeats, a release of a key that is up), change nothing: an idle window polls
+// them all the time and must not draw for each.
+func (in *inputs) apply(happened event, now time.Time) bool {
 	switch happened := happened.(type) {
 	case keyEvent:
-		in.key(happened.key, happened.down)
+		return in.key(happened.key, happened.down)
 	case textEvent:
-		in.text(happened.text)
+		return in.text(happened.text)
 	case pointerEvent:
+		moved := !in.pointerSeen || in.pointerX != happened.at.X || in.pointerY != happened.at.Y
+		in.pointerSeen = true
 		in.pointerX, in.pointerY = happened.at.X, happened.at.Y
+		return moved
 	case buttonEvent:
-		in.button(happened.button, happened.down)
+		return in.button(happened.button, happened.down)
 	case wheelEvent:
 		dx, dy := in.wheel.pass(happened.dx, happened.dy, now)
 		in.wheelX += dx
 		in.wheelY += dy
+		return true
 	case focusEvent:
 		if !happened.focused {
 			in.releaseAll()
 		}
+		return true
 	}
+	return false
 }
 
-// key takes in a physical key going down or up. KeyUnknown and the aggregates
-// are no physical keys.
-func (in *inputs) key(key render.Key, down bool) {
+// held reports whether a key or a button is down, which needs a tick each sixtieth
+// of a second: the time it is held is counted in them.
+func (in *inputs) held() bool {
+	return in.buttons != 0 || slices.ContainsFunc(in.holds[:], func(hold keyHold) bool { return hold.state == keyDown })
+}
+
+// key takes in a physical key going down or up, and reports whether its state
+// changed. KeyUnknown and the aggregates are no physical keys.
+func (in *inputs) key(key render.Key, down bool) bool {
 	if key == render.KeyUnknown || key >= render.KeyAlt {
-		return
+		return false
 	}
 	hold := &in.holds[key]
 	if down {
 		// A key that is down already goes down again by the system's repeat.
-		if hold.state != keyDown {
-			*hold = keyHold{state: keyDown, pressedAt: in.ticks + 1}
+		if hold.state == keyDown {
+			return false
 		}
-		return
+		*hold = keyHold{state: keyDown, pressedAt: in.ticks + 1}
+		return true
 	}
 	if hold.state != keyDown {
-		return
+		return false
 	}
 	switch {
 	case hold.pressedAt > in.ticks:
@@ -113,6 +131,7 @@ func (in *inputs) key(key render.Key, down bool) {
 	default:
 		*hold = keyHold{}
 	}
+	return true
 }
 
 // isModifier reports whether key is a side of one of the aggregates.
@@ -139,22 +158,28 @@ var aggregates = []aggregate{
 	{render.KeyMeta, render.KeyMetaLeft, render.KeyMetaRight},
 }
 
-// text keeps what unicode.IsPrint takes, which is what Ebitengine types.
-func (in *inputs) text(text []rune) {
+// text keeps what unicode.IsPrint takes, which is what Ebitengine types, and
+// reports whether it kept any.
+func (in *inputs) text(text []rune) bool {
+	before := len(in.typed)
 	for _, typed := range text {
 		if unicode.IsPrint(typed) && len(in.typed) < maxTyped {
 			in.typed = append(in.typed, typed)
 		}
 	}
+	return len(in.typed) > before
 }
 
-func (in *inputs) button(button render.MouseButtons, down bool) {
+func (in *inputs) button(button render.MouseButtons, down bool) bool {
 	if !down {
+		changed := in.buttons&button != 0
 		in.buttons &^= button
-		return
+		return changed
 	}
+	changed := in.buttons&button != button
 	in.buttons |= button
 	in.pressed |= button
+	return changed
 }
 
 // releaseAll lets every key and button go, as when the focus goes: the system

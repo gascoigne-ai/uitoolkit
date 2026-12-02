@@ -49,7 +49,7 @@ func TestALossXcbNoticesFirstDoesNotCrash(t *testing.T) {
 		// what its allocator gives them before it writes there.
 		{"the pointer", nil, false, func(window liveWindow) { window.platform.(*x11Platform).conn.Pointer() }},
 		{"the pointer with events waiting", nil, true, func(window liveWindow) { window.platform.(*x11Platform).conn.Pointer() }},
-		{"the events waiting", nil, true, func(window liveWindow) { window.platform.poll(0, nil) }},
+		{"the events waiting", nil, true, func(window liveWindow) { pollFor(window.platform, 0, nil) }},
 		{"close", nil, false, func(window liveWindow) { window.Close() }},
 		{"close with events waiting", nil, true, func(window liveWindow) { window.Close() }},
 	}

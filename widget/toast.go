@@ -67,6 +67,18 @@ func (stack *ToastStack) Prune(now time.Time) bool {
 	return removed
 }
 
+// NextExpiry is when the first info toast fades, for a host that draws only
+// when something changes: Prune is due then. The zero time when none fades.
+func (stack ToastStack) NextExpiry() time.Time {
+	var earliest time.Time
+	for _, toast := range stack {
+		if !toast.Expires.IsZero() && (earliest.IsZero() || toast.Expires.Before(earliest)) {
+			earliest = toast.Expires
+		}
+	}
+	return earliest
+}
+
 // Dismiss removes toast i.
 func (stack *ToastStack) Dismiss(index int) { *stack = append((*stack)[:index], (*stack)[index+1:]...) }
 

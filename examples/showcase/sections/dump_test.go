@@ -74,6 +74,7 @@ var slotGaps = []struct {
 	{"images", imagesSource, nil},
 	{"typography", typographySource, []string{"paragraph"}},
 	{"theming", themingSource, []string{"switch"}},
+	{"system", systemSource, []string{"renderer", "report"}},
 }
 
 var slotName = regexp.MustCompile(`<slot name="([^"]+)"`)

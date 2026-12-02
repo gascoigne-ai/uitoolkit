@@ -12,8 +12,15 @@ import (
 // one, and a fake in tests.
 type platform interface {
 	// poll appends what has happened to into, where the pointer is now among it.
-	// With nothing to report it may first wait, for at most wait.
-	poll(wait time.Duration, into []event) []event
+	// With nothing to report it first waits until deadline: a deadline that is
+	// not after now does not wait, and the zero time waits until the window
+	// system reports something or wake is called. A wake ends the wait without
+	// an event.
+	poll(deadline time.Time, into []event) []event
+	// wake ends the wait of a poll, or the next one if none is waiting. It may be
+	// called from any goroutine at any time, also after close, and does nothing
+	// then.
+	wake()
 	// show puts the window on screen.
 	show()
 	// setCursor sets the shape of the pointer over the window.
@@ -40,6 +47,9 @@ type presenter interface {
 	// draw returns is what render.Host's Draw did: false lays the UI of the last
 	// frame that drew. After an error nothing is shown and nothing is held.
 	present(draw func(render.Canvas) bool) error
+	// describe is the adapter the surface presents with and the release of
+	// wgpu-native behind it.
+	describe() (Adapter, string)
 	// close releases the surface and what draws on it.
 	close()
 }

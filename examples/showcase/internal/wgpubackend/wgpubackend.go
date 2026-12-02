@@ -3,6 +3,7 @@
 package wgpubackend
 
 import (
+	"fmt"
 	"maps"
 
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
@@ -47,9 +48,15 @@ func upTo(pixels int, worst uint8) rendertest.Tolerance {
 //	images                    3159    80             3178    80
 //	typography                 235    50              265    50
 //	theming                    902    63              968    62
+//	system                     n/a   n/a              312    50
 //	theming-light              925    74              930    73
 //	theming-high-contrast      941    63             1004    62
 //	typography-2x              431    58              428    59
+//
+// The system row was added with the System page (2026-12-02): measured on
+// lavapipe alone, with no Metal figure yet, so its limit may be too tight on
+// Apple silicon. NOT YET APPROVED, like the rest of the table. The new nav row
+// of every shot moved no number of the others.
 //
 // The causes, with what each takes of the pixels beyond the floor as
 // TestShowcaseDiffersOnlyOnRoundedPathAndTextOps of that program logs it, shot
@@ -90,13 +97,15 @@ var tolerances = map[string]rendertest.Tolerance{
 	"images":                upTo(3178, 80),
 	"typography":            upTo(265, 50),
 	"theming":               upTo(968, 63),
+	"system":                upTo(312, 50),
 	"theming-light":         upTo(930, 74),
 	"theming-high-contrast": upTo(1004, 63),
 	"typography-2x":         upTo(431, 59),
 }
 
 // Open makes the showcase's window, which Run shows, with the wgpu-native at
-// library; empty is the platform's name of it. On macOS it is called on the
+// library; empty is the installed or downloaded pinned release (or
+// UITOOLKIT_WGPU_LIB). On macOS it is called on the
 // main thread.
 func Open(config window.Config, library string) (shell.Backend, error) {
 	opened, err := wgpuwindow.New(config, wgpuwindow.LibraryPath(library))
@@ -108,5 +117,10 @@ func Open(config window.Config, library string) (shell.Backend, error) {
 		Device:     opened.Device(),
 		ReadInput:  opened.ReadInput,
 		Tolerances: maps.Clone(tolerances),
+		Graphics:   opened.ReadGraphics,
+		GPU: func() string {
+			adapter := opened.Adapter()
+			return fmt.Sprintf("%s (%s, %s)", adapter.Name, adapter.Backend, adapter.Type)
+		},
 	}, nil
 }

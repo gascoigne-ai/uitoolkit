@@ -47,6 +47,7 @@ var Sections = []Section{
 	{ID: "images", Label: "Images and icons", Go: imagesGo, Markup: imagesMarkup},
 	{ID: "typography", Label: "Typography", Go: typographyGo, Markup: typographyMarkup},
 	{ID: "theming", Label: "Theming", Go: themingGo, Markup: themingMarkup},
+	{ID: systemID, Label: "System", Go: systemGo, Markup: systemMarkup},
 }
 
 // Form is one way a view is built.

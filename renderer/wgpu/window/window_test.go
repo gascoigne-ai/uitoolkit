@@ -184,3 +184,32 @@ func TestPhysicalSizesScaleTheSizeAndTheMinimum(t *testing.T) {
 		})
 	}
 }
+
+func TestNoDownloadReachesTheOpener(t *testing.T) {
+	tests := []struct {
+		name string
+		opts []Option
+		want bool
+	}{
+		{"default downloads", nil, false},
+		{"NoDownload", []Option{NoDownload()}, true},
+		{"a library path does not turn it on", []Option{LibraryPath("x")}, false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var got bool
+			opened := func(asked settings) (*Window, error) {
+				got = asked.noDownload
+				return nil, nil
+			}
+
+			if _, err := newWith(opened, x11Name, window.NewConfig(), test.opts...); err != nil {
+				t.Fatal(err)
+			}
+
+			if got != test.want {
+				t.Errorf("noDownload = %v, want %v", got, test.want)
+			}
+		})
+	}
+}

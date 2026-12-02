@@ -71,3 +71,12 @@ func TestWithoutAWindowThereIsNoRendererRow(t *testing.T) {
 		t.Errorf("Ebitengine = %q, want the hard-coded row gone", got)
 	}
 }
+
+// A renderer that cannot count GPU image memory reports 0; "0.0 MB" would be a
+// false number.
+func TestGPUImageMemoryOfZeroIsUnknown(t *testing.T) {
+	report := Info{Graphics: func() Graphics { return Graphics{Renderer: "wgpu"} }}.Read()
+	if got := report.Value("GPU image memory"); got != "unknown" {
+		t.Fatalf("GPU image memory = %q, want unknown", got)
+	}
+}

@@ -1,0 +1,10 @@
+include/
+include/webgpu/
+include/webgpu/wgpu.h
+include/webgpu/webgpu.h
+lib/
+lib/libwgpu_native.a
+lib/libwgpu_native.so
+wgpu-native-meta/
+wgpu-native-meta/webgpu.yml
+wgpu-native-meta/wgpu-native-git-tag

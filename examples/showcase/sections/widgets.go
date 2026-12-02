@@ -68,6 +68,9 @@ type widgets struct {
 	// typography
 	typographyPage widget.ScrollState
 
+	// system
+	systemPage widget.ScrollState
+
 	// theming
 	themingPage   widget.ScrollState
 	sample        widget.TextField

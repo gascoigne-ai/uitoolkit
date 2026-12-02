@@ -19,6 +19,12 @@
 //	defer opened.Close()
 //	return opened.Run(newHost(opened.Device(), opened.ReadInput))
 //
+// New loads wgpu-native from LibraryPath, or UITOOLKIT_WGPU_LIB, or the pinned
+// release installed in the user's data directory, which it first downloads and
+// checks against the sha256 of the pin, with progress lines on standard
+// output. NoDownload, or UITOOLKIT_WGPU_NO_DOWNLOAD=1, turns the download off
+// and leaves the platform's search path.
+//
 // The window is a window.Runner: New takes the window.Config the application
 // asks for, and checks it before anything opens (Run checks it again). Resizable,
 // MinSize and Fullscreen are supported, and Icon on X11; Icon on macOS is a
@@ -28,6 +34,11 @@
 // durations in ticks, sixty a second. The system's key repeat changes no hold,
 // so core repeats held keys with the timing the program gives its Sampler
 // (desktop/keyrepeat); the characters the system repeats are typed.
+//
+// Adapter says which GPU the window draws with (its name, graphics API and
+// kind), and ReadGraphics is the graphics side of the running window for
+// systeminfo.Info: name and version of the renderer, graphics API, frames per
+// second measured from the presents, scale and size. The monitor is not known.
 //
 // The window has no clipboard of its own (core.SystemClipboard is one), shows
 // no text an input method has not committed, and scales nothing: the canvas is

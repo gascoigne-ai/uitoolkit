@@ -22,4 +22,5 @@ func Example_sections() {
 	// Images and icons
 	// Typography
 	// Theming
+	// System
 }

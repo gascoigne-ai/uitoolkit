@@ -1,0 +1,2 @@
+scrollB padL=12 padT=12 padR=12 padB=12 gap=12 grow=1 clip=true rect=0,0,844,683
+  textB text="RENDERER" fg=muted small=true rect=12,12,820,15

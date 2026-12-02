@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const pinPath = "testdata/wgpu-native.pin"
+const pinPath = "../install/wgpu-native.pin"
 
 // pinnedVersion reads the version line of the pin file.
 func pinnedVersion(t *testing.T) string {

@@ -28,7 +28,9 @@ func sandbox(root string) error {
 			return err
 		}
 	}
-	return nil
+	// The tests run offline. This package does not import the installer, but
+	// its subprocesses and the sibling suites read the same variable.
+	return os.Setenv("UITOOLKIT_WGPU_NO_DOWNLOAD", "1")
 }
 
 func TestMain(suite *testing.M) {

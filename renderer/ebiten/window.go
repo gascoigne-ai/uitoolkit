@@ -3,6 +3,7 @@ package ebitenrender
 import (
 	"errors"
 	"runtime"
+	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/window"
@@ -52,6 +53,8 @@ type Window struct {
 	engine engine
 	goos   string
 	phase  phase
+	// drawn counts the frames the host drew, for ReadGraphics.
+	drawn drawnFrames
 }
 
 var _ window.Runner = (*Window)(nil)
@@ -91,9 +94,18 @@ func (win *Window) Run(host render.Host) error {
 	}
 	win.phase = phaseRunning
 	win.engine.apply(settingsOf(win.config))
-	err := win.engine.run(&game{window: win, host: host, screen: NewDevice().NewCanvas(nil)})
+	err := win.engine.run(newGame(win, host))
 	win.phase = phaseRan
 	return err
+}
+
+// ReadGraphics is ReadGraphics with the frame rate of this window: the frames
+// its host drew, not the ones Ebitengine ran, which are one at every refresh.
+// Call it only while Run runs, from the goroutine of the host.
+func (win *Window) ReadGraphics() render.Graphics {
+	graphics := ReadGraphics()
+	graphics.FPS = win.drawn.rate(time.Now())
+	return graphics
 }
 
 // Close ends Run with nil, or makes a later Run fail when called before it.

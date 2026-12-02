@@ -41,7 +41,7 @@ func (i Info) Read() Report {
 	rendering := Section{Title: "Rendering", Rows: []Row{
 		{Label: "Renderer", Value: rendererName(g)},
 		{Label: "Graphics library", Value: orUnknown(g.Library)},
-		{Label: "GPU image memory", Value: megabytes(g.GPUImageBytes)},
+		{Label: "GPU image memory", Value: imageMemory(g.GPUImageBytes)},
 		{Label: "Vsync", Value: onOff(g.Vsync)},
 		{Label: "Frames per second", Value: fmt.Sprintf("%.0f", g.FPS)},
 		{Label: "Ticks per second", Value: fmt.Sprintf("%.0f", g.TPS)},
@@ -74,4 +74,13 @@ func orUnknown(text string) string {
 		return "unknown"
 	}
 	return text
+}
+
+// imageMemory is the memory images take on the GPU, "unknown" for 0, which is
+// what a renderer that does not count it reports.
+func imageMemory(size int64) string {
+	if size == 0 {
+		return "unknown"
+	}
+	return megabytes(size)
 }

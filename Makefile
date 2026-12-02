@@ -7,8 +7,9 @@
 unexport XMODIFIERS XCOMPOSEFILE XCOMPOSECACHE
 
 # The pinned wgpu-native release (renderer/wgpu). `make wgpu-native` fetches it
-# into .cache, which git ignores.
-WGPU_PIN := renderer/wgpu/internal/webgpu/testdata/wgpu-native.pin
+# into .cache, which git ignores, with a Go command (internal/install/cmd/fetch)
+# that checks the sha256 of the pin file.
+WGPU_PIN := renderer/wgpu/internal/install/wgpu-native.pin
 WGPU_VERSION := $(shell awk '$$1 == "version" { print $$2 }' $(WGPU_PIN))
 WGPU_OS := $(shell go env GOHOSTOS)
 WGPU_ARCH := $(shell go env GOHOSTARCH)
@@ -32,13 +33,11 @@ fmt-check:
 # is for local development only. `./...` in workspace mode would not reach the
 # nested modules, so they are named: the renderers and the examples. The wgpu
 # renderer, the wgpu examples and the showcase with that renderer alone are also
-# built without cgo; the showcase with both renderers is vetted with the wgpu
-# tag, which nothing else compiles. The wgpu renderer is also vetted for macOS
-# on both CPUs, from any host: CI tests it on one of them only.
+# built without cgo. The wgpu renderer is also vetted for macOS on both CPUs,
+# from any host: CI tests it on one of them only.
 vet:
 	GOWORK=off go vet ./...
 	go vet ./renderer/ebiten/... ./examples/...
-	go vet -tags wgpu ./examples/showcase
 	CGO_ENABLED=0 go vet ./renderer/wgpu/... ./examples/wgpu-embed ./examples/wgpu-window $(WGPU_SHOWCASE)
 	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go vet ./renderer/wgpu/... ./examples/wgpu-window
 	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./renderer/wgpu/... ./examples/wgpu-window
@@ -50,7 +49,7 @@ test: wgpu-test
 	go test -run '^TestTextCallsAllocate' ./renderer/ebiten
 # These link both renderers, and Ebitengine needs cgo, so wgpu-test cannot run
 # them; the race run above has no library, so there they skip or do not exist.
-	$(WGPU_ENV) go test -count=1 -tags wgpu -run '^TestWgpuRowIsBuiltWithTheTag$$' ./examples/showcase
+	$(WGPU_ENV) go test -count=1 -run '^TestWgpuRowIsAlwaysBuilt$$' ./examples/showcase
 # The input parity test presses every key there is, power and sleep among them,
 # so it never gets the display of whoever runs make: on Linux it runs in an Xvfb
 # of its own, opted in by name, and refuses any server with a window manager.
@@ -123,6 +122,7 @@ FUZZ_TARGETS = \
 	./render/text:FuzzOutlineWork \
 	./renderer/wgpu/internal/pathmask:FuzzStrokeAndMask \
 	./renderer/wgpu/internal/glyphmask:FuzzGlyphMask \
+	./renderer/wgpu/internal/install:FuzzParsePin \
 	./renderer/wgpu/window:FuzzParseXftDPI \
 	./renderer/wgpu/window/internal/x11:FuzzDecode
 fuzz:
@@ -133,7 +133,7 @@ fuzz:
 	done
 
 wgpu-native:
-	sh renderer/wgpu/fetch-wgpu-native.sh $(WGPU_PIN) $(WGPU_CACHE) $(WGPU_OS) $(WGPU_ARCH)
+	cd renderer/wgpu && go run ./internal/install/cmd/fetch -dir $(WGPU_CACHE) -os $(WGPU_OS) -arch $(WGPU_ARCH)
 
 # Regenerates the layout table the Go mirrors are tested against from the
 # headers of the fetched release, with the C compiler. The table must come out

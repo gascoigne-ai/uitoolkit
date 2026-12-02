@@ -26,6 +26,7 @@ func (s *Showcase) Update(ctx *core.Ctx, width, height int) error {
 		return err
 	}
 	ctx.Cursor = core.CursorDefault
+	s.refreshSystem()
 	s.syncCaret(ctx)
 	s.widgets.toasts.Prune(s.now())
 	if ctx.In.Pressed(render.KeyF3) {
@@ -69,12 +70,16 @@ func (s *Showcase) Draw(ctx *core.Ctx, width, height int, canvas render.Canvas) 
 	Draw(ctx, root, canvas)
 }
 
+// frameSample is how often the overlay takes the time between frames. A number
+// that changes at every frame would make every frame differ from the last.
+const frameSample = time.Second
+
 // beginFrame keeps what the overlay shows: the draw counts since the last
 // frame began, which it zeroes, and the time since then.
 func (s *Showcase) beginFrame(ctx *core.Ctx) {
 	now := s.now()
-	if !s.frameStart.IsZero() {
-		s.frameTime = now.Sub(s.frameStart)
+	if !s.frameStart.IsZero() && now.Sub(s.frameSampled) >= frameSample {
+		s.frameTime, s.frameSampled = now.Sub(s.frameStart), now
 	}
 	s.frameStart = now
 	if ctx.Stats == nil {
@@ -170,6 +175,7 @@ func percent(step float64) string {
 func (s *Showcase) statsPanel(ctx *core.Ctx) Node {
 	lines := []string{
 		fmt.Sprintf("frame %.1f ms", float64(s.frameTime)/float64(time.Millisecond)),
+		"fps " + s.framesPerSecond(),
 		fmt.Sprintf("elements %d", s.stats.Elements),
 		fmt.Sprintf("mask fills %d", s.stats.MaskFills),
 		fmt.Sprintf("ring fills %d", s.stats.RingFills),

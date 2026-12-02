@@ -12,6 +12,7 @@ import (
 
 	"github.com/gascoigne-ai/uitoolkit/render"
 	wgpurender "github.com/gascoigne-ai/uitoolkit/renderer/wgpu"
+	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/install"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
 )
 
@@ -26,8 +27,10 @@ type nativeSurface struct {
 	library *webgpu.Library
 	surface webgpu.Surface
 	adapter webgpu.Adapter
-	device  webgpu.Device
-	queue   webgpu.Queue
+	// about is what the adapter told of itself, converted once.
+	about  Adapter
+	device webgpu.Device
+	queue  webgpu.Queue
 	// renderer is the Device of the window. The Window releases it, ahead of
 	// close.
 	renderer *wgpurender.Device
@@ -49,16 +52,37 @@ type nativeSurface struct {
 // that can show it and the renderer on that device. backends is the graphics API
 // of the system.
 func openSurface(asked settings, backends webgpu.InstanceBackend, source webgpu.SurfaceSource) (*nativeSurface, error) {
-	library, err := webgpu.Load(asked.libraryPath)
+	library, libraryPath, err := loadLibrary(asked, install.Resolve, webgpu.Load)
 	if err != nil {
 		return nil, err
 	}
 	native := &nativeSurface{library: library, captureUsage: asked.captureUsage, capture: asked.capture}
-	if err := native.open(asked.libraryPath, backends, source); err != nil {
+	if err := native.open(libraryPath, backends, source); err != nil {
 		native.close()
 		return nil, err
 	}
 	return native, nil
+}
+
+// loadLibrary resolves the wgpu-native the settings ask for, which may download
+// it, and loads it. It returns the path it loaded, for the renderer is to
+// load the same file: with no path it would look for the platform's name and
+// load a second copy, or none.
+func loadLibrary(asked settings,
+	resolve func(context.Context, install.Request) (install.Library, error),
+	load func(string) (*webgpu.Library, error)) (*webgpu.Library, string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), install.InstallTimeout)
+	defer cancel()
+	found, err := resolve(ctx, install.Request{Path: asked.libraryPath, NoDownload: asked.noDownload})
+	if err != nil {
+		return nil, "", err
+	}
+	library, err := load(found.Path)
+	if err != nil && found.Origin == install.OriginSearchPath {
+		return nil, "", fmt.Errorf("%w (downloads are off, by NoDownload or %s=1: turn them on, give LibraryPath or %s, or run make wgpu-native)",
+			err, install.NoDownloadVariable, install.LibraryVariable)
+	}
+	return library, found.Path, err
 }
 
 func (native *nativeSurface) open(libraryPath string, backends webgpu.InstanceBackend, source webgpu.SurfaceSource) error {
@@ -88,6 +112,7 @@ func (native *nativeSurface) open(libraryPath string, backends webgpu.InstanceBa
 		return err
 	}
 	native.adapter = adapter
+	native.about = adapterOf(info)
 	// The surface goes before the adapter and the instance.
 	native.undo = append(native.undo,
 		func() { library.ReleaseAdapter(adapter) }, func() { library.ReleaseSurface(surface) })
@@ -213,6 +238,11 @@ func (native *nativeSurface) encode(encoder webgpu.CommandEncoder, view webgpu.T
 		return err
 	}
 	return native.renderer.End(draw(canvas))
+}
+
+// describe implements presenter.
+func (native *nativeSurface) describe() (Adapter, string) {
+	return native.about, native.library.Version()
 }
 
 // close implements presenter.

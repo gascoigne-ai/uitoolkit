@@ -33,7 +33,7 @@ func TestRunClosesTheBackendAfterItsWindow(t *testing.T) {
 		Window:    &recordingWindow{calls: &calls, runErr: failed},
 	}
 
-	err := Run(opened)
+	err := newSession([]Renderer{{Name: "only"}}, 0, "", idleDesktop()).run(opened)
 
 	if !errors.Is(err, failed) {
 		t.Errorf("Run = %v, want the error of the window", err)

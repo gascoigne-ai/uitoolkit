@@ -16,6 +16,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -24,7 +25,13 @@ import (
 	"io"
 	"log"
 	"os"
+	"time"
+
+	wgpurender "github.com/gascoigne-ai/uitoolkit/renderer/wgpu"
 )
+
+// installTimeout bounds the download of wgpu-native.
+const installTimeout = 10 * time.Minute
 
 // libraryVariable names the wgpu-native the program loads when no -lib does.
 const libraryVariable = "UITOOLKIT_WGPU_LIB"
@@ -52,7 +59,7 @@ func parse(arguments []string, messages io.Writer) (settings, error) {
 	flags.IntVar(&chosen.frames, "frames", 26, "how many frames to draw")
 	flags.StringVar(&chosen.out, "out", "", "the PNG to write the last frame to")
 	flags.StringVar(&chosen.library, "lib", os.Getenv(libraryVariable),
-		"the wgpu-native shared library; the default is "+libraryVariable+", then the platform's name of it")
+		"the wgpu-native shared library; the default is "+libraryVariable+", then the pinned release, which is downloaded once into the user's data directory (UITOOLKIT_WGPU_NO_DOWNLOAD=1 turns that off)")
 	if err := flags.Parse(arguments); err != nil {
 		return settings{}, err
 	}
@@ -67,7 +74,11 @@ func run(arguments []string, messages io.Writer) error {
 	if err != nil {
 		return err
 	}
-	picture, err := draw(chosen.library, chosen.frames)
+	library, err := libraryToLoad(chosen.library)
+	if err != nil {
+		return err
+	}
+	picture, err := draw(library, chosen.frames)
 	if err != nil {
 		return err
 	}
@@ -75,6 +86,22 @@ func run(arguments []string, messages io.Writer) error {
 		return nil
 	}
 	return writePNG(chosen.out, picture)
+}
+
+// libraryToLoad is the -lib flag, or when it is empty the library the renderer
+// package resolves: the one of the environment, the installed release, or one
+// downloaded now.
+func libraryToLoad(flagged string) (string, error) {
+	if flagged != "" {
+		return flagged, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), installTimeout)
+	defer cancel()
+	library, err := wgpurender.ResolveLibrary(ctx)
+	if err != nil {
+		return "", fmt.Errorf("find wgpu-native: %w", err)
+	}
+	return library, nil
 }
 
 func writePNG(path string, picture image.Image) error {

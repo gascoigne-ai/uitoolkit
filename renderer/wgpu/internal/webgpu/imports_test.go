@@ -15,6 +15,7 @@ const (
 	puregoModule = "github.com/ebitengine/purego"
 	ownModule    = "github.com/gascoigne-ai/uitoolkit/renderer/wgpu"
 	bindings     = ownModule + "/internal/webgpu"
+	installer    = ownModule + "/internal/install"
 	testHelpers  = ownModule + "/internal/webgputest"
 	renderModule = "github.com/gascoigne-ai/uitoolkit/render"
 	windowModule = "github.com/gascoigne-ai/uitoolkit/window"
@@ -41,18 +42,20 @@ type importRule struct {
 // by its path from the module root.
 var importRules = map[string]importRule{
 	".": {
-		code:  []string{bindings, glyphMasks, pathMasks, renderModule, renderModule + "/text", fixedPoint},
+		code:  []string{bindings, installer, glyphMasks, pathMasks, renderModule, renderModule + "/text", fixedPoint},
 		tests: []string{testHelpers, renderModule + "/rendertest", goFonts + "gomono"},
 	},
 	"internal/glyphmask": {
 		code:  []string{renderModule + "/text", fixedPoint, vectorRaster},
 		tests: []string{goFonts + "gomono", goFonts + "goregular"},
 	},
-	"internal/pathmask":   {code: []string{renderModule, vectorRaster}},
-	"internal/webgpu":     {code: []string{puregoModule}, tests: []string{objcRuntime}},
-	"internal/webgputest": {code: []string{bindings}},
+	"internal/install":           {},
+	"internal/install/cmd/fetch": {code: []string{installer}},
+	"internal/pathmask":          {code: []string{renderModule, vectorRaster}},
+	"internal/webgpu":            {code: []string{puregoModule}, tests: []string{objcRuntime}},
+	"internal/webgputest":        {code: []string{bindings}},
 	"window": {
-		code:  []string{ownModule, bindings, xlib, appKit, renderModule, windowModule},
+		code:  []string{ownModule, bindings, installer, xlib, appKit, renderModule, windowModule},
 		tests: []string{testHelpers, xTest, appKitTest},
 	},
 	"window/internal/cocoa": {

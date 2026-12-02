@@ -584,7 +584,7 @@ func TestResizeWithoutReconfigureRecovers(t *testing.T) {
 		window.platform.show()
 		shown := false
 		for range liveTicks {
-			if shown = slices.Contains(window.platform.poll(tickPeriod, nil), event(phaseEvent{kind: eventMapped})); shown {
+			if shown = slices.Contains(pollFor(window.platform, tickPeriod, nil), event(phaseEvent{kind: eventMapped})); shown {
 				break
 			}
 		}
@@ -620,7 +620,7 @@ func TestResizeWithoutReconfigureRecovers(t *testing.T) {
 		action := frame()
 		for ; action == webgpu.SurfaceSkip && skipped < liveTicks; action = frame() {
 			skipped++
-			window.platform.poll(tickPeriod, nil)
+			pollFor(window.platform, tickPeriod, nil)
 		}
 		if action != webgpu.SurfaceDraw {
 			t.Errorf("the first frame: action %d after %d skipped", action, skipped)
@@ -631,7 +631,7 @@ func TestResizeWithoutReconfigureRecovers(t *testing.T) {
 		cocoatest.SetContentSize(window.id, 400, 300)
 		var seen []webgpu.SurfaceAction
 		for range 5 {
-			window.platform.poll(tickPeriod, nil)
+			pollFor(window.platform, tickPeriod, nil)
 			seen = append(seen, frame())
 		}
 		t.Logf("actions of the stale surface: %v (draw %d, draw then reconfigure %d, skip %d, reconfigure then skip %d)",
@@ -715,12 +715,12 @@ func TestAWindowNeverRunCloses(t *testing.T) {
 func TestEachPollDrainsThePoolOfTheOneBefore(t *testing.T) {
 	withWindow(t, func(window liveWindow) {
 		for turn := range 3 {
-			window.platform.poll(0, nil)
+			pollFor(window.platform, 0, nil)
 			drained := cocoatest.Autoreleased()
 			if drained() {
 				t.Errorf("turn %d: drained before the next poll", turn)
 			}
-			window.platform.poll(0, nil)
+			pollFor(window.platform, 0, nil)
 			if !drained() {
 				t.Errorf("turn %d: the next poll did not drain the pool", turn)
 			}
@@ -770,7 +770,7 @@ func TestTheViewTakesTextAsAnInputMethodGivesIt(t *testing.T) {
 // the newer with it, and ending that one then was a second drain.
 func TestAFailedNewLeavesThePoolOfAnotherWindow(t *testing.T) {
 	withWindow(t, func(window liveWindow) {
-		window.platform.poll(0, nil)
+		pollFor(window.platform, 0, nil)
 		drained := cocoatest.Autoreleased()
 
 		made, err := New(liveConfig(), LibraryPath(t.TempDir()+"/no-such-library.dylib"))
@@ -781,7 +781,7 @@ func TestAFailedNewLeavesThePoolOfAnotherWindow(t *testing.T) {
 		if drained() {
 			t.Error("the failed New drained the pool of the other window's turn")
 		}
-		window.platform.poll(0, nil)
+		pollFor(window.platform, 0, nil)
 		if !drained() {
 			t.Error("the next poll did not drain it")
 		}

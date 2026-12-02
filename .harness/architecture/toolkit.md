@@ -268,12 +268,14 @@ of its own on X11 and macOS ([the window](#the-window-package-wgpuwindow)). What
 
 | directory | may import |
 |---|---|
-| the root package | `internal/webgpu`, `internal/pathmask`, `internal/glyphmask`, `render`, `render/text`, `golang.org/x/image/math/fixed` (its tests also `render/rendertest`, `internal/webgputest`, Go Mono) |
+| the root package | `internal/install`, `internal/webgpu`, `internal/pathmask`, `internal/glyphmask`, `render`, `render/text`, `golang.org/x/image/math/fixed` (its tests also `render/rendertest`, `internal/webgputest`, Go Mono) |
 | `internal/glyphmask` | `render/text`, `golang.org/x/image/math/fixed`, `golang.org/x/image/vector` (its tests also Go Mono and Go Regular) |
+| `internal/install` | the standard library only (the pin file is embedded) |
+| `internal/install/cmd/fetch` | the standard library and `internal/install` |
 | `internal/pathmask` | `render`, `golang.org/x/image/vector` |
 | `internal/webgpu` | purego (its tests also `purego/objc`) |
 | `internal/webgputest` | `internal/webgpu` |
-| `window` | `render`, the toolkit's `window`, the root package, `internal/webgpu`, `window/internal/x11`, `window/internal/cocoa` (its tests also `internal/webgputest`, `window/internal/x11test`, `window/internal/cocoatest`) |
+| `window` | `render`, the toolkit's `window`, the root package, `internal/install`, `internal/webgpu`, `window/internal/x11`, `window/internal/cocoa` (its tests also `internal/webgputest`, `window/internal/x11test`, `window/internal/cocoatest`) |
 | `window/internal/x11` | purego (its tests also `window/internal/x11test`) |
 | `window/internal/x11test` | purego |
 | `window/internal/cocoa` | purego, `purego/objc` (its tests also `window/internal/cocoatest`) |
@@ -631,10 +633,29 @@ outlines are instead a signed distance field in the shader. `model_test.go` says
 Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhere `Load` returns
 `errors.ErrUnsupported`.
 
-- **Pin.** `internal/webgpu/testdata/wgpu-native.pin` names the release, the webgpu-headers commit and
-  the sha256 of each archive; the Makefile and the tests read it. `make wgpu-native`
-  (`fetch-wgpu-native.sh`) downloads the host's archive, refuses another hash and unpacks the headers
+- **Pin.** `internal/install/wgpu-native.pin` names the release, the webgpu-headers commit and
+  the sha256 of each archive; `internal/install` embeds it (`go:embed`, parsed by `ParsePin`), and the
+  Makefile, the fetch command and the tests read the same file. `make wgpu-native`
+  (`go run ./internal/install/cmd/fetch`, standard library only, with the download, hash and
+  entry checks of the run-time install) downloads the host's archive, refuses another hash and unpacks the headers
   and the shared library into `.cache/wgpu-native/<version>/<os>-<arch>/`. Nothing is vendored.
+- **Install at run time (`internal/install`).** The window (and `wgpurender.ResolveLibrary`, for a
+  host that loads the library itself) asks `install.Resolve` which library to load, in this order:
+  the path given (`LibraryPath`); `UITOOLKIT_WGPU_LIB`; the pinned release already installed; with
+  downloads off (`NoDownload()` or `UITOOLKIT_WGPU_NO_DOWNLOAD=1`) the platform's search path, by
+  name; else the pinned release, downloaded now. The install is
+  `<data>/uitoolkit/wgpu-native/<version>/<os>-<arch>/lib/<library>`, where `<data>` is an absolute
+  `$XDG_DATA_HOME`, else `~/.local/share` (Linux), and `~/Library/Application Support` (macOS); code
+  never deletes an old version. The access pattern is a lookup by (version, os, arch), so a directory
+  tree is enough; revisit it if more than one library per platform is ever installed. The archive
+  comes from the GitHub release, is streamed through sha256 into a temporary file, is refused unless
+  it equals the pin (nothing is installed then), and only the entry `lib/<library>` is taken out of
+  it, by exact name and never as a path, through a size cap, into a temporary file renamed into
+  place. Archive and library are capped at 256 MiB. Progress is whole lines on standard output. A
+  platform with no pinned release (darwin-amd64, windows) is an `errors.ErrUnsupported`, with no
+  request; a failed download is an error, never a silent fallback. macOS may quarantine or refuse an
+  unsigned library the program did not ship; that is not checked here. Tests set
+  `UITOOLKIT_WGPU_NO_DOWNLOAD=1` in every sandbox and serve the archive from `httptest`.
 - **Layout.** `mirrors.go` repeats the C structs by hand. `testdata/layout.c` prints their sizes,
   alignments, offsets and the copied constants from the pinned headers; `make wgpu-layout` writes
   `testdata/layout.txt`, one table for all 64-bit targets, and CI fails when it changes.
@@ -711,7 +732,8 @@ Code that calls the library builds on darwin and linux, amd64 and arm64; elsewhe
 `renderer/wgpu/window` (package `wgpuwindow`) runs a `render.Host` in a window of its own, without cgo. It is a
 `window.Runner` (`var _ window.Runner`). `New(config window.Config, opts ...Option)` takes the window the
 application asks for (title, size in logical pixels, minimum size, `Resizable`); the `Option`s left are
-`LibraryPath` and the capture of the tests. `New` makes the window and its
+`LibraryPath`, `NoDownload` (no download of wgpu-native; see the install above) and the capture of the tests.
+`New` resolves the library (`install.Resolve`) and hands the resolved path on to `wgpurender.LibraryPath`. `New` makes the window and its
 `Device`, which is there before `Run(host)` shows it; `ReadInput` is called from `Host.Update`;
 `Run` returns nil when the window is asked to close and an error when the host, the window, the
 surface or the device fails; `Close` releases all of it. Called inside `Run`, as by the host, it
@@ -752,8 +774,13 @@ It has a pure core, built and tested on every system, between two ports:
   purego, or `window/internal/cocoa`, which is AppKit through purego and `purego/objc`. Both give
   wire records; `x11Translator` and `cocoaTranslator` say what they mean. A platform whose poll does
   not return while the window is resized, as AppKit's, is also a `liveResizer`.
-- `presenter` (configure, acquire, present, close): the surface of wgpu-native. The window makes
-  the instance, adapter and device itself and hands the device to `wgpurender.NewDevice`.
+- `presenter` (configure, acquire, present, describe, close): the surface of wgpu-native. The window makes
+  the instance, adapter and device itself and hands the device to `wgpurender.NewDevice`. `describe`
+  gives the adapter, converted once from the internal `webgpu.AdapterInfo` into the exported
+  `Adapter` (name, `Backend`, `AdapterType`, each with a `String`), and the wgpu-native version.
+  `Window.Adapter` and `Window.ReadGraphics` (renderer "wgpu", Library = the adapter's API, Vsync
+  on, FPS counted from the presents over one second of the window's clock, logical size, no
+  monitor) are the System page's source; call them from the goroutine of the window.
 
 **One turn of the loop.** Poll (waiting for the next tick unless the last turn presented); phase
 events go through the table below, input events into `inputs`; `Host.Layout` with the logical size
@@ -763,6 +790,21 @@ the configured size differs from the window's, acquire, and do what the surface 
 `presentWatcher` hears `presented()` inside the turn after each frame that was presented (not after a skip, nor
 after a failed one), which is how AppKit learns that a first frame is on its way; a change of size it delivers
 from there is taken in, not drawn, like any from inside a turn.
+
+**Idle hosts (`render.Scheduler`).** A host that is no `Scheduler` has a turn at every poll, as above.
+One that is has a turn only on a tick, and then only when a turn is owed (`owed`: an event that
+changed something, a wake, a resize, a map, or a frame the surface did not take, which a present or
+a window not shown clears), a key or a button is held (`inputs.held`: its duration counts ticks),
+or the time it asked for (`NextFrame`, asked again after each turn) has come. `nextTurn` is the
+deadline of the next poll: the next tick when something is owed or held, the host's time when later, and
+none otherwise: the poll then sleeps until the window system reports something or `Wake` is called
+(`Window` is the `render.Waker`; calls coalesce into one `platform.wake`, and after `Run` returns do
+nothing). `inputs.apply` says whether an event changed anything: a pointer that stayed, a repeat of a
+key that is down, a release of a key that is up, and text no tick takes are no events, as an idle
+window polls them all the time. The platforms sleep in slices of `idleSlice` (10ms; `napTime`) and
+take a wake from a channel, as neither libX11 nor the Cocoa binding here has a way to end a sleep
+from another goroutine: an idle window wakes a hundred times a second and does no work, and a wake is
+taken within one slice. `ReadGraphics` reports 0 frames a second once a second has passed with no present.
 
 | surface action | frame |
 |---|---|
@@ -1300,12 +1342,11 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
 
 ## examples/showcase: every widget in one window
 
-`go run ./examples/showcase -renderer=ebiten`. F3 shows the frame time and `core.DrawStats`. The
-wgpu renderer is in a binary built with the `wgpu` tag
-(`go run -tags wgpu ./examples/showcase -renderer=wgpu`), which links both renderers, and in
+`go run ./examples/showcase -renderer=ebiten` (wgpu is the default: it is the renderer that rests when nothing is new). F3 shows the frame time and `core.DrawStats`. The
+wgpu renderer is in the same binary (`go run ./examples/showcase -renderer=wgpu`), which links both renderers, and in
 `examples/showcase/wgpu` (`CGO_ENABLED=0 go run ./examples/showcase/wgpu`), which has it alone,
 without cgo and without Ebitengine (`make deps-check`). `-wgpu-lib` names wgpu-native, by default
-`UITOOLKIT_WGPU_LIB`, then the platform's name. Its packages:
+`UITOOLKIT_WGPU_LIB`, then the pinned release, downloaded once into the user's data directory. Its packages:
 
 - **`internal/shell`** is what the two programs share and imports no renderer: the type of a row of
   the `renderers` table (`Renderer`: a name and how to open a `Backend` of device, input, a
@@ -1361,8 +1402,56 @@ without cgo and without Ebitengine (`make deps-check`). `-wgpu-lib` names wgpu-n
   a change of theme or contrast then shows the new theme without the edit. Parsing is
   `theming.ParseTheme`, which has its fuzz target. Trailing data and `null` are errors, and an
   edit keeps the corner choice.
-- **Renderers.** Each program holds its `renderers` table. Without the tag, the row `wgpu` of
-  `examples/showcase` says it is not built.
+- **Frame diff (`shell/framediff.go`).** The host is drawn at every tick, and `host.Draw` returns false
+  when the frame equals the last one it reported as new, so the renderer keeps what it has and the
+  frame rate (`render.Graphics.FPS`: frames the host drew, not presents or refreshes) falls when the
+  screen is still. `diffCanvas` forwards every call to the real canvas and notes it as a comparable `op`
+  (clip, box, numbers, colors, face, text, image stamp, a copy of the path's segments); the frame is the
+  slice of ops and the size of the canvas, compared op by op with no hash, as a collision would leave the
+  screen out of date. `stampedDevice` (wrapped around the renderer's device in `session.runWindow`)
+  numbers each image and gives each offscreen a generation that grows with every call that draws on it
+  or clears it; an image no wrapper made gets a stamp no other has, so such a frame is always new.
+  Comparing the `view.Dump` was rejected: it does not show hover, the caret phase, custom drawing,
+  resolved colors or offscreen content. Access pattern: append in call order, one compare in the same
+  order; revisit if the compare shows in a profile or a frame passes 100000 ops. The shots clear their
+  screen each tick and call `forget`. The F3 overlay samples the frame time once a second (a number
+  that changed at every frame would make every frame new) and shows the rate of the last system report.
+  The wgpu window still acquires and presents at every refresh; with the frame not new it composites
+  the kept UI layer, so only the UI pass is saved. Ebitengine counts the same through
+  `(*ebitenrender.Window).ReadGraphics` (the package function keeps `ebiten.ActualFPS`).
+- **Idle turns (`shell.host` as a `render.Scheduler`).** `NextFrame` says "now" while the input last
+  changed or a frame was last new less than `settleFor` (2s) ago, so a delay that counts ticks (the
+  tooltip's) still runs on every tick, and `lastUpdate + idleEvery` (100ms) after that: an idle
+  window runs Update and Layout ten times a second instead of sixty, and draws nothing new. Input, a
+  resize and a wake run a turn at once whatever it says. A change that comes by itself (caret blink,
+  toast expiry, a finished read) shows up to 100ms late. Measured on lavapipe under Xvfb, the idle
+  showcase went from 499 to 45 CPU ticks in 5s (one core to 9%). Ebitengine honors `Scheduler` by its mode: while the host wants the next tick it runs
+  at the refresh rate (`FPSModeVsyncOn`); when it wants its next turn later, or never, `game.pace` puts it
+  in `FPSModeVsyncOffMinimum` (deprecated in Ebitengine, which runs a frame only for an input or a
+  `ScheduleFrame`), schedules a frame at the host's time with `time.AfterFunc`, and `Wake` schedules one at
+  once. A frame with no tick or resize before it draws nothing, and `WantsDraw` false skips the draw of a
+  tick. Idle CPU on lavapipe under Xvfb: 1958 ticks in 5s without it, 4 with it. The wgpu window skips
+  the acquire and the present when `WantsDraw` is false (5 ticks). The exact alternative, `Ctx.RequestFrame(at)` from each timed widget, was
+  not chosen (user, 2026-12-02).
+- **Renderers.** Each program holds its `renderers` table. `examples/showcase` always has both
+  rows. `Renderer.Missing` (a reason, and no `Open`) stays for a program that lacks a row; the
+  System page shows it under a chip that does nothing.
+- **System page and switching renderers.** The last section, `system`, holds a "Drawn by" row of
+  chips (one per renderer row) and the report of `desktop/systeminfo` (Rendering with a GPU row
+  when the renderer names its adapter, Display, System) plus a Desktop section (key repeat delay and
+  interval, display scale). `sections.Host` is what the program tells the page (`SetHost`): the
+  choices, the active one, `ReadSystem` and `OnSwitch`; `Update` reads the report at most once a
+  second (`systemRefresh`) and only while the page shows. `shell.session` owns the windows: a click
+  on a chip stores the row and closes the window; after `Run` returns the next backend is opened
+  (never two windows) over the same `Showcase`, so theme, scale and typed text stay. Ebitengine
+  runs one game per process (`RunsOncePerProcess`): wgpu to Ebitengine works in process while
+  Ebitengine has not run; once it has, its chip says "restarts the showcase" and choosing it
+  starts the program again (`os.Executable` with the arguments but `-renderer` replaced, so
+  `-wgpu-lib` stays; stdio inherited; the old process waits and exits with its status), and what
+  the showcase held is lost. If opening the next renderer fails (no library), the program ends with
+  that error. Key repeat is read once in a goroutine from the start (it can take seconds; the page
+  says "reading"). The shots give the page a fixed `Host`, so its golden is the same on every
+  machine. macOS: the switch is enabled and has not been run there.
 - **Pinned output.** `sections/testdata/dump` holds a `view.Dump` per section and
   `testdata/golden` the screenshots (`go test ./examples/showcase/... -update` rewrites both; look at
   every changed PNG). Goldens are every section in each of its poses in the dark theme, theming in
@@ -1372,7 +1461,8 @@ without cgo and without Ebitengine (`make deps-check`). `-wgpu-lib` names wgpu-n
 - **The goldens on wgpu.** The goldens are Ebitengine's alone: the tests of `examples/showcase/wgpu`
   hold the wgpu renderer to them and cannot rewrite them. They draw each shot on an offscreen of a
   window that is never shown (it needs a display; `TestMain` serves the main thread, as macOS
-  asks). The table of `wgpubackend` has a limit for every shot, whose measurement and causes its doc
+  asks). The table of `wgpubackend` has a limit for every shot (the `system` one measured on
+  lavapipe alone, not yet approved), whose measurement and causes its doc
   comment records (`TestEveryShotHasAWgpuTolerance`; the limits change only with the user's
   approval). The limits count pixels anywhere, so
   `TestShowcaseDiffersOnlyOnRoundedPathAndTextOps` also holds where a pixel beyond the noise floor
@@ -1403,7 +1493,7 @@ the last frame to `-out`. One `Device` shows both targets in the one picture: th
 texture of the program (`TextureTarget`), which a pass of the program samples over the left half of
 the view, and `ViewTarget{Viewport: rightHalf}` lays the kept UI over the right half (`End(false)`).
 `uiInput` is the pointer translation a viewport asks for. `-frames` is how many, `-lib` the library (by default
-`UITOOLKIT_WGPU_LIB`, then the platform's name). Its `program` is a `render.Host` that draws the
+`UITOOLKIT_WGPU_LIB`, then `wgpurender.ResolveLibrary`: the installed or downloaded release). Its `program` is a `render.Host` that draws the
 first frame and every tenth one. Pixel tests check it, not a golden, which the reference renderer
 could not draw; `make wgpu-test` runs them with the library, and the race run of `./examples/...`
 skips them.
@@ -1412,7 +1502,7 @@ skips them.
 
 The smallest `render.Host` in `renderer/wgpu/window`: a focused text field, a button and its click
 count, built with `CGO_ENABLED=0` and without Ebitengine (`make deps-check`). `-wgpu-lib` is the
-library (by default `UITOOLKIT_WGPU_LIB`, then the platform's name). Held keys repeat with the
+library (by default `UITOOLKIT_WGPU_LIB`, then the installed or downloaded release). Held keys repeat with the
 timing of `desktop/keyrepeat`. It draws no icons: their masks are offscreens of `core.Ctx`, which it
 cannot release before the window releases the device. Closing the window ends `Run`.
 

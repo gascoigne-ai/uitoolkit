@@ -48,8 +48,8 @@ func (fake *fakeWindow) presented() {
 	}
 }
 
-func (fake *fakeWindow) poll(wait time.Duration, into []event) []event {
-	fake.waits = append(fake.waits, wait)
+func (fake *fakeWindow) poll(deadline time.Time, into []event) []event {
+	fake.waits = append(fake.waits, max(deadline.Sub(fake.clock), 0))
 	if fake.turns > 0 {
 		fake.clock = fake.clock.Add(tickPeriod)
 	}
@@ -72,6 +72,8 @@ func (fake *fakeWindow) poll(wait time.Duration, into []event) []event {
 	return append(into, phaseEvent{kind: eventCloseRequested})
 }
 
+func (fake *fakeWindow) wake() {}
+
 func (fake *fakeWindow) onLiveResize(redraw func([]event)) { fake.live = redraw }
 
 func (fake *fakeWindow) show()                          { fake.shown = true }
@@ -85,7 +87,12 @@ type fakeSurface struct {
 	// configureErr and presentErr, when set, fail those calls.
 	configureErr, acquireErr, presentErr error
 	log                                  *[]string
+	// adapter and version are what describe tells.
+	adapter Adapter
+	version string
 }
+
+func (fake *fakeSurface) describe() (Adapter, string) { return fake.adapter, fake.version }
 
 func (fake *fakeSurface) configure(pixels image.Point) error {
 	*fake.log = append(*fake.log, fmt.Sprintf("configure %dx%d", pixels.X, pixels.Y))

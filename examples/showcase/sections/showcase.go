@@ -55,6 +55,10 @@ type Showcase struct {
 	themeChanged bool // lastGood is not on the context yet
 
 	widgets widgets
+	// host is what the program says to the System page, and system the report
+	// it read last.
+	host   Host
+	system systemCache
 	// dialog is which dialog is open; there is at most one. The open popup
 	// menu is the context's (core.Ctx.Menu).
 	dialog dialogKind
@@ -62,6 +66,8 @@ type Showcase struct {
 	now        func() time.Time
 	frameStart time.Time
 	frameTime  time.Duration
+	// frameSampled is when frameTime was last taken.
+	frameSampled time.Time
 	// stats are the draw counts of the last frame, for the overlay.
 	stats core.DrawStats
 }

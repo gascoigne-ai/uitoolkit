@@ -9,6 +9,7 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/render"
 	"github.com/gascoigne-ai/uitoolkit/renderer/wgpu/internal/webgpu"
@@ -162,4 +163,10 @@ func liveScene(screen render.Canvas) {
 	screen.StrokeLine(5, 230, 200, 150.5, 2.5, white)
 	// The bottom right corner, which shows the size is right.
 	screen.FillRect(box(300, 220, 20, 20), white)
+}
+
+// pollFor polls a live platform, which reads the real clock, for at most wait;
+// none does not wait.
+func pollFor(system platform, wait time.Duration, into []event) []event {
+	return system.poll(time.Now().Add(wait), into)
 }

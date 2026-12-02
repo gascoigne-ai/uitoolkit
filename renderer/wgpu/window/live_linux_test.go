@@ -443,7 +443,7 @@ func TestWindowPresentsWhatAnOffscreenDraws(t *testing.T) {
 func (window liveWindow) wait(what string, done func([]event) bool) {
 	window.t.Helper()
 	for range liveTicks {
-		if done(window.platform.poll(tickPeriod, nil)) {
+		if done(pollFor(window.platform, tickPeriod, nil)) {
 			return
 		}
 	}

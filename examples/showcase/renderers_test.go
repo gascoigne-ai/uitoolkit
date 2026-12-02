@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/gascoigne-ai/uitoolkit/examples/showcase/internal/shell"
 	"slices"
 	"strings"
 	"testing"
@@ -11,7 +12,7 @@ func TestRendererTable(t *testing.T) {
 		name, renderer, wantError string
 	}{
 		{"ebiten opens", "ebiten", ""},
-		{"unknown name lists the names in order", "metal", `unknown renderer "metal": the renderers are ebiten, wgpu`},
+		{"unknown name lists the names in order", "metal", `unknown renderer "metal": the renderers are wgpu, ebiten`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -36,5 +37,19 @@ func TestRendererTable(t *testing.T) {
 	}
 	if unique := slices.Compact(slices.Sorted(slices.Values(names))); len(unique) != len(names) || len(names) == 0 {
 		t.Errorf("renderer names = %v, want unique and not empty", names)
+	}
+}
+
+// Ebitengine runs one game for the life of the process, and the System page
+// restarts the program to go back to it.
+func TestEbitenRunsOncePerProcessAndTheOtherRowsDoNot(t *testing.T) {
+	for _, row := range renderers {
+		want := shell.RunsMany
+		if row.Name == "ebiten" {
+			want = shell.RunsOncePerProcess
+		}
+		if row.Runs != want {
+			t.Errorf("%s runs %v, want %v", row.Name, row.Runs, want)
+		}
 	}
 }

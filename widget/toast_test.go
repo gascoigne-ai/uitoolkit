@@ -90,3 +90,26 @@ func TestNoToastsNoView(t *testing.T) {
 		t.Fatal("an empty stack draws nothing")
 	}
 }
+
+func TestToastStackNextExpiry(t *testing.T) {
+	feel := core.Feel{}
+	var empty, errorsOnly, mixed ToastStack
+	errorsOnly.Show("failed", ToastError, toastStart, feel)
+	mixed.Show("later", ToastInfo, toastStart.Add(time.Second), feel)
+	mixed.Show("sooner", ToastInfo, toastStart, feel)
+	mixed.Show("failed", ToastError, toastStart, feel)
+	cases := []struct {
+		name  string
+		stack ToastStack
+		want  time.Time
+	}{
+		{"none", empty, time.Time{}},
+		{"an error stays, so it expires never", errorsOnly, time.Time{}},
+		{"the earliest of the info toasts", mixed, toastStart.Add(3 * time.Second)},
+	}
+	for _, testCase := range cases {
+		if got := testCase.stack.NextExpiry(); !got.Equal(testCase.want) {
+			t.Errorf("%s: NextExpiry = %v, want %v", testCase.name, got, testCase.want)
+		}
+	}
+}

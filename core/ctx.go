@@ -272,6 +272,18 @@ func (c *Ctx) CaretVisible() bool {
 	return (c.now().Sub(c.CaretSince)/c.Feel().CaretHalfPeriod)%2 == 0
 }
 
+// NextCaretFlip is when the blinking caret next changes between shown and
+// hidden, for a host that draws only when something changes. It is the zero
+// time when no flip is due: the caret is steady, no widget holds the focus, or
+// the blink has not started (see CaretVisible, whose phases it follows).
+func (c *Ctx) NextCaretFlip() time.Time {
+	if c.Caret.Steady || c.FocusOwner == nil || c.CaretSince.IsZero() {
+		return time.Time{}
+	}
+	half := c.Feel().CaretHalfPeriod
+	return c.CaretSince.Add((c.now().Sub(c.CaretSince)/half + 1) * half)
+}
+
 // SetScale resizes the faces when the device scale factor changes, for
 // example when the window moves to another monitor. The fonts are loaded
 // already, so the error is always nil.

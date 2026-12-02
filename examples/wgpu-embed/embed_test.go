@@ -38,7 +38,8 @@ func sandbox(root string) error {
 			return err
 		}
 	}
-	return nil
+	// Offline: a missing wgpu-native is not downloaded.
+	return os.Setenv("UITOOLKIT_WGPU_NO_DOWNLOAD", "1")
 }
 
 func TestMain(suite *testing.M) {
@@ -242,5 +243,13 @@ func TestRunWritesTheLastFrameOnlyWhereTold(t *testing.T) {
 	picture, err := png.Decode(file)
 	if err != nil || picture.Bounds() != image.Rect(0, 0, viewWidth, viewHeight) {
 		t.Fatalf("the PNG: %v, %v", picture, err)
+	}
+}
+
+// The tests run offline: a missing wgpu-native skips or fails them, and is
+// never downloaded.
+func TestTestsRunWithDownloadsOff(t *testing.T) {
+	if got := os.Getenv("UITOOLKIT_WGPU_NO_DOWNLOAD"); got != "1" {
+		t.Errorf("UITOOLKIT_WGPU_NO_DOWNLOAD = %q, want 1", got)
 	}
 }

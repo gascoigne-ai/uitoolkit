@@ -37,7 +37,7 @@ func openCocoa(asked settings) (*Window, error) {
 		return nil, err
 	}
 	width, height, scale := conn.Size()
-	system := &cocoaPlatform{conn: conn}
+	system := &cocoaPlatform{conn: conn, woken: make(chan struct{}, 1)}
 	// What the size of the window means, as for one it reports later.
 	size := system.translator.translate(nil, cocoa.Resize{Width: width, Height: height, Scale: scale})[0].(resizeEvent)
 	pixels := size.pixels
@@ -63,6 +63,8 @@ type cocoaPlatform struct {
 	translator cocoaTranslator
 	// arrived is the scratch the events are read into.
 	arrived []cocoa.Event
+	// woken holds a wake that no poll has taken.
+	woken chan struct{}
 }
 
 func (system *cocoaPlatform) translate(into []event, happened []cocoa.Event) []event {
@@ -75,7 +77,14 @@ func (system *cocoaPlatform) translate(into []event, happened []cocoa.Event) []e
 // poll implements platform. Each poll ends the autorelease pool of the one
 // before and starts the next, so what a turn of the loop leaves to a pool, as
 // the drawables of the layer, goes with the turn.
-func (system *cocoaPlatform) poll(wait time.Duration, into []event) []event {
+func (system *cocoaPlatform) poll(deadline time.Time, into []event) []event {
+	// AppKit waits for events for at most idleSlice, so a wake is taken within it.
+	wait := napTime(deadline, time.Now())
+	select {
+	case <-system.woken:
+		wait = 0
+	default:
+	}
 	system.arrived = system.conn.Events(wait, system.arrived[:0])
 	return system.translate(into, system.arrived)
 }
@@ -92,6 +101,8 @@ func (system *cocoaPlatform) onLiveResize(redraw func([]event)) {
 
 // presented implements presentWatcher.
 func (system *cocoaPlatform) presented() { system.conn.FramePresented() }
+
+func (system *cocoaPlatform) wake() { signal(system.woken) }
 
 func (system *cocoaPlatform) show() { system.conn.Show() }
 

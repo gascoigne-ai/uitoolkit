@@ -26,6 +26,10 @@ func TestMain(suite *testing.M) {
 			log.Fatal(err)
 		}
 	}
+	// Offline: a missing wgpu-native is not downloaded.
+	if err := os.Setenv("UITOOLKIT_WGPU_NO_DOWNLOAD", "1"); err != nil {
+		log.Fatal(err)
+	}
 	code := suite.Run()
 	// os.Exit skips deferred calls, so the sandbox is removed here.
 	if err := os.RemoveAll(root); err != nil {
@@ -147,5 +151,13 @@ func TestDrawAlwaysReportsANewFrame(t *testing.T) {
 		if !shown.Draw(rendertest.NewCanvas(shown.width, shown.height)) {
 			t.Fatal("Draw says it did not draw")
 		}
+	}
+}
+
+// The tests run offline: a missing wgpu-native skips or fails them, and is
+// never downloaded.
+func TestTestsRunWithDownloadsOff(t *testing.T) {
+	if got := os.Getenv("UITOOLKIT_WGPU_NO_DOWNLOAD"); got != "1" {
+		t.Errorf("UITOOLKIT_WGPU_NO_DOWNLOAD = %q, want 1", got)
 	}
 }

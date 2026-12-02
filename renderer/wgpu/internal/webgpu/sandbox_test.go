@@ -13,3 +13,10 @@ func TestTestsRunWithSandboxedUserDirectories(t *testing.T) {
 		}
 	}
 }
+
+// The tests run offline: nothing under them downloads wgpu-native.
+func TestTestsRunWithDownloadsOff(t *testing.T) {
+	if got := os.Getenv("UITOOLKIT_WGPU_NO_DOWNLOAD"); got != "1" {
+		t.Errorf("UITOOLKIT_WGPU_NO_DOWNLOAD = %q, want 1", got)
+	}
+}

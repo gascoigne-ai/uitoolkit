@@ -25,7 +25,7 @@ const (
 func shownMenus(window liveWindow) cocoatest.Menus {
 	window.platform.show()
 	for range 10 {
-		window.platform.poll(tickPeriod, nil)
+		pollFor(window.platform, tickPeriod, nil)
 	}
 	return cocoatest.ReadMenus()
 }

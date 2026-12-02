@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
+	"github.com/gascoigne-ai/uitoolkit/desktop/systeminfo"
 	"github.com/gascoigne-ai/uitoolkit/examples/showcase/sections"
 	"github.com/gascoigne-ai/uitoolkit/render"
 )
@@ -55,6 +56,26 @@ func Shots() []Shot {
 	)
 }
 
+// shotHost is what the System page is told in a shot: two renderers and a
+// report with fixed values, so that the golden is the same on every machine.
+var shotHost = sections.Host{
+	Renderers: []sections.RendererChoice{{Name: "ebiten"}, {Name: "wgpu"}},
+	ReadSystem: func() systeminfo.Report {
+		return systeminfo.Report{Sections: []systeminfo.Section{
+			{Title: "Rendering", Rows: []systeminfo.Row{
+				{Label: "Renderer", Value: "Ebitengine v2.10.5"}, {Label: "Graphics library", Value: "OpenGL"},
+				{Label: "Vsync", Value: "on"}, {Label: "GPU", Value: "unknown"},
+			}},
+			{Title: "System", Rows: []systeminfo.Row{{Label: "OS", Value: "linux/amd64"}, {Label: "CPUs", Value: "8"}}},
+			{Title: "Desktop", Rows: []systeminfo.Row{
+				{Label: "Key repeat delay", Value: "500ms"}, {Label: "Key repeat interval", Value: "30ms"},
+				{Label: "Display scale", Value: "1.00"},
+			}},
+		}}
+	},
+	OnSwitch: func(int) {},
+}
+
 type memoryClipboard struct{ text string }
 
 func (c *memoryClipboard) Read() (string, error)   { return c.text, nil }
@@ -70,6 +91,7 @@ func (taken Shot) Render(opened Backend) (*image.RGBA, error) {
 	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	clock := func() time.Time { return at }
 	showcase := sections.New(clock)
+	showcase.SetHost(shotHost)
 	showcase.SetThemeID(taken.Theme)
 	showcase.SetContrast(taken.Contrast)
 	ctx, err := core.NewCtx(showcase.Theme(), opened.Device)
@@ -91,6 +113,8 @@ func (taken Shot) Render(opened Backend) (*image.RGBA, error) {
 			return err
 		}
 		screen.Clear()
+		// The screen is blank again, so what was drawn last is not on it.
+		window.diff.forget()
 		if !window.Draw(screen) {
 			return errors.New("the host drew nothing")
 		}

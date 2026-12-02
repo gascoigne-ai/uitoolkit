@@ -106,6 +106,10 @@ func TestMain(suite *testing.M) {
 			log.Fatal(err)
 		}
 	}
+	// Offline: a missing wgpu-native is not downloaded.
+	if err := os.Setenv("UITOOLKIT_WGPU_NO_DOWNLOAD", "1"); err != nil {
+		log.Fatal(err)
+	}
 	held, refused := openServer()
 	code := suite.Run()
 	if refused == nil {

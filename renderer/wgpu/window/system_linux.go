@@ -42,6 +42,7 @@ func openSystem(asked settings) (*Window, error) {
 	system := &x11Platform{
 		conn:       conn,
 		translator: x11Translator{deleteWindow: deleteWindow, protocols: protocols, scale: scale},
+		woken:      make(chan struct{}, 1),
 	}
 	made := newWindow(system, surface, pixels, scale, time.Now)
 	made.config = asked.config
@@ -55,18 +56,21 @@ type x11Platform struct {
 	translator x11Translator
 	// arrived is the scratch the events are read into.
 	arrived []x11.Event
+	// woken holds a wake that no poll has taken.
+	woken chan struct{}
 }
 
-// poll implements platform. With nothing to report it sleeps for wait, which is
-// at most a tick, so what arrives meanwhile is no later than the tick that
-// takes it in.
+// poll implements platform. With nothing to report it sleeps until deadline, for
+// at most idleSlice at a time, or until a wake: the connection is read again
+// after each slice, so what arrives meanwhile is taken within one. A poll may
+// then return with nothing.
 //
 // The pointer is asked for each time rather than taken from motion events, as
 // Ebitengine does: it is then known outside the window too.
-func (system *x11Platform) poll(wait time.Duration, into []event) []event {
+func (system *x11Platform) poll(deadline time.Time, into []event) []event {
 	system.arrived = system.conn.Events(system.arrived[:0])
-	if len(system.arrived) == 0 && wait > 0 {
-		time.Sleep(wait)
+	if wait := napTime(deadline, time.Now()); len(system.arrived) == 0 && wait > 0 {
+		nap(system.woken, wait)
 		system.arrived = system.conn.Events(system.arrived)
 	}
 	for _, happened := range system.arrived {
@@ -77,6 +81,8 @@ func (system *x11Platform) poll(wait time.Duration, into []event) []event {
 	}
 	return into
 }
+
+func (system *x11Platform) wake() { signal(system.woken) }
 
 func (system *x11Platform) show() { system.conn.Show() }
 

@@ -45,15 +45,27 @@ func (window *Window) Run(host render.Host) error {
 		defer system.onLiveResize(nil)
 	}
 	window.platform.show()
-	var wait time.Duration
+	scheduler, _ := host.(render.Scheduler)
+	if scheduler != nil {
+		scheduler.SetWaker(window)
+	}
+	window.scheduler, window.mustDraw = scheduler, true
+	defer func() { window.scheduler = nil }()
+	window.waking.Store(true)
+	defer window.waking.Store(false)
+	window.owed, window.asked = true, time.Time{}
+	deadline := window.now()
 	for {
-		window.takeIn(wait)
+		window.takeIn(deadline)
 		if window.phase == phaseClosed {
 			return nil
 		}
 		presented := false
-		if window.phase != phaseFailed {
+		if window.phase != phaseFailed && window.turnDue(scheduler != nil) {
 			presented = window.turn(host)
+			if scheduler != nil {
+				window.asked = scheduler.NextFrame()
+			}
 		}
 		if window.phase == phaseFailed {
 			return fmt.Errorf("wgpu window: %w", window.failure)
@@ -62,11 +74,34 @@ func (window *Window) Run(host render.Host) error {
 		if window.phase == phaseClosed {
 			return nil
 		}
-		wait = 0
-		if !presented {
-			wait = window.pacer.wait(window.now())
-		}
+		deadline = nextTurn(window.now(), window.owed, window.inputs.held(), window.asked, scheduler != nil, presented, window.pacer.next)
 	}
+}
+
+// Wake implements render.Waker: the loop of the window runs a turn, though no
+// event came. Calls made before the loop takes the wake coalesce into one wake
+// of the window system. After Run has returned it does nothing.
+func (window *Window) Wake() {
+	if !window.waking.Load() || window.woken.Swap(true) {
+		return
+	}
+	window.platform.wake()
+}
+
+// turnDue reports whether a turn runs now. A host that is no Scheduler has one at
+// every poll, which returns at the tick. For one that is, a turn waits for the
+// tick, so that ticks are the pace, and runs when something is owed, a key or a
+// button is held, or the host's time has come.
+func (window *Window) turnDue(scheduler bool) bool {
+	if !scheduler {
+		return true
+	}
+	now := window.now()
+	if !window.pacer.next.IsZero() && now.Before(window.pacer.next) {
+		return false
+	}
+	askedDue := !window.asked.IsZero() && !now.Before(window.asked)
+	return window.owed || window.inputs.held() || askedDue
 }
 
 // stopRunning ends a Run, and releases the window when Close was called in it.
@@ -78,9 +113,12 @@ func (window *Window) stopRunning() {
 	}
 }
 
-// takeIn polls the window system, waiting at most wait for it.
-func (window *Window) takeIn(wait time.Duration) {
-	window.events = window.platform.poll(wait, window.events[:0])
+// takeIn polls the window system, waiting until deadline for it.
+func (window *Window) takeIn(deadline time.Time) {
+	window.events = window.platform.poll(deadline, window.events[:0])
+	if window.woken.Swap(false) {
+		window.owed = true
+	}
 	window.apply(window.events)
 }
 
@@ -91,12 +129,16 @@ func (window *Window) apply(events []event) {
 		switch happened := happened.(type) {
 		case phaseEvent:
 			window.phase = transitions[window.phase][happened.kind]
+			window.owed, window.mustDraw = true, true
 		case failureEvent:
 			window.fail(happened.err)
 		case resizeEvent:
 			window.pixels, window.scale = happened.pixels, happened.scale
+			window.owed, window.mustDraw = true, true
 		default:
-			window.inputs.apply(happened, now)
+			if window.inputs.apply(happened, now) {
+				window.owed = true
+			}
 		}
 	}
 }
@@ -146,11 +188,20 @@ func (window *Window) turn(host render.Host) bool {
 		}
 	}
 	if window.phase != phaseShown {
+		// Nothing to draw: the frame is owed again when the window is shown.
+		window.owed = false
+		return false
+	}
+	if window.scheduler != nil && !window.mustDraw && window.configured == window.pixels && !window.scheduler.WantsDraw() {
+		window.owed = false
 		return false
 	}
 	presented, err := window.frame(host)
 	if err != nil {
 		window.fail(err)
+	}
+	if presented {
+		window.owed, window.mustDraw = false, false
 	}
 	if watcher, ok := window.platform.(presentWatcher); ok && presented && err == nil {
 		watcher.presented()
@@ -180,8 +231,18 @@ func (window *Window) frame(host render.Host) (bool, error) {
 	case webgpu.SurfaceReconfigureThenSkip:
 		return false, window.configure()
 	case webgpu.SurfaceDraw, webgpu.SurfaceDrawThenReconfigure:
-		if err := window.presenter.present(host.Draw); err != nil {
+		drew := false
+		draw := func(screen render.Canvas) bool {
+			drew = host.Draw(screen)
+			return drew
+		}
+		if err := window.presenter.present(draw); err != nil {
 			return false, fmt.Errorf("present: %w", err)
+		}
+		// The surface is presented at every refresh; only a frame the host drew
+		// is one the user sees change, which is what the rate counts.
+		if drew {
+			window.countFrame()
 		}
 		if action == webgpu.SurfaceDrawThenReconfigure {
 			return true, window.configure()
@@ -189,6 +250,26 @@ func (window *Window) frame(host render.Host) (bool, error) {
 		return true, nil
 	}
 	return false, fmt.Errorf("acquire: surface action %d", action)
+}
+
+// framesWindow is how long frames the host drew are counted before the rate is
+// renewed.
+const framesWindow = time.Second
+
+// countFrame notes a frame the host drew at the window's clock.
+func (window *Window) countFrame() {
+	now := window.now()
+	window.framesLast = now
+	if window.framesStart.IsZero() {
+		window.framesStart = now
+	}
+	window.framesCount++
+	elapsed := now.Sub(window.framesStart)
+	if elapsed < framesWindow {
+		return
+	}
+	window.framesPerSecond = float64(window.framesCount) / elapsed.Seconds()
+	window.framesStart, window.framesCount = now, 0
 }
 
 func (window *Window) configure() error {

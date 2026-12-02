@@ -5,7 +5,9 @@
 // its UI, and each frame Begin and End put the toolkit's UI over a view of the
 // program's, or in a rectangle of it (ViewTarget), or into a texture of its own
 // (TextureTarget), through the program's command encoder (embed.go;
-// examples/wgpu-embed). It
+// examples/wgpu-embed). A host that loads the library itself gets the path of
+// the pinned release from ResolveLibrary, which downloads it into the user's
+// data directory the first time (UITOOLKIT_WGPU_NO_DOWNLOAD=1 turns that off). It
 // draws all of render.Canvas, on offscreens and on that UI: fills, gradients, rounded shapes,
 // borders, lines, paths, images, masks, text, offscreens and clips. The
 // pictures of the Ebitengine renderer are the contract of render/rendertest, so

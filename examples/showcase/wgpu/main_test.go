@@ -45,6 +45,8 @@ func sandbox(root string) error {
 		path := filepath.Join(root, dir)
 		failed = append(failed, os.MkdirAll(path, 0o700), os.Setenv(name, path))
 	}
+	// Offline: a missing wgpu-native is not downloaded.
+	failed = append(failed, os.Setenv("UITOOLKIT_WGPU_NO_DOWNLOAD", "1"))
 	return errors.Join(failed...)
 }
 
@@ -98,4 +100,12 @@ func openedHidden(t *testing.T) shell.Backend {
 	}
 	t.Cleanup(func() { onMain(opened.Window.Close) })
 	return opened
+}
+
+// The tests run offline: a missing wgpu-native skips or fails them, and is
+// never downloaded.
+func TestTestsRunWithDownloadsOff(t *testing.T) {
+	if got := os.Getenv("UITOOLKIT_WGPU_NO_DOWNLOAD"); got != "1" {
+		t.Errorf("UITOOLKIT_WGPU_NO_DOWNLOAD = %q, want 1", got)
+	}
 }

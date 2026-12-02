@@ -12,6 +12,6 @@ Packages: `core` (tokens, colors, geometry, input, drawing calls), `view` (eleme
 
 Run the showcase, every widget in one window: `go run ./examples/showcase` (`examples` is a module of its own; `go.work` joins the three modules for local work). Tests: `make check` (needs a display or `xvfb-run -a`).
 
-The same toolkit drawn by wgpu, without cgo (Linux on X11 or XWayland, macOS): `make wgpu-native`, then `CGO_ENABLED=0 go run ./examples/wgpu-window -wgpu-lib "$(ls "$PWD"/.cache/wgpu-native/*/*/lib/libwgpu_native.*)"`.
+The same toolkit drawn by wgpu, without cgo (Linux on X11 or XWayland, macOS): `CGO_ENABLED=0 go run ./examples/wgpu-window`. The first run downloads the pinned wgpu-native into your data directory and checks its sha256 (`UITOOLKIT_WGPU_NO_DOWNLOAD=1` turns that off; `-wgpu-lib` uses a library of your own; `make wgpu-native` fetches the pinned release into `.cache/` for the tests and the layout table).
 
 Licensed under Apache 2.0.
