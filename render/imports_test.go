@@ -14,7 +14,7 @@ func TestRenderImportsOnlyStandardLibrary(t *testing.T) {
 		allowed []string
 	}{
 		{"render", ".", nil},
-		{"rendertest", "rendertest", []string{"github.com/gascoigne-ai/uitoolkit/render"}},
+		{"rendertest", "../internal/rendertest", []string{"github.com/gascoigne-ai/uitoolkit/render"}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
