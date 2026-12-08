@@ -13,7 +13,7 @@ The repository holds four Go modules (Go 1.27.4 or newer):
 | `github.com/gascoigne-ai/uitoolkit/backend/wgpu` | the renderer on wgpu-native, without cgo (packages `wgpurender`, `wgpuwindow`) |
 | `github.com/gascoigne-ai/uitoolkit/examples` | the showcase: every widget in one window |
 
-The toolkit is tagged `v0.0.1`; the Ebitengine renderer is tagged `backend/ebiten/v0.0.1` and requires that toolkit tag. The wgpu renderer requires that toolkit tag but has no tag of its own yet, so `go get` takes it at a commit. The examples still require the placeholder version `v0.0.0-00010101000000-000000000000` and build only inside the workspace. To use the toolkit with Ebitengine:
+The toolkit is tagged `v0.0.1`; the Ebitengine renderer is tagged `backend/ebiten/v0.0.1` and requires that toolkit tag. The wgpu renderer is tagged `backend/wgpu/v0.0.1` and requires that toolkit tag too. The examples still require the placeholder version `v0.0.0-00010101000000-000000000000` and build only inside the workspace. To use the toolkit with Ebitengine:
 
 ```
 go get github.com/gascoigne-ai/uitoolkit@v0.0.1 github.com/gascoigne-ai/uitoolkit/backend/ebiten@v0.0.1
