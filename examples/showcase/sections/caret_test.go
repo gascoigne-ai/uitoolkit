@@ -13,35 +13,30 @@ import (
 )
 
 func TestCaretChoicesSetTheContext(t *testing.T) {
-	for index, form := range Forms {
-		t.Run(form.Label, func(t *testing.T) {
-			showcase, ctx, _ := newTestShowcase(t)
-			showcase.SetForm(index)
-			open(t, showcase, ctx, "text")
-			frame(t, showcase, ctx)
-			if showcase.Caret != (core.Caret{}) || ctx.Caret != (core.Caret{}) {
-				t.Fatalf("at the start: showcase %+v, context %+v, want the zero caret", showcase.Caret, ctx.Caret)
-			}
-			if !blinkChecked(t, showcase, ctx) {
-				t.Fatal("at the start: Blink is not checked")
-			}
-			steps := []struct {
-				click string
-				want  core.Caret
-			}{
-				{`"Underline"`, core.Caret{Shape: core.CaretUnderline}},
-				{`"Bar"`, core.Caret{Shape: core.CaretBar}},
-				{`"Blink"`, core.Caret{Shape: core.CaretBar, Steady: true}},
-				{`"Block"`, core.Caret{Shape: core.CaretBlock, Steady: true}},
-				{`"Blink"`, core.Caret{}},
-			}
-			for _, step := range steps {
-				clickOn(t, showcase, ctx, step.click)
-				if showcase.Caret != step.want || ctx.Caret != step.want {
-					t.Fatalf("after %s: showcase %+v, context %+v, want %+v", step.click, showcase.Caret, ctx.Caret, step.want)
-				}
-			}
-		})
+	showcase, ctx, _ := newTestShowcase(t)
+	open(t, showcase, ctx, "text")
+	frame(t, showcase, ctx)
+	if showcase.Caret != (core.Caret{}) || ctx.Caret != (core.Caret{}) {
+		t.Fatalf("at the start: showcase %+v, context %+v, want the zero caret", showcase.Caret, ctx.Caret)
+	}
+	if !blinkChecked(t, showcase, ctx) {
+		t.Fatal("at the start: Blink is not checked")
+	}
+	steps := []struct {
+		click string
+		want  core.Caret
+	}{
+		{`"Underline"`, core.Caret{Shape: core.CaretUnderline}},
+		{`"Bar"`, core.Caret{Shape: core.CaretBar}},
+		{`"Blink"`, core.Caret{Shape: core.CaretBar, Steady: true}},
+		{`"Block"`, core.Caret{Shape: core.CaretBlock, Steady: true}},
+		{`"Blink"`, core.Caret{}},
+	}
+	for _, step := range steps {
+		clickOn(t, showcase, ctx, step.click)
+		if showcase.Caret != step.want || ctx.Caret != step.want {
+			t.Fatalf("after %s: showcase %+v, context %+v, want %+v", step.click, showcase.Caret, ctx.Caret, step.want)
+		}
 	}
 }
 

@@ -15,21 +15,18 @@ import (
 // items each takes the height it measures, and a field measures none.
 func TestControlsHaveTheirHeight(t *testing.T) {
 	for _, section := range Sections {
-		for form := range Forms {
-			showcase, ctx, _ := newTestShowcase(t)
-			open(t, showcase, ctx, section.ID)
-			showcase.SetForm(form)
-			node := showcase.SectionView(ctx)
-			view.Layout(ctx, node, contentW, contentH)
-			walk(node, func(element *view.El) {
-				switch element.ControlName() {
-				case "button", "primary", "icon-button", "field":
-					if rect := element.Rect(); rect.H < ctx.Sizes.Compact || rect.W == 0 {
-						t.Errorf("%s (%s): a %s is %dx%d", section.ID, Forms[form].ID, element.ControlName(), rect.W, rect.H)
-					}
+		showcase, ctx, _ := newTestShowcase(t)
+		open(t, showcase, ctx, section.ID)
+		node := showcase.SectionView(ctx)
+		view.Layout(ctx, node, contentW, contentH)
+		walk(node, func(element *view.El) {
+			switch element.ControlName() {
+			case "button", "primary", "icon-button", "field":
+				if rect := element.Rect(); rect.H < ctx.Sizes.Compact || rect.W == 0 {
+					t.Errorf("%s: a %s is %dx%d", section.ID, element.ControlName(), rect.W, rect.H)
 				}
-			})
-		}
+			}
+		})
 	}
 }
 
@@ -79,17 +76,13 @@ func TestCodePoseShowsAFoldedBlock(t *testing.T) {
 	}
 }
 
-// Only the Go form keeps the elements the poses open the menu and rest the
-// pointer at, so a pose applied after drawing the markup form dereferenced
-// nil.
-func TestOverlayPosesDoNotPanicInEitherForm(t *testing.T) {
-	for form := range Forms {
-		for _, pose := range overlaysPoses {
-			showcase, ctx, _ := newTestShowcase(t)
-			open(t, showcase, ctx, "overlays")
-			showcase.SetForm(form)
-			frame(t, showcase, ctx)
-			pose.Apply(showcase, ctx)
-		}
+// The poses open the menu and rest the pointer at elements the drawn section
+// keeps; a pose applied after a frame must find them.
+func TestOverlayPosesDoNotPanic(t *testing.T) {
+	for _, pose := range overlaysPoses {
+		showcase, ctx, _ := newTestShowcase(t)
+		open(t, showcase, ctx, "overlays")
+		frame(t, showcase, ctx)
+		pose.Apply(showcase, ctx)
 	}
 }

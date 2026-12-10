@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
 )
@@ -100,22 +99,3 @@ func codeGo(s *Showcase, _ *core.Ctx) Node {
 		Code(&state.code, Grow(1), Bg(core.Sunken), When(state.wrapCode, Wrap())),
 	)
 }
-
-func codeMarkup(s *Showcase, ctx *core.Ctx) Node {
-	state := &s.widgets
-	return fill(ctx, codeTemplate, markup.Scope{
-		"code": &state.code, "count": s.codeCount(), "wrapCode": state.wrapCode, "flipWrap": flip(&state.wrapCode),
-	})
-}
-
-var codeTemplate = markup.Must("code.vml", codeSource)
-
-const codeSource = `
-<col grow="1">
-  <toolbar>
-    <text muted>{{count}}</text>
-    <spacer/>
-    <check-row on="{{wrapCode}}" on-click="flipWrap" align-items="center"><text>Wrap long lines</text></check-row>
-  </toolbar>
-  <code state="code" grow="1" bg="sunken" wrap="{{wrapCode}}"/>
-</col>`

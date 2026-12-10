@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
 )
@@ -20,8 +19,7 @@ const (
 // keyCombos are shown as key chips; the last ends in the plus key itself.
 var keyCombos = []string{"Ctrl+Shift+P", "Ctrl+,", "Ctrl++"}
 
-// keyRow is a Go node in both forms: markup has no element for
-// widget.KeyChips.
+// keyRow shows keyCombos as widget.KeyChips.
 func keyRow() Node {
 	return Row(HOf(core.CompactOf), GapOf(core.GutterOf),
 		For(keyCombos, func(_ int, combo string) Node { return KeyChips(combo) }),
@@ -101,42 +99,3 @@ func buttonsGo(s *Showcase, _ *core.Ctx) Node {
 		keyRow(),
 	)
 }
-
-func buttonsMarkup(s *Showcase, ctx *core.Ctx) Node {
-	return fill(ctx, buttonsTemplate, markup.Scope{
-		"page": &s.widgets.buttonsPage, "count": func() { s.widgets.clicks++ }, "clicked": s.clickedText(),
-		"sizes": s.sizeChoices(), "views": s.viewChoices(), "pills": pills,
-		"buttonW": buttonW, "chipW": chipW, "modeChipW": modeChipW, "chipHeading": chipHeading,
-		"keys": keyRow(),
-	})
-}
-
-var buttonsTemplate = markup.Must("buttons.vml", buttonsSource)
-
-const buttonsSource = `
-<scroll state="page" pad="{{gutter}}" gap="{{gutter}}">
-  <caption>Buttons</caption>
-  <row h="{{rowH}}" gap="{{looseGap}}">
-    <button w="{{buttonW}}" on-click="count">Button</button>
-    <primary-button w="{{buttonW}}" on-click="count">Primary</primary-button>
-    <link-button on-click="count">Link button</link-button>
-    <icon-button icon="plus" w="{{iconBtnW}}" tooltip="Add" on-click="count"/>
-    <icon-button icon="trash" w="{{iconBtnW}}" tooltip="Delete" on-click="count"/>
-  </row>
-  <text muted>{{clicked}}</text>
-  <caption>{{chipHeading}}</caption>
-  <row h="{{rowH}}" gap="{{tightGap}}">
-    <segment-chip for="entry in sizes" selected="{{entry.Selected}}" w="{{chipW}}" on-click="entry.Pick">{{entry.Label}}</segment-chip>
-  </row>
-  <row h="{{compactH}}" gap="{{tightGap}}">
-    <segment-icon-chip for="entry in views" icon="{{entry.Icon}}" selected="{{entry.Selected}}" w="{{modeChipW}}" tooltip="{{entry.Tip}}" on-click="entry.Pick"/>
-  </row>
-  <caption>Status pills</caption>
-  <row h="{{slimH}}" gap="{{looseGap}}">
-    <row for="entry in pills" pad-x="{{labelPad}}" bg="{{entry.Fill}}" control="pill">
-      <text small bold color="{{entry.Color}}">{{entry.Label}}</text>
-    </row>
-  </row>
-  <caption>Keyboard keys</caption>
-  <slot name="keys"/>
-</scroll>`

@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
 )
@@ -61,31 +60,3 @@ func typographyGo(s *Showcase, ctx *core.Ctx) Node {
 		),
 	)
 }
-
-func typographyMarkup(s *Showcase, ctx *core.Ctx) Node {
-	return fill(ctx, typographyTemplate, markup.Scope{
-		"page": &s.widgets.typographyPage, "labelW": faceLabelW, "sample": sample, "paragraph": proseNode(),
-		"lines": dpiLines(ctx), "posts": make([]int, postCount), "postH": postH, "postGap": ruleW,
-	})
-}
-
-var typographyTemplate = markup.Must("typography.vml", typographySource)
-
-const typographySource = `
-<scroll state="page" pad="{{gutter}}" gap="{{gutter}}">
-  <caption>Faces</caption>
-  <row gap="{{gutter}}" align-items="baseline"><text w="{{labelW}}" small muted>Interface</text><text>{{sample}}</text></row>
-  <row gap="{{gutter}}" align-items="baseline"><text w="{{labelW}}" small muted>Small</text><text small>{{sample}}</text></row>
-  <row gap="{{gutter}}" align-items="baseline"><text w="{{labelW}}" small muted>Mono</text><text mono>{{sample}}</text></row>
-  <row gap="{{gutter}}" align-items="baseline"><text w="{{labelW}}" small muted>Bold</text><text bold>{{sample}}</text></row>
-  <row gap="{{gutter}}" align-items="baseline"><text w="{{labelW}}" small muted>Small bold</text><text small bold>{{sample}}</text></row>
-  <caption>Wrapped text</caption>
-  <slot name="paragraph"/>
-  <caption>DPI</caption>
-  <text for="line in lines">{{line}}</text>
-  <hrule/>
-  <hrule/>
-  <row h="{{postH}}" gap="{{postGap}}">
-    <vrule for="post in posts" bg="text"/>
-  </row>
-</scroll>`

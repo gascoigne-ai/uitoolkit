@@ -48,22 +48,19 @@ func TestSectionsShowTheWidgets(t *testing.T) {
 		{"resizable", "layout", nil, []string{"resizableB w=240 h=80", `"240 × 80"`}},
 	}
 	for _, test := range tests {
-		for form := range Forms {
-			t.Run(test.name+"/"+Forms[form].ID, func(t *testing.T) {
-				showcase, ctx, _ := newTestShowcase(t)
-				open(t, showcase, ctx, test.section)
-				showcase.SetForm(form)
-				if test.open != nil {
-					test.open(showcase)
+		t.Run(test.name, func(t *testing.T) {
+			showcase, ctx, _ := newTestShowcase(t)
+			open(t, showcase, ctx, test.section)
+			if test.open != nil {
+				test.open(showcase)
+			}
+			dump := pageDump(showcase, ctx)
+			for _, needle := range test.needles {
+				if !strings.Contains(dump, needle) {
+					t.Errorf("no %s in:\n%s", needle, dump)
 				}
-				dump := pageDump(showcase, ctx)
-				for _, needle := range test.needles {
-					if !strings.Contains(dump, needle) {
-						t.Errorf("no %s in:\n%s", needle, dump)
-					}
-				}
-			})
-		}
+			}
+		})
 	}
 }
 
@@ -159,23 +156,20 @@ func TestSwitchingSectionsClosesEveryDialog(t *testing.T) {
 // (view.KeepOnOutsideClick); the close button of the title bar closes them.
 func TestOnlyTheTitleButtonClosesADialogByPointer(t *testing.T) {
 	for _, test := range dialogOpeners {
-		for form := range Forms {
-			t.Run(test.name+"/"+Forms[form].ID, func(t *testing.T) {
-				showcase, ctx, _ := newTestShowcase(t)
-				open(t, showcase, ctx, "overlays")
-				showcase.SetForm(form)
-				test.open(showcase)
-				frame(t, showcase, ctx)
-				click(t, showcase, ctx, 5, testH-5)
-				if showcase.dialog != test.kind {
-					t.Fatalf("a click outside left dialog %v, want %v", showcase.dialog, test.kind)
-				}
-				clickOn(t, showcase, ctx, "tip=Close (Esc)")
-				if showcase.dialog != noDialog {
-					t.Errorf("the close button left dialog %v", showcase.dialog)
-				}
-			})
-		}
+		t.Run(test.name, func(t *testing.T) {
+			showcase, ctx, _ := newTestShowcase(t)
+			open(t, showcase, ctx, "overlays")
+			test.open(showcase)
+			frame(t, showcase, ctx)
+			click(t, showcase, ctx, 5, testH-5)
+			if showcase.dialog != test.kind {
+				t.Fatalf("a click outside left dialog %v, want %v", showcase.dialog, test.kind)
+			}
+			clickOn(t, showcase, ctx, "tip=Close (Esc)")
+			if showcase.dialog != noDialog {
+				t.Errorf("the close button left dialog %v", showcase.dialog)
+			}
+		})
 	}
 }
 
@@ -259,23 +253,20 @@ func TestDraggingTheBoxEdgeResizesIt(t *testing.T) {
 		{"down to the minimum", -200, 160},
 	}
 	for _, test := range tests {
-		for form := range Forms {
-			t.Run(test.name+"/"+Forms[form].ID, func(t *testing.T) {
-				showcase, ctx, _ := newTestShowcase(t)
-				open(t, showcase, ctx, "layout")
-				showcase.SetForm(form)
-				frame(t, showcase, ctx)
-				edgeDrag(t, showcase, ctx, windowRect(t, showcase, ctx, "resizableB"), test.delta)
-				rect := windowRect(t, showcase, ctx, "resizableB")
-				if showcase.widgets.box.W != test.wantW || rect.W != test.wantW {
-					t.Fatalf("state %d, drawn %d, want %d", showcase.widgets.box.W, rect.W, test.wantW)
-				}
-				input(t, showcase, ctx, core.Input{X: rect.X + rect.W - 2, Y: rect.Y + rect.H/2, Click: true, Held: true, Clicks: 2})
-				if showcase.widgets.box.W != 0 || windowRect(t, showcase, ctx, "resizableB").W != boxW {
-					t.Errorf("a double click left width %d", showcase.widgets.box.W)
-				}
-			})
-		}
+		t.Run(test.name, func(t *testing.T) {
+			showcase, ctx, _ := newTestShowcase(t)
+			open(t, showcase, ctx, "layout")
+			frame(t, showcase, ctx)
+			edgeDrag(t, showcase, ctx, windowRect(t, showcase, ctx, "resizableB"), test.delta)
+			rect := windowRect(t, showcase, ctx, "resizableB")
+			if showcase.widgets.box.W != test.wantW || rect.W != test.wantW {
+				t.Fatalf("state %d, drawn %d, want %d", showcase.widgets.box.W, rect.W, test.wantW)
+			}
+			input(t, showcase, ctx, core.Input{X: rect.X + rect.W - 2, Y: rect.Y + rect.H/2, Click: true, Held: true, Clicks: 2})
+			if showcase.widgets.box.W != 0 || windowRect(t, showcase, ctx, "resizableB").W != boxW {
+				t.Errorf("a double click left width %d", showcase.widgets.box.W)
+			}
+		})
 	}
 }
 

@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	"github.com/gascoigne-ai/uitoolkit/render"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
@@ -25,8 +24,7 @@ const (
 	meterBars, meterFull = 10, 100
 )
 
-// Texts of the layout section. linesSample has line breaks, which only a
-// bound value keeps in a template: literal template text joins them.
+// Texts of the layout section.
 const (
 	stackHint   = "A stack layers its children"
 	stackPill   = "Floating"
@@ -69,9 +67,8 @@ func (s *Showcase) boxSize() (width, height int) {
 	return cmp.Or(s.widgets.box.W, boxW), cmp.Or(s.widgets.box.H, boxH)
 }
 
-// resizableBox is a Go node in both forms: markup has no element for
-// widget.Resizable. The parent must center it on both axes, since it grows by
-// twice the movement of the pointer.
+// resizableBox is a widget.Resizable. The parent must center it on both axes,
+// since it grows by twice the movement of the pointer.
 func (s *Showcase) resizableBox() Node {
 	width, height := s.boxSize()
 	return Resizable(&s.widgets.box, boxMinW, boxMinH, boxMaxW, boxMaxH,
@@ -119,45 +116,3 @@ func layoutGo(s *Showcase, ctx *core.Ctx) Node {
 		),
 	)
 }
-
-func layoutMarkup(s *Showcase, ctx *core.Ctx) Node {
-	return fill(ctx, layoutTemplate, markup.Scope{
-		"page": &s.widgets.layoutPage, "stackH": stackH, "stackHint": stackHint, "pill": stackPill,
-		"strip": &s.widgets.tagStrip, "tags": s.tagChoices(), "tagW": tagW,
-		"sample": linesSample, "meter": s.meter(), "panelH": boxPanelH, "resizable": s.resizableBox(),
-	})
-}
-
-var layoutTemplate = markup.Must("layout.vml", layoutSource)
-
-const layoutSource = `
-<scroll state="page" pad="{{gutter}}" gap="{{gutter}}">
-  <caption>Stack</caption>
-  <stack h="{{stackH}}" bg="sunken" control="table">
-    <text muted text-center>{{stackHint}}</text>
-    <row float-tr="{{nearGap}} {{nearGap}}" h="{{slimH}}" pad-x="{{labelPad}}" bg="info-soft" control="pill">
-      <text small bold color="info">{{pill}}</text>
-    </row>
-  </stack>
-  <caption>Horizontal scroll</caption>
-  <hscroll state="strip" h="{{rowH}}" gap="{{tightGap}}">
-    <segment-chip for="entry in tags" selected="{{entry.Selected}}" w="{{tagW}}" on-click="entry.Pick">{{entry.Label}}</segment-chip>
-  </hscroll>
-  <caption>Inset rules</caption>
-  <row h="{{rowH}}" gap="{{looseGap}}" align-items="center">
-    <text bold>Bold</text>
-    <vrule-inset inset="{{tightGap}}" h="{{rowH}}"/>
-    <text>Italic</text>
-    <vrule-inset inset="{{tightGap}}" h="{{rowH}}"/>
-    <text mono>Code</text>
-  </row>
-  <caption>Lines and a custom element</caption>
-  <row gap="{{gutter}}" align-items="start">
-    <lines color="muted">{{sample}}</lines>
-    <slot name="meter"/>
-  </row>
-  <caption>Resizable</caption>
-  <row h="{{panelH}}" bg="sunken" control="table" align-items="center" justify-content="center">
-    <slot name="resizable"/>
-  </row>
-</scroll>`

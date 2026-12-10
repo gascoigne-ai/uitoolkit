@@ -1,6 +1,6 @@
-// Command showcase shows every widget of the toolkit, built in Go and from
-// markup, with a choice of theme, contrast and scale. F3 shows the frame
-// time and the draw counts. The renderer is chosen at run time:
+// Command showcase shows every widget of the toolkit, with a choice of theme,
+// contrast and scale. F3 shows the frame time and the draw counts. The
+// renderer is chosen at run time:
 //
 //	go run ./examples/showcase                  (wgpu, the default)
 //	go run ./examples/showcase -renderer=ebiten

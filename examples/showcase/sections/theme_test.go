@@ -48,33 +48,27 @@ func TestLiveThemeEdit(t *testing.T) {
 }
 
 func TestLiveThemeEditShowsTheErrorUnderTheEditor(t *testing.T) {
-	for form := range []int{0, 1} {
-		showcase, ctx, _ := newTestShowcase(t)
-		open(t, showcase, ctx, "theming")
-		showcase.Form = form
-		showcase.ThemeJSON.Text = `{"colour": 1}`
-		showcase.ApplyThemeJSON()
-		dump := layoutDump(ctx, showcase.SectionView(ctx))
-		editor, message := strings.Index(dump, "areaB"), strings.Index(dump, `unknown field`)
-		if editor < 0 || message < editor {
-			t.Errorf("form %d: the error is not under the editor:\n%s", form, dump)
-		}
+	showcase, ctx, _ := newTestShowcase(t)
+	open(t, showcase, ctx, "theming")
+	showcase.ThemeJSON.Text = `{"colour": 1}`
+	showcase.ApplyThemeJSON()
+	dump := layoutDump(ctx, showcase.SectionView(ctx))
+	editor, message := strings.Index(dump, "areaB"), strings.Index(dump, `unknown field`)
+	if editor < 0 || message < editor {
+		t.Errorf("the error is not under the editor:\n%s", dump)
 	}
 }
 
-// Typing in the editor applies the edit, in both forms.
+// Typing in the editor applies the edit.
 func TestTypingInTheThemeEditorAppliesIt(t *testing.T) {
-	for form := range []int{0, 1} {
-		showcase, ctx, _ := newTestShowcase(t)
-		open(t, showcase, ctx, "theming")
-		showcase.Form = form
-		frame(t, showcase, ctx)
-		showcase.ThemeJSON.Focused, showcase.ThemeJSON.Cursor = true, len([]rune(showcase.ThemeJSON.Text))
-		ctx.In = core.Input{Typed: []rune("x")}
-		frame(t, showcase, ctx)
-		if showcase.ThemeErr == "" {
-			t.Errorf("form %d: a typed character that breaks the JSON set no error", form)
-		}
+	showcase, ctx, _ := newTestShowcase(t)
+	open(t, showcase, ctx, "theming")
+	frame(t, showcase, ctx)
+	showcase.ThemeJSON.Focused, showcase.ThemeJSON.Cursor = true, len([]rune(showcase.ThemeJSON.Text))
+	ctx.In = core.Input{Typed: []rune("x")}
+	frame(t, showcase, ctx)
+	if showcase.ThemeErr == "" {
+		t.Errorf("a typed character that breaks the JSON set no error")
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"image"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
 )
@@ -53,8 +52,7 @@ var overlaysPoses = []Pose{
 	}},
 }
 
-// openMenu opens the demo popup menu at posX, posY. Markup can show a menu
-// but has no way to open one: widget.OpenMenu is Go only.
+// openMenu opens the demo popup menu at posX, posY.
 func (s *Showcase) openMenu(ctx *core.Ctx, posX, posY int) {
 	pick := func(label string) func() { return func() { s.widgets.lastPick = label } }
 	OpenMenu(ctx, posX, posY, []MenuItem{
@@ -70,22 +68,6 @@ func (s *Showcase) openMenu(ctx *core.Ctx, posX, posY int) {
 }
 
 func menuGo(_ *Showcase, ctx *core.Ctx) Node { return PopupMenuLayer(ctx) }
-
-// menuMarkup is the open popup menu as a <menu>. A pick does what
-// widget.PopupMenuLayer does: close, then run the row.
-func menuMarkup(_ *Showcase, ctx *core.Ctx) Node {
-	state := PopupMenu(ctx)
-	return fill(ctx, menuTemplate, markup.Scope{
-		"ctx": ctx, "menu": state, "dismiss": func() { CloseMenu(ctx) },
-		"pick": func(index int) {
-			run := state.Items[index].Run
-			CloseMenu(ctx)
-			if run != nil {
-				run()
-			}
-		},
-	})
-}
 
 func overlaysGo(s *Showcase, ctx *core.Ctx) Node {
 	state := &s.widgets
@@ -122,60 +104,3 @@ func overlaysGo(s *Showcase, ctx *core.Ctx) Node {
 		),
 	)
 }
-
-func overlaysMarkup(s *Showcase, ctx *core.Ctx) Node {
-	state := &s.widgets
-	open := func(posX, posY int) { s.openMenu(ctx, posX, posY) }
-	return fill(ctx, overlaysTemplate, markup.Scope{
-		"page": &state.overlaysPage, "buttonW": overlayBtnW, "panelH": dropPanelH, "openMenu": open,
-		"lastPick": state.lastPick, "lastAnswer": state.lastAnswer, "openDialog": s.openDialog,
-		"dropHint": dropHint, "hoverTip": hoverTip, "settingsTip": settingsTip,
-		"openPanel": s.openPanel, "openSized": s.openSized, "sizedText": s.sizedText(), "toastCount": s.toastCount(),
-		"postInfo":  func() { s.postToast(ctx, infoToast, ToastInfo) },
-		"postError": func() { s.postToast(ctx, errorToast, ToastError) },
-	})
-}
-
-var (
-	overlaysTemplate = markup.Must("overlays.vml", overlaysSource)
-	menuTemplate     = markup.Must("menu.vml", menuSource)
-)
-
-const overlaysSource = `
-<scroll state="page" pad="{{gutter}}" gap="{{gutter}}">
-  <caption>Popup menus</caption>
-  <row h="{{rowH}}" gap="{{looseGap}}">
-    <primary-button w="{{buttonW}}" on-click-at="openMenu">Open menu</primary-button>
-    <text muted>Last pick: {{lastPick}}</text>
-  </row>
-  <row h="{{panelH}}" bg="sunken" control="table" on-right-click="openMenu">
-    <text muted text-center grow="1">{{dropHint}}</text>
-  </row>
-  <caption>Tooltips</caption>
-  <row h="{{rowH}}" gap="{{looseGap}}">
-    <button w="{{buttonW}}" tooltip="{{hoverTip}}">Hover me</button>
-    <icon-button icon="gear" w="{{iconBtnW}}" tooltip="{{settingsTip}}"/>
-  </row>
-  <caption>Modal dialog</caption>
-  <row h="{{rowH}}" gap="{{looseGap}}">
-    <button w="{{buttonW}}" on-click="openDialog">Open dialog</button>
-    <text muted>Last answer: {{lastAnswer}}</text>
-  </row>
-  <caption>Dialog parts</caption>
-  <row h="{{rowH}}">
-    <button w="{{buttonW}}" on-click="openPanel">Open preferences</button>
-  </row>
-  <caption>Resizable dialog</caption>
-  <row h="{{rowH}}" gap="{{looseGap}}">
-    <button w="{{buttonW}}" on-click="openSized">Open resizable</button>
-    <text muted>{{sizedText}}</text>
-  </row>
-  <caption>Toasts</caption>
-  <row h="{{rowH}}" gap="{{looseGap}}">
-    <button w="{{buttonW}}" on-click="postInfo">Info toast</button>
-    <button w="{{buttonW}}" on-click="postError">Error toast</button>
-    <text muted>{{toastCount}}</text>
-  </row>
-</scroll>`
-
-const menuSource = `<menu ctx="ctx" state="menu" on-select="pick" on-dismiss="dismiss"/>`

@@ -5,7 +5,6 @@ import (
 	"image"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
 )
@@ -92,43 +91,3 @@ func listsGo(s *Showcase, _ *core.Ctx) Node {
 		),
 	)
 }
-
-func listsMarkup(s *Showcase, ctx *core.Ctx) Node {
-	state := &s.widgets
-	return fill(ctx, listsTemplate, markup.Scope{
-		"strip": &state.tabStrip, "stripTabs": stripTabs, "tab": state.tab,
-		"pickTab": func(index int) { state.tab = index },
-		"split":   &state.split, "listW": listW, "listMinW": listMinW, "detailMinW": detailMinW,
-		"list": &state.list, "entries": s.entries(),
-		"detail": &state.detail, "title": s.detailTitle(), "table": s.detailTable(),
-		"detailTabs": detailTabs, "detailTab": state.detailTab,
-		"pickDetailTab": func(index int) { state.detailTab = index },
-		"shown":         detailTabs[state.detailTab].Label,
-	})
-}
-
-var listsTemplate = markup.Must("lists.vml", listsSource)
-
-const listsSource = `
-<col grow="1">
-  <tab-bar>
-    <scroll-tabs state="strip" items="stripTabs" active="{{tab}}" on-select="pickTab"/>
-  </tab-bar>
-  <split state="split" default="{{listW}}" grow="1" min-first="{{listMinW}}" min-second="{{detailMinW}}">
-    <scroll state="list" bg="sunken">
-      <list-row for="row in entries" selected="{{row.Selected}}" h="{{rowH}}" pad-x="{{gutter}}" gap="{{looseGap}}" align-items="center" on-click="row.Pick">
-        <text grow="1">{{row.Name}}</text>
-        <text small muted>{{row.Meta}}</text>
-      </list-row>
-    </scroll>
-    <scroll state="detail" pad="{{gutter}}" gap="{{gutter}}">
-      <text bold>{{title}}</text>
-      <text small muted ellipsis>Drag the divider to resize the panes, or a column edge in the table.</text>
-      <table spec="table"/>
-      <tab-bar>
-        <tabs items="detailTabs" active="{{detailTab}}" on-select="pickDetailTab"/>
-      </tab-bar>
-      <text muted>{{shown}} of {{title}}</text>
-    </scroll>
-  </split>
-</col>`

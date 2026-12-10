@@ -18,8 +18,8 @@ func TestSectionsTable(t *testing.T) {
 		if section.ID == "" || section.Label == "" {
 			t.Errorf("section %+v has no ID or label", section)
 		}
-		if section.Go == nil || section.Markup == nil {
-			t.Errorf("section %q lacks a Go or a markup form", section.ID)
+		if section.Build == nil {
+			t.Errorf("section %q has no builder", section.ID)
 		}
 	}
 	if !slices.Equal(ids, wantSections) {

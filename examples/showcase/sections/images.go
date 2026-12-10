@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	"github.com/gascoigne-ai/uitoolkit/render"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
@@ -82,30 +81,3 @@ func imagesGo(s *Showcase, ctx *core.Ctx) Node {
 		}),
 	)
 }
-
-func imagesMarkup(s *Showcase, ctx *core.Ctx) Node {
-	return fill(ctx, imagesTemplate, markup.Scope{
-		"page": &s.widgets.imagesPage, "picture": s.picture(ctx), "rows": iconRows(),
-		"largeW": largeW, "largeH": largeH, "mediumW": mediumW, "mediumH": mediumH, "smallW": smallW, "smallH": smallH,
-		"cellW": iconCellW, "iconSide": iconSide,
-	})
-}
-
-var imagesTemplate = markup.Must("images.vml", imagesSource)
-
-const imagesSource = `
-<scroll state="page" pad="{{gutter}}" gap="{{gutter}}">
-  <caption>One picture, scaled to fit</caption>
-  <row h="{{largeH}}" gap="{{gutter}}" align-items="start">
-    <image img="picture" w="{{largeW}}" h="{{largeH}}"/>
-    <image img="picture" w="{{mediumW}}" h="{{mediumH}}"/>
-    <image img="picture" w="{{smallW}}" h="{{smallH}}"/>
-  </row>
-  <caption>Icons</caption>
-  <row for="names in rows" gap="{{looseGap}}">
-    <col for="name in names" w="{{cellW}}" gap="{{nearGap}}" align-items="center">
-      <icon name="{{name}}" w="{{iconSide}}" h="{{iconSide}}" color="text"/>
-      <text small muted>{{name}}</text>
-    </col>
-  </row>
-</scroll>`

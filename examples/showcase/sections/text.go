@@ -4,7 +4,6 @@ import (
 	"image"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
 )
@@ -62,38 +61,3 @@ func textGo(s *Showcase, _ *core.Ctx) Node {
 		CheckRow(!s.Caret.Steady, OnClick(flip(&s.Caret.Steady)), AlignItems(AlignCenter), Text("Blink")),
 	)
 }
-
-func textMarkup(s *Showcase, ctx *core.Ctx) Node {
-	state := &s.widgets
-	return fill(ctx, textTemplate, markup.Scope{
-		"page": &state.textPage, "name": &state.name, "secret": &state.secret, "search": &state.search, "notes": &state.notes,
-		"carets": s.caretChoices(), "blink": !s.Caret.Steady, "flipBlink": flip(&s.Caret.Steady), "caretChipW": caretChipW,
-		"labelW": formLabelW, "fieldW": formFieldW, "notesH": notesH, "searchHint": searchHint, "remark": notesRemark,
-	})
-}
-
-var textTemplate = markup.Must("text.vml", textSource)
-
-const textSource = `
-<scroll state="page" pad="{{gutter}}" gap="{{gutter}}">
-  <caption>Text fields</caption>
-  <form-row label="Name" label-width="{{labelW}}">
-    <field state="name" w="{{fieldW}}" bg="sunken" text-menu="name"/>
-  </form-row>
-  <form-row label="Password" label-width="{{labelW}}">
-    <field state="secret" w="{{fieldW}}" bg="sunken"/>
-  </form-row>
-  <form-row label="Search" label-width="{{labelW}}">
-    <field state="search" w="{{fieldW}}" bg="sunken" placeholder="{{searchHint}}" text-menu="search"/>
-  </form-row>
-  <caption>Text area</caption>
-  <area state="notes" h="{{notesH}}" bg="sunken" control="field"/>
-  <text small muted>{{remark}}</text>
-  <caption>Caret</caption>
-  <form-row label="Shape" label-width="{{labelW}}">
-    <row gap="{{tightGap}}">
-      <segment-chip for="entry in carets" selected="{{entry.Selected}}" w="{{caretChipW}}" on-click="entry.Pick">{{entry.Label}}</segment-chip>
-    </row>
-  </form-row>
-  <check-row on="{{blink}}" on-click="flipBlink" align-items="center"><text>Blink</text></check-row>
-</scroll>`

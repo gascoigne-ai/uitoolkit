@@ -2,14 +2,10 @@
 // of sections that shows every widget, and the frame around them. It draws
 // through render only, so it runs, and is tested, without a display.
 //
-// Each section is built twice, with the Go DSL and from a markup template,
-// and the Form control switches between the two. A template is in a const at
-// the end of its section's file. What markup has no element for (switch,
-// disabled switch, paragraph, key chips, a view.Custom element and a
-// Resizable outside a dialog) is a Go node put into the template with slot.
+// Each section is built with the Go DSL of view and widget.
 //
 // Over a section lie at most one dialog, picked by an enum with a table of its
-// two forms, then the toasts and the popup menu. Toasts outlive a change of
+// views, then the toasts and the popup menu. Toasts outlive a change of
 // section; the dialog and the menu do not.
 //
 // State is in memory only: nothing is saved.
@@ -30,9 +26,9 @@ var ScaleSteps = []float64{1, 1.25, 1.5, 2}
 // Showcase is the state of the program; the view is a function of it. Make
 // one with New. It is used by one goroutine.
 type Showcase struct {
-	// Section is an index into Sections, Form into Forms and Scale into
-	// ScaleSteps. Select, SetForm and SetScale keep them in range.
-	Section, Form, Scale int
+	// Section is an index into Sections and Scale into ScaleSteps. Select
+	// and SetScale keep them in range.
+	Section, Scale int
 	// Prefs are the chosen theme and contrast; SetThemeID and SetContrast
 	// change them.
 	Prefs theming.Prefs
@@ -97,9 +93,6 @@ func (s *Showcase) closeLayers(ctx *core.Ctx) {
 	widget.CloseMenu(ctx)
 	s.dismissDialog()
 }
-
-// SetForm picks how sections are built: an index into Forms.
-func (s *Showcase) SetForm(index int) { s.Form = clampIndex(index, len(Forms)) }
 
 // SetScale picks a step of ScaleSteps, kept inside the table.
 func (s *Showcase) SetScale(index int) { s.Scale = clampIndex(index, len(ScaleSteps)) }

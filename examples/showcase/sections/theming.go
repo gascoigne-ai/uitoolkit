@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
 )
@@ -63,41 +62,3 @@ func themingGo(s *Showcase, _ *core.Ctx) Node {
 		If(s.ThemeErr != "", Note(s.ThemeErr, core.Error)),
 	)
 }
-
-func themingMarkup(s *Showcase, ctx *core.Ctx) Node {
-	state := &s.widgets
-	return fill(ctx, themingTemplate, markup.Scope{
-		"page": &state.themingPage, "rows": swatchRows(), "swatchW": swatchW, "swatchH": swatchH,
-		"checked": state.sampleChecked, "flipChecked": flip(&state.sampleChecked), "switch": s.sampleSwitch(),
-		"sample": &state.sample, "fieldW": sampleFieldW, "hint": editorHint,
-		"editor": &s.ThemeJSON, "editorH": editorH, "apply": s.ApplyThemeJSON,
-		"hasError": s.ThemeErr != "", "error": s.ThemeErr,
-	})
-}
-
-var themingTemplate = markup.Must("theming.vml", themingSource)
-
-const themingSource = `
-<scroll state="page" pad="{{gutter}}" gap="{{gutter}}">
-  <caption>Colors</caption>
-  <row for="tokens in rows" gap="{{looseGap}}">
-    <col for="token in tokens" w="{{swatchW}}" gap="{{nearGap}}">
-      <row h="{{swatchH}}" bg="{{token}}" control="swatch"/>
-      <text small muted>{{token}}</text>
-    </col>
-  </row>
-  <caption>Widgets</caption>
-  <row h="{{rowH}}" gap="{{looseGap}}" align-items="center">
-    <button h="{{rowH}}">Button</button>
-    <primary-button h="{{rowH}}">Primary</primary-button>
-    <link-button h="{{rowH}}">Link</link-button>
-    <checkbox on="{{checked}}" on-change="flipChecked"/>
-    <slot name="switch"/>
-    <field state="sample" w="{{fieldW}}" h="{{rowH}}" bg="sunken"/>
-    <text muted>Muted text</text>
-  </row>
-  <caption>Live theme (JSON)</caption>
-  <text small muted ellipsis>{{hint}}</text>
-  <area state="editor" h="{{editorH}}" bg="sunken" control="field" on-change="apply"/>
-  <note tone="error" if="hasError">{{error}}</note>
-</scroll>`

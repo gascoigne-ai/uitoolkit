@@ -113,22 +113,6 @@ func TestSystemPageShowsEachSectionOfTheReport(t *testing.T) {
 	}
 }
 
-func TestSystemPageFormsDumpAlike(t *testing.T) {
-	fake := newSystemHost(RendererChoice{Name: "ebiten", Restarts: true}, RendererChoice{Name: "wgpu", Why: "not built"})
-	showcase, ctx, _ := openSystem(t, fake)
-	frame(t, showcase, ctx)
-
-	var dumps []string
-	for form := range Forms {
-		showcase.SetForm(form)
-		dumps = append(dumps, layoutDump(ctx, showcase.SectionView(ctx)))
-	}
-
-	if dumps[0] != dumps[1] || !strings.Contains(dumps[0], "Ebitengine") {
-		t.Errorf("Go:\n%s\nmarkup:\n%s", dumps[0], dumps[1])
-	}
-}
-
 func TestSystemReportIsReadAtMostOncePerSecondAndOnlyOnItsPage(t *testing.T) {
 	fake := newSystemHost(RendererChoice{Name: "ebiten"})
 	showcase, ctx, clock := newTestShowcase(t)

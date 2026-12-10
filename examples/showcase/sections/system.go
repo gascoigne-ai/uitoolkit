@@ -5,7 +5,6 @@ import (
 
 	"github.com/gascoigne-ai/uitoolkit/core"
 	"github.com/gascoigne-ai/uitoolkit/desktop/systeminfo"
-	"github.com/gascoigne-ai/uitoolkit/markup"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 	. "github.com/gascoigne-ai/uitoolkit/widget"
 )
@@ -125,21 +124,6 @@ func systemGo(s *Showcase, _ *core.Ctx) Node {
 		s.reportRows(),
 	)
 }
-
-func systemMarkup(s *Showcase, ctx *core.Ctx) Node {
-	return fill(ctx, systemTemplate, markup.Scope{
-		"page": &s.widgets.systemPage, "renderer": s.rendererRow(), "report": s.reportRows(),
-	})
-}
-
-var systemTemplate = markup.Must("system.vml", systemSource)
-
-const systemSource = `
-<scroll state="page" pad="{{gutter}}" gap="{{gutter}}">
-  <caption>Renderer</caption>
-  <slot name="renderer"/>
-  <slot name="report"/>
-</scroll>`
 
 // framesPerSecond is the rate in the last report, for the overlay: "-" before
 // there is one.

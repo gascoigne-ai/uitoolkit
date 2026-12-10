@@ -105,25 +105,24 @@ func (s *Showcase) View(ctx *core.Ctx, width, height int) Node {
 	)
 }
 
-// SectionView is the chosen section in the chosen form.
+// SectionView is the chosen section.
 func (s *Showcase) SectionView(ctx *core.Ctx) Node {
-	return Forms[s.Form].section(Sections[s.Section])(s, ctx)
+	return Sections[s.Section].Build(s, ctx)
 }
 
-// layers are the dialog, the toasts and the popup menu in the chosen form,
-// each only while there is one. The toasts place themselves in a window of
-// width by height, so the layers must be direct children of its Stack.
+// layers are the dialog, the toasts and the popup menu, each only while
+// there is one. The toasts place themselves in a window of width by height,
+// so the layers must be direct children of its Stack.
 func (s *Showcase) layers(ctx *core.Ctx, width, height int) Node {
-	form := Forms[s.Form]
 	var dialog, toasts, menu Node
 	if s.dialog != noDialog {
-		dialog = form.dialog(dialogViews[s.dialog])(s, ctx)
+		dialog = dialogViews[s.dialog](s, ctx)
 	}
 	if len(s.widgets.toasts) > 0 {
-		toasts = form.toasts(s, ctx, width, height)
+		toasts = toastsGo(s, ctx, width, height)
 	}
 	if MenuOpen(ctx) {
-		menu = form.menu(s, ctx)
+		menu = menuGo(s, ctx)
 	}
 	return Frag(dialog, toasts, menu)
 }
@@ -155,10 +154,6 @@ func (s *Showcase) topBar(ctx *core.Ctx) Node {
 		Caption("Scale", MarginL(ctx.Sizes.Gutter)),
 		For(ScaleSteps, func(index int, step float64) Node {
 			return barChip(percent(step), s.Scale == index, func() { s.SetScale(index) })
-		}),
-		Caption("Form", MarginL(ctx.Sizes.Gutter)),
-		For(Forms, func(index int, form Form) Node {
-			return barChip(form.Label, s.Form == index, func() { s.SetForm(index) })
 		}),
 	)
 }
