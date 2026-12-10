@@ -15,7 +15,7 @@ type metricsFile struct {
 	Unit    *int       `json:"unit"`
 	Leading *int       `json:"leading"`
 	Steps   *stepsFile `json:"steps"`
-	// Sizes pins named sizes by their template names. A pointer, so null is
+	// Sizes pins named sizes by their names (Sizes.Named). A pointer, so null is
 	// an error and not a pin at 0.
 	Sizes map[string]*int `json:"sizes"`
 }

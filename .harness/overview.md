@@ -16,7 +16,6 @@ Two tiers. The top of the repo is what an app reads and imports: `README.md`, `d
 | `core` | tokens, colors, geometry, input, clipboard, fonts, `Ctx` drawing calls |
 | `view` | element tree, flex layout, runtime, `Behavior`/`Custom` extension point |
 | `widget` | components with their own drawing, input or state |
-| `markup` | HTML-like templates that build `view` and `widget` trees |
 | `theming` | JSON themes, palettes, high-contrast |
 | `engine` | frame pacing, key bindings |
 | `desktop/*` | OS probes: display scale, key repeat, file chooser, system info, fonts |
@@ -28,8 +27,7 @@ Two tiers. The top of the repo is what an app reads and imports: `README.md`, `d
 
 ```mermaid
 flowchart LR
-  markup --> widget --> view --> core
-  markup --> view
+  widget --> view --> core
   engine --> core
   theming --> core
   core --> render
@@ -44,13 +42,12 @@ flowchart LR
 
 ## Direction
 
-No package of the root module imports Ebitengine: `core`, `view`, `widget`, `markup` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `backend/ebiten`. The wgpu renderer (`backend/wgpu`: own FFI, no CGO) draws all of `render.Canvas`, text included, and can be embedded in another wgpu program (`examples/wgpu-embed`). It opens a window of its own on X11 and on macOS. The neutral `window` package (imports only `render`) holds the options and the `Runner` contract; both renderers implement it (`ebitenrender.NewWindow`, `wgpuwindow.New`). Tasks 020 and 021 add a sub-rectangle and texture target for embedding, and typed handles in place of raw ones. The queue in `tasks/` continues. Order and reasons are in the task files.
+No package of the root module imports Ebitengine: `core`, `view`, `widget` and `engine` draw through `render`, and the Ebitengine renderer is the separate module `backend/ebiten`. The wgpu renderer (`backend/wgpu`: own FFI, no CGO) draws all of `render.Canvas`, text included, and can be embedded in another wgpu program (`examples/wgpu-embed`). It opens a window of its own on X11 and on macOS. The neutral `window` package (imports only `render`) holds the options and the `Runner` contract; both renderers implement it (`ebitenrender.NewWindow`, `wgpuwindow.New`). Tasks 020 and 021 add a sub-rectangle and texture target for embedding, and typed handles in place of raw ones. The queue in `tasks/` continues. Order and reasons are in the task files.
 
 ## Where to change what
 
 | Change | Where |
 |---|---|
-| a widget | `widget`: a composition of `view` elements, or a `view.Custom` behavior; options, tests, the package doc index and the markup tables (`CLAUDE.md`, API rules) |
+| a widget | `widget`: a composition of `view` elements, or a `view.Custom` behavior; options, tests and the package doc index (`CLAUDE.md`, API rules) |
 | a primitive (color, geometry, drawing call) | `core` |
-| a template attribute | `markup` (rule 9) |
 | the look (a token, size, control style, widget look) | the code, `docs/ui-guidelines.md` in the same commit, and the goldens (`style.md`) |

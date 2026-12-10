@@ -8,7 +8,7 @@ The repository holds four Go modules (Go 1.27.4 or newer):
 
 | Module | What it is |
 |---|---|
-| `github.com/gascoigne-ai/uitoolkit` | the toolkit: `core`, `view`, `widget`, `markup`, `theming`, `engine`, `desktop/*`, `render`. No GPU library, no cgo. |
+| `github.com/gascoigne-ai/uitoolkit` | the toolkit: `core`, `view`, `widget`, `theming`, `engine`, `desktop/*`, `render`. No GPU library, no cgo. |
 | `github.com/gascoigne-ai/uitoolkit/backend/ebiten` | the renderer on Ebitengine (package `ebitenrender`) |
 | `github.com/gascoigne-ai/uitoolkit/backend/wgpu` | the renderer on wgpu-native, without cgo (packages `wgpurender`, `wgpuwindow`) |
 | `github.com/gascoigne-ai/uitoolkit/examples` | the showcase: every widget in one window |

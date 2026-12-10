@@ -38,7 +38,7 @@ The toolkit draws and lays out. These stay with the app:
 
 ## Sizes
 
-Every shared size is a rule in one table in `core` (`sizes.go`), never a free number. Each has one name in three places: the Go role (`core.GutterOf`), the template scope (`{{gutter}}`) and the theme file (`"gutter"`); the field of `ctx.Sizes` is `Gutter`. The rules start from the line heights of the faces and from the theme's knobs (`core.Metrics`):
+Every shared size is a rule in one table in `core` (`sizes.go`), never a free number. Each has one name in two places: the Go role (`core.GutterOf`) and the theme file (`"gutter"`, also the key in `Sizes.Named()`); the field of `ctx.Sizes` is `Gutter`. The rules start from the line heights of the faces and from the theme's knobs (`core.Metrics`):
 
 | Knob | Default | Range | What it is |
 |---|---|---|---|
@@ -151,8 +151,6 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 
 **Sizes follow the faces and the theme.** `ctx.Sizes` is `core.SizesFor(line, small, ctx.Th.Metrics)` for the line heights of the faces the context really draws with. `NewCtx`, `SetTheme` and `SetFonts` recompute it; `SetScale` does not, since the scale multiplies at draw time. The UI line is clamped to 13..28 (`MinLine`, `MaxLine`) and the small line to 1..UI line; spacing does not move with the text size. `DefaultSizes()` is the result for lines 17 and 15 with the default knobs.
 
-**In templates** the names in the tables come from `ctx.SizesScope()`. Pass it as a fallback scope: `tpl.MustBuild(scope, ctx.SizesScope())`, then write `h="{{rowH}}"` or `pad="{{gutter}}"`.
-
 **A new component** picks a height class and a spacing role. A size that fits no class or role is a new row in the size table in `core/sizes.go` with its reason.
 
 ## Color roles
@@ -244,7 +242,7 @@ For a button that cannot act now, build a muted `Button` without `OnClick` and s
 
 ## Widgets: when to use which
 
-Everything below is in package `widget` unless it says `view`. The package docs of `view`, `widget` and `markup` index every element and option.
+Everything below is in package `widget` unless it says `view`. The package docs of `view` and `widget` index every element and option.
 
 **Buttons.**
 
@@ -440,8 +438,6 @@ What it does not give, and an app must not claim: no screen reader support and n
 5. **Choose widgets** from [the tables above](#widgets-when-to-use-which): one `PrimaryButton` per place, tooltips on icon buttons, `Note` for a refusal under its field.
 6. **Mount the layers** in the root `Stack` in the order of [Layers](#layers), and wire Escape and the menu keys in `Update`.
 7. **Check it** in both built-in themes, with high contrast, at a large text size and at scale 2, in a narrow window.
-
-The same tree can be written as a template (`markup`): attributes are the Go option names in kebab-case (`pad-x`, `border-t`), sizes come from `{{rowH}}` and the other scope names, and a `<slot>` takes any Go node. Use whichever reads better; both build the same elements.
 
 ## Known limitations
 

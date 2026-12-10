@@ -24,7 +24,6 @@ Code comments and `architecture/toolkit.md` cite sections of this file by name. 
 - **Corners through the theme.** A widget takes its radius from a control style (`view.Control`, `Ctx.Radius`), so the corner setting reaches it. A square fill in a rounded panel is a bug; round it with `RoundT`, `RoundB` or `RoundBL`.
 - **Both themes list the same controls and tokens** (`TestBuiltinThemesListTheSameControlsAndTokens`). A new token or control goes into `theming/themes/dark.json` and `light.json` together.
 - **Contrast is tested.** `theming/palette_test.go` holds the ratios: `TestThemesAreReadable` for text, `TestNonTextElementsAreVisible` for borders, rules, icons and row states, and `theming/highcontrast_test.go` for high contrast. A color change that breaks them is a change of these rules, agreed with the user, not of a test.
-- **Go and markup agree.** A widget with a template element looks the same built either way: `TestGoAndMarkupFormsDumpAlike` and `TestGoAndMarkupLayersDumpAlike` in `examples/showcase/sections` compare dumps and painted ops.
 - **New icons** are the toolkit's own SVGs in `widget/icons`; an icon from an open set goes in with its license file.
 
 ## Verifying a change to the look

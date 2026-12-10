@@ -205,6 +205,6 @@ func TestCodeWrapOptionSwitchesTheViewsWrap(t *testing.T) {
 	}
 	drawn(t, c, Code(v), 600, 400)
 	if v.Wrap {
-		t.Fatal("Code without Wrap() left the view wrapped: the option is how a template switches it off")
+		t.Fatal("Code without Wrap() left the view wrapped: leaving the option out is how a caller switches it off")
 	}
 }

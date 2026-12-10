@@ -144,7 +144,7 @@ func TestPinBounds(t *testing.T) {
 				}
 			}
 			for _, pixels := range []int{rule.min, rule.max} {
-				if got := pinned(t, Metrics{}, rule.name, pixels); SizesFor(baseLine, baseSmallLine, got).Scope()[rule.name] != pixels {
+				if got := pinned(t, Metrics{}, rule.name, pixels); SizesFor(baseLine, baseSmallLine, got).Named()[rule.name] != pixels {
 					t.Errorf("Pin(%q, %d) does not resolve to it", rule.name, pixels)
 				}
 			}
@@ -208,18 +208,18 @@ func TestSizesForClampsGoMetrics(t *testing.T) {
 	}
 }
 
-func TestSizesScopeNamesComeFromTheRules(t *testing.T) {
-	scope := SizesFor(baseLine, baseSmallLine, pinned(t, Metrics{}, "dialogMaxH", 600)).Scope()
-	if len(scope) != len(sizeRules) {
-		t.Errorf("%d names for %d rules", len(scope), len(sizeRules))
+func TestSizesNamedNamesComeFromTheRules(t *testing.T) {
+	named := SizesFor(baseLine, baseSmallLine, pinned(t, Metrics{}, "dialogMaxH", 600)).Named()
+	if len(named) != len(sizeRules) {
+		t.Errorf("%d names for %d rules", len(named), len(sizeRules))
 	}
 	for _, rule := range sizeRules {
-		if _, ok := scope[rule.name]; !ok {
-			t.Errorf("no scope name %q", rule.name)
+		if _, ok := named[rule.name]; !ok {
+			t.Errorf("no name %q", rule.name)
 		}
 	}
-	if scope["dialogMaxH"] != 600 {
-		t.Errorf("dialogMaxH = %v, want the pinned 600", scope["dialogMaxH"])
+	if named["dialogMaxH"] != 600 {
+		t.Errorf("dialogMaxH = %v, want the pinned 600", named["dialogMaxH"])
 	}
 }
 

@@ -12,8 +12,7 @@ func OnClick(callback func()) Option {
 
 // OnClickAt is OnClick with the pointer position, for what opens at the
 // click (a menu under the cursor), so the handler need not read the pointer.
-// In a template on-click-at names a func(x, y int) of the scope. Like
-// OnClick it sets the element's one click handler: the later option wins.
+// Like OnClick it sets the element's one click handler: the later option wins.
 func OnClickAt(callback func(posX, posY int)) Option {
 	return func(element *El) { element.onClick = callback }
 }
@@ -86,8 +85,7 @@ func DismissMargin(px int) Option {
 }
 
 // DismissMarginOf is DismissMargin that follows the context's Sizes, as
-// PadOf does for a padding. It takes a Go func, so it has no template
-// attribute (see PadOf).
+// PadOf does for a padding.
 func DismissMarginOf(size func(sizes core.Sizes) int) Option {
 	return followOption(size, slotDismissMargin)
 }

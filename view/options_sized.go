@@ -74,83 +74,67 @@ func followOption(size func(sizes core.Sizes) int, slots ...sizeSlot) Option {
 }
 
 // PadOf is Pad for a padding that follows the context's Sizes, as HOf does
-// for a height: PadOf(core.GutterOf). Like HOf it has no template
-// attribute; a template writes pad="{{gutter}}".
+// for a height: PadOf(core.GutterOf).
 func PadOf(size func(sizes core.Sizes) int) Option {
 	return followOption(size, slotPadL, slotPadT, slotPadR, slotPadB)
 }
 
-// PadXOf is PadX that follows the context's Sizes. It takes a Go func, so
-// it has no template attribute (see PadOf).
+// PadXOf is PadX that follows the context's Sizes.
 func PadXOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotPadL, slotPadR) }
 
-// PadYOf is PadY that follows the context's Sizes. It takes a Go func, so
-// it has no template attribute (see PadOf).
+// PadYOf is PadY that follows the context's Sizes.
 func PadYOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotPadT, slotPadB) }
 
-// PadLOf is PadL that follows the context's Sizes. It takes a Go func, so
-// it has no template attribute (see PadOf).
+// PadLOf is PadL that follows the context's Sizes.
 func PadLOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotPadL) }
 
-// PadTOf is PadT that follows the context's Sizes. It takes a Go func, so
-// it has no template attribute (see PadOf).
+// PadTOf is PadT that follows the context's Sizes.
 func PadTOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotPadT) }
 
-// PadROf is PadR that follows the context's Sizes. It takes a Go func, so
-// it has no template attribute (see PadOf).
+// PadROf is PadR that follows the context's Sizes.
 func PadROf(size func(sizes core.Sizes) int) Option { return followOption(size, slotPadR) }
 
-// PadBOf is PadB that follows the context's Sizes. It takes a Go func, so
-// it has no template attribute (see PadOf).
+// PadBOf is PadB that follows the context's Sizes.
 func PadBOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotPadB) }
 
 // GapOf is Gap that follows the context's Sizes, as PadOf does for a
-// padding. Like it, it has no template attribute: gap="{{looseGap}}".
+// padding.
 func GapOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotGap) }
 
 // MinWOf is MinW that follows the context's Sizes, as PadOf does for a
-// padding. Like it, it has no template attribute: min-w="{{rowH}}".
+// padding.
 func MinWOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotMinW) }
 
 // MarginOf is Margin that follows the context's Sizes, as PadOf does for a
-// padding: MarginOf(core.DialogMarginOf). Like HOf it has no template
-// attribute; a template writes margin="{{dialogMargin}}".
+// padding: MarginOf(core.DialogMarginOf).
 func MarginOf(size func(sizes core.Sizes) int) Option {
 	return followOption(size, slotML, slotMT, slotMR, slotMB)
 }
 
-// MarginXOf is MarginX that follows the context's Sizes. It takes a Go func,
-// so it has no template attribute (see MarginOf).
+// MarginXOf is MarginX that follows the context's Sizes.
 func MarginXOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotML, slotMR) }
 
-// MarginYOf is MarginY that follows the context's Sizes. It takes a Go func,
-// so it has no template attribute (see MarginOf).
+// MarginYOf is MarginY that follows the context's Sizes.
 func MarginYOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotMT, slotMB) }
 
-// MarginLOf is MarginL that follows the context's Sizes. It takes a Go func,
-// so it has no template attribute (see MarginOf).
+// MarginLOf is MarginL that follows the context's Sizes.
 func MarginLOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotML) }
 
-// MarginTOf is MarginT that follows the context's Sizes. It takes a Go func,
-// so it has no template attribute (see MarginOf).
+// MarginTOf is MarginT that follows the context's Sizes.
 func MarginTOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotMT) }
 
-// MarginROf is MarginR that follows the context's Sizes. It takes a Go func,
-// so it has no template attribute (see MarginOf).
+// MarginROf is MarginR that follows the context's Sizes.
 func MarginROf(size func(sizes core.Sizes) int) Option { return followOption(size, slotMR) }
 
-// MarginBOf is MarginB that follows the context's Sizes. It takes a Go func,
-// so it has no template attribute (see MarginOf).
+// MarginBOf is MarginB that follows the context's Sizes.
 func MarginBOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotMB) }
 
 // MaxHOf is MaxH that follows the context's Sizes, as PadOf does for a
-// padding. A later MaxH, MaxH(0) included, replaces it. Like HOf it has no
-// template attribute; a template writes max-h="{{dialogMaxH}}".
+// padding. A later MaxH, MaxH(0) included, replaces it.
 func MaxHOf(size func(sizes core.Sizes) int) Option { return followOption(size, slotMaxH) }
 
 // FloatAtOf is FloatAt for a point that follows the context's Sizes, such as
-// a corner kept a gutter off the window's edge. Like HOf it has no template
-// attribute.
+// a corner kept a gutter off the window's edge.
 func FloatAtOf(posX, posY func(sizes core.Sizes) int) Option {
 	return func(element *El) {
 		element.fl.on, element.fl.mode = true, floatPoint

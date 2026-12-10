@@ -8,9 +8,9 @@ package core
 // NewCtx, SetTheme and SetFonts.
 //
 // Why a struct of fields: layout reads it every frame and it changes only
-// with the theme or fonts. Rejected: a map keyed by scope name (untyped,
+// with the theme or fonts. Rejected: a map keyed by name (untyped,
 // and a typo compiles) and nested groups (they break the one name a size has
-// in Go, templates and theme files). Revisit past 150 fields, or when a pane
+// in Go and theme files). Revisit past 150 fields, or when a pane
 // needs sizes per face (rows in the mono face).
 type Sizes struct {
 	// Line and SmallLine are the measured line heights of the UI and the
@@ -128,7 +128,7 @@ const (
 // sizeID is a row of sizeRules.
 type sizeID int
 
-// sizeRule is one named size: the name templates and theme files use, the
+// sizeRule is one named size: the name theme files use, the
 // field of Sizes that holds it, the rule that derives it, and the bounds a
 // theme may pin it within. The bounds keep the reach of a shadow and the
 // integer arithmetic on an untrusted theme file small.
@@ -184,7 +184,7 @@ func fixed(pixels int) func(sizeBase, *Sizes) int {
 
 // sizeRules are all named sizes, in dependency order: a rule reads only the
 // knobs and the rows above it, so a pinned size moves what is derived from
-// it. Resolution and Scope scan it; a name is looked up only when a theme
+// it. Resolution and Named scan it; a name is looked up only when a theme
 // is parsed. Rejected: a map by name, which loses the order. Revisit past
 // 150 rows, or when something looks a name up every frame.
 var sizeRules = [...]sizeRule{
@@ -316,14 +316,14 @@ var defaultSizes = SizesFor(baseLine, baseSmallLine, Metrics{})
 // DefaultSizes are the sizes of the default faces and the default Metrics.
 func DefaultSizes() Sizes { return defaultSizes }
 
-// Scope is the sizes and spacings under the names templates use, which are
-// also the names a theme file pins them by.
-func (s Sizes) Scope() map[string]any {
-	scope := make(map[string]any, len(sizeRules))
+// Named is the sizes and spacings under their names, the keys a theme file
+// pins them by. Each call makes a new map, so a caller may write into it.
+func (s Sizes) Named() map[string]int {
+	named := make(map[string]int, len(sizeRules))
 	for _, rule := range sizeRules {
-		scope[rule.name] = *rule.field(&s)
+		named[rule.name] = *rule.field(&s)
 	}
-	return scope
+	return named
 }
 
 // Size roles: one function per named size of Sizes, so a view names the size

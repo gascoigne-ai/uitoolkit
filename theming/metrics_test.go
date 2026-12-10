@@ -14,14 +14,14 @@ func resolved(metrics core.Metrics) core.Sizes {
 	return core.SizesFor(base.Line, base.SmallLine, metrics)
 }
 
-// wantSizes are the sizes a block must resolve to, by scope name, and the
+// wantSizes are the sizes a block must resolve to, by name, and the
 // leading and steps beside them.
-func checkScope(t *testing.T, sizes core.Sizes, want map[string]int) {
+func checkNamed(t *testing.T, sizes core.Sizes, want map[string]int) {
 	t.Helper()
-	scope := sizes.Scope()
+	named := sizes.Named()
 	for name, pixels := range want {
-		if scope[name] != pixels {
-			t.Errorf("%s = %v, want %d", name, scope[name], pixels)
+		if named[name] != pixels {
+			t.Errorf("%s = %v, want %d", name, named[name], pixels)
 		}
 	}
 }
@@ -61,7 +61,7 @@ func TestParseThemeMetrics(t *testing.T) {
 				t.Fatal(err)
 			}
 			sizes := resolved(theme.Metrics)
-			checkScope(t, sizes, test.want)
+			checkNamed(t, sizes, test.want)
 			if sizes.Leading != test.leading {
 				t.Errorf("leading = %d, want %d", sizes.Leading, test.leading)
 			}
@@ -136,11 +136,11 @@ func TestThemeMetricsAreInherited(t *testing.T) {
 				t.Fatal(err)
 			}
 			sizes := resolved(child.Metrics)
-			checkScope(t, sizes, test.want)
+			checkNamed(t, sizes, test.want)
 			if sizes.Leading != test.leading {
 				t.Errorf("leading = %d, want %d", sizes.Leading, test.leading)
 			}
-			checkScope(t, resolved(base.Metrics), map[string]int{"gutter": 14, "rowH": 40, "cellPad": 8})
+			checkNamed(t, resolved(base.Metrics), map[string]int{"gutter": 14, "rowH": 40, "cellPad": 8})
 		})
 	}
 }
@@ -156,7 +156,7 @@ func TestParseThemeMetricsFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	sizes := resolved(theme.Metrics)
-	checkScope(t, sizes, map[string]int{"gutter": 14, "rowH": 32, "tightGap": 12, "toolbarH": 44, "dialogPad": 24})
+	checkNamed(t, sizes, map[string]int{"gutter": 14, "rowH": 32, "tightGap": 12, "toolbarH": 44, "dialogPad": 24})
 	if sizes.Leading != 2 || fmt.Sprint(sizes.Steps) != "{3 6 12 12 15 18 24}" {
 		t.Errorf("leading %d steps %v", sizes.Leading, sizes.Steps)
 	}

@@ -28,8 +28,7 @@ func Shrink() Option { return func(element *El) { element.shrink = true } }
 
 // FitW turns the W given before it into a minimum: the element is as wide
 // as its content when that is more, and goes back to W (shrinking its
-// content) when its row is too tight. It has no template attribute: a
-// template says min-w and shrink, and buttons apply FitW themselves.
+// content) when its row is too tight. Buttons apply FitW themselves.
 func FitW() Option {
 	return func(element *El) {
 		if element.w == 0 {
@@ -92,8 +91,7 @@ func Gap(pixels int) Option {
 // HOf is H for a height that follows the context's Sizes: HOf(core.RowOf).
 // Layout resolves it on every pass, so a row built once stays right when the
 // text size changes; before a pass the default faces' size stands. A later
-// H replaces it, as a later H replaces an H. A template has no attribute
-// for it: it writes h="{{rowH}}" from the scope of Sizes.Scope.
+// H replaces it, as a later H replaces an H.
 func HOf(height func(sizes core.Sizes) int) Option {
 	return followOption(height, slotH)
 }

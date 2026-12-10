@@ -65,12 +65,12 @@ func checkSizesBounded(t *testing.T, metrics core.Metrics) {
 	for _, line := range []int{core.MinLine, core.MaxLine} {
 		sizes := core.SizesFor(line, line, metrics)
 		steps := sizes.Steps
-		values := []any{sizes.Leading, steps.Hair, steps.Near, steps.Tight, steps.Loose, steps.Label, steps.Gutter, steps.Dialog}
-		for _, value := range sizes.Scope() {
+		values := []int{sizes.Leading, steps.Hair, steps.Near, steps.Tight, steps.Loose, steps.Label, steps.Gutter, steps.Dialog}
+		for _, value := range sizes.Named() {
 			values = append(values, value)
 		}
-		for _, value := range values {
-			if pixels := value.(int); pixels < 0 || pixels > limit {
+		for _, pixels := range values {
+			if pixels < 0 || pixels > limit {
 				t.Errorf("line %d: size %d is outside 0 and %d in %+v", line, pixels, limit, sizes)
 			}
 		}

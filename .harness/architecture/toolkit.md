@@ -4,7 +4,7 @@
 `Offscreen`, `Path` and `Stroke`, `FontSource` and `Face`, `Device`, `InputState`, `Key`, `Cursor`
 and `Host`. `core.Ctx`, `view` and `widget` draw through it and import no GPU library
 (`TestCoreImportsNoEbiten`, `TestViewImportsNoEbiten`, `TestWidgetImportsNoEbiten`, and the same for
-`engine`, `markup` and `desktop/systeminfo`). Each guard also rejects any import under `backend/`. `render.Graphics` is the record a renderer fills for the
+`engine` and `desktop/systeminfo`). Each guard also rejects any import under `backend/`. `render.Graphics` is the record a renderer fills for the
 system report (name and version of the renderer, graphics library, GPU memory, monitor, window).
 
 Invariants:
@@ -43,8 +43,7 @@ Invariants:
 (`NewConfig`), `Feature`, `UnsupportedError` and `Runner`. It is separate from `render` because the
 toolkit never opens a window. It imports only `render` and the standard library, held by
 `TestWindowImportsOnlyRender` (there is no `layers.txt`; a repo-wide layer script is a later task).
-No type of a renderer or OS library appears in it. API rule 9 does not apply: templates build
-trees, not windows.
+No type of a renderer or OS library appears in it.
 
 Invariants:
 
@@ -1027,7 +1026,7 @@ arm64 from any host; Intel Macs are built and not tested in CI.
 
 ## core: the toolkit
 
-`core` holds the primitives (`rules.md`, Toolkit API rule 11). It is tested without reading pixels:
+`core` holds the primitives (`rules.md`, Toolkit API rule 10). It is tested without reading pixels:
 the draw calls are checked against `rendertest.Canvas`.
 
 - **Logical pixels.** Widgets, layout and hit tests work in logical pixels. `Ctx` drawing calls
@@ -1047,14 +1046,14 @@ the draw calls are checked against `rendertest.Canvas`.
 - **Sizes and theme metrics.** `Theme.Metrics` holds what a theme says about sizes: three knobs
   (unit, extra leading, spacing steps) and pins of named sizes. A zero value is the default, so a
   `Theme` literal has the default sizes. `Sizes` is a comparable struct of named pixels, resolved by
-  `SizesFor(line, small, metrics)` over one table, `sizeRules`: the name (template scope and theme
+  `SizesFor(line, small, metrics)` over one table, `sizeRules`: the name (theme
   key), the field, the rule and the bounds of a pin. The table is in dependency order (a rule reads
-  only the knobs and the rows above it), so a pin moves what is derived from it, and `Scope` and
+  only the knobs and the rows above it), so a pin moves what is derived from it, and `Named` and
   `Metrics.Pin` read their names from it. Chosen for the access pattern (a scan per resolve, a name
   lookup only at parse); rejected a map by name, which loses the order. Revisit past 150 rows.
   `Sizes` stays flat although it passed the first trigger of about 80 fields: layout reads it by
-  field every frame, it must stay comparable (it is the `SizesScope` memo key), and a size has one
-  flat name in Go, templates and theme files. Rejected nested groups (`Sizes.Menu.MinW`), which
+  field every frame, it must stay comparable, and a size has one
+  flat name in Go and theme files. Rejected nested groups (`Sizes.Menu.MinW`), which
   break that name and buy nothing at this size. New trigger: more than 150 fields, or sizes per
   face.
   Pins are a `map` that only `Pin` writes, into a clone, so copies of a `Theme` never share a
@@ -1073,7 +1072,7 @@ the draw calls are checked against `rendertest.Canvas`.
   is clamped, and `drawScrollbar` is told the track's direction: a themed width can be more than
   the length of a short track.
 - **Feel.** `Theme.Feel` (`core.Feel`) holds the timings and pointer distances, a sibling of
-  `Metrics`: not sizes, so not in `Sizes`, its memo key or the template scope. A zero field is the
+  `Metrics`: not sizes, so not in `Sizes` or its names. A zero field is the
   built-in. `feelRules` (`core/feel.go`) is the one table of names, built-ins and bounds, read by
   `Resolved` (a scan; Go values are clamped) and `Feel.Set` (name lookup at parse only; out of range
   is an error); `theming/feel.go` is the wire type (the `feel` block, merged key by key over a base).
@@ -1212,7 +1211,7 @@ The window's background work; the reasons are in the doc comments of the package
   change. Save, load and flush use `CollectionNow`; a test that edits the model directly calls
   `keys.MarkStale`.
 
-## Toolkit: API and templates
+## Toolkit: API
 
 The package map is `doc.go`; import and naming rules are `rules.md` (Layers, Toolkit API
 rules). `examples/showcase` uses the exported API only.
@@ -1223,29 +1222,12 @@ rules). `examples/showcase` uses the exported API only.
   separate two-pixel open-tab outline. The `Round` family is only the corner masks a panel needed
   (`RoundT`, `RoundB`, `RoundBL`; see Exceptions).
 - **Mistakes fail loudly.** A component option on the wrong kind of element panics, naming the
-  option and the element's control (`behaviorOf`). A template error names the file and line,
-  suggests the nearest name and lists the valid ones.
+  option and the element's control (`behaviorOf`).
 - **Theme pipeline**: in `docs/ui-guidelines.md`, Theming pipeline. `core`'s tests build a small `testTheme`,
   since `theming` imports `core` and never the reverse.
-- **Templates** (`markup`; format and why in its package doc). The app writes each view as a
-  template in a `const` at the end of its Go file, parsed once with `markup.Must`. A template has
-  one root, so a view that shows one of two things is two templates and Go picks. Parse does all
-  the work that does not depend on the scope (element specs, `for`, `{{path}}` splits of text and
-  attributes, the options of static attributes, shared by every build; a param's value is split at
-  build); a build reads only handlers, `if`, `for`, params and `{{...}}` from the scope. A build
-  reads names from the caller's scope, then from fallback scopes (`Build(scope, fallbacks...)`),
-  and writes into none of them; a `for` binds its variable and `$index` in a small chain, one
-  binding per loop, so its cost does not grow with the size of the scope. The app builds its
-  templates with `sizes.Build`, which passes the fixed widths and `Ctx.SizesScope()` as fallbacks. A path reads map keys and exported fields only: no methods,
-  comparisons or filters, so anything computed is a field of a view model. A wrong scope type, a
-  nil state pointer or a widget-only option on another element is a parse or build error, never a
-  panic at layout. `Load`/`MustLoad` (templates in an `fs.FS`) are for other programs.
-- **Slots.** `<slot name="path"/>` puts a scope `view.Node` into a template: another template's
-  tree or a `view.Custom` component, whose measure, layout and input run as in a Go tree
-  (`custom_test.go`).
 - **Dumps pin views.** `view.Dump` prints a laid-out tree with every non-zero attribute (one
   name-and-getter table, `dumpedAttributes`). Pinned dumps keep a view from changing, and tests
-  compare a template with its Go form this way.
+  compare two Go trees this way.
 
 ### Exceptions to the toolkit API rules
 
@@ -1253,13 +1235,9 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
 
 - Rule 1: `Round` is not a per-side family but the corner masks a panel needed (`RoundT`, `RoundB`,
   `RoundBL`); a mask is added with the panel that needs it, not ahead.
-- Rules 9 and 10: the options that follow `Ctx.Sizes` (`HOf`, `WOf`, `SeparatorOf`, `PadOf` and
-  its sides, `GapOf`, `MinWOf`, `FloatAtOf`, `DismissMarginOf`, `MarginOf` and its sides,
-  `MaxHOf`) have no template attribute, since they take a Go func; a template writes the scope name
-  (`pad="{{gutter}}"`, `margin="{{dialogMargin}}"`).
 - Rule 7: state types are values (`NewTextField`, `NewTextArea`, `NewMenu`); `OpenMenu` stores a
   pointer to its own copy.
-- Rule 11: `core.Ctx.Menu` is `any`, because `widget` owns `MenuState` and `core` cannot name it;
+- Rule 10: `core.Ctx.Menu` is `any`, because `widget` owns `MenuState` and `core` cannot name it;
   that is the price of any element opening a menu without a host. `core.MaskKey.Source` is `any`
   for the same reason: it holds the pointer to the parsed icon, a `widget` type. `core.Ctx.FocusOwner` is typed,
   since its interface (`core.Focuser`, aliased by `view.Focuser`) uses no widget type.
@@ -1292,8 +1270,7 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   released when full, and on `SetScale` and `SetTheme`) and tinted with `DrawMask`; icons with token
   paints are drawn as `render.Path`s every frame. The package keeps no GPU cache.
 - **Images.** `widget.Image` takes a `render.Image` and draws it scaled to fit with
-  `render.FilterLinear`; a nil picture, also a nil pointer in the interface, measures 0x0. The
-  `<image img>` attribute takes a `render.Image` from the scope.
+  `render.FilterLinear`; a nil picture, also a nil pointer in the interface, measures 0x0.
 - **Sharp edges.** `Ctx.Fill`, `Outline`, `HLine` and `VLine` snap each logical edge to device
   pixels (`Ctx.snap`), so neighbours share an edge, and draw lines `Ctx.LineWidth()` thick. Rounded
   fills and outlines (`FillStyled`, `OutlineStyled`) snap the same way and are one canvas call,
@@ -1325,9 +1302,6 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   not its address. `DrawStats.Widths` counts real measurements only. `Ctx.Advance` (the exact advance
   of one mono character) is cached the same way by face (`faceKey`, cleared in the same three
   places; `DrawStats.Advances` counts real measurements).
-- **Sizes scope memo.** `Ctx.SizesScope` is `Sizes.Scope` made once per `Sizes` value: it holds the
-  `Sizes` it was made from and is rebuilt when `Ctx.Sizes` differs, so an assignment to the exported
-  field cannot leave it stale. The map is shared and read-only; `Sizes.Scope` still gives a fresh map.
 - **CodeView layout cache.** The runes of every line, the digit count of the widest line number and
   the wrap layout are kept between calls
   (`codeview_cache.go`), so an Update or Draw with nothing changed costs no allocation per line (a

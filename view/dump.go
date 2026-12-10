@@ -9,8 +9,7 @@ import (
 // Dump describes a view tree as indented text: each element's kind,
 // content, attributes that differ from the defaults and, once the tree
 // has been laid out, its rectangle. Two trees that dump the same look the
-// same, which is how tests compare a hand-built view with one loaded from
-// a template.
+// same, which is how tests compare two Go trees.
 func Dump(node Node) string {
 	var sb strings.Builder
 	dump(&sb, node, 0)

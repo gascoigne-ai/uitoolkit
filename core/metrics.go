@@ -54,8 +54,8 @@ const defaultUnit = 2
 var defaultSteps = Steps{Hair: 1, Near: 2, Tight: 3, Loose: 4, Label: 5, Gutter: 6, Dialog: 8}
 
 // Pin is a copy of m that fixes the named size at px pixels, whatever the
-// knobs and the faces say. The name is the one templates use ("rowH",
-// "gutter"), see Sizes.Scope. Sizes derived from a pinned one follow it. An
+// knobs and the faces say. The name is the theme-file key ("rowH",
+// "gutter"), see Sizes.Named. Sizes derived from a pinned one follow it. An
 // unknown name or a px outside the size's bounds is an error.
 func (m Metrics) Pin(name string, px int) (Metrics, error) {
 	for id, rule := range sizeRules {

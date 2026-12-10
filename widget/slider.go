@@ -151,8 +151,7 @@ func (s *sliderB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 
 // Slider picks an integer from min to max in steps, by dragging. OnSlide
 // runs with each new value while the thumb moves, so the effect can be
-// seen live. In a template it is <slider state min max step value>, with
-// the state and callbacks named from the scope.
+// seen live.
 func Slider(state *SliderState, low, high, step, value int, opts ...Option) *El {
 	slider := &sliderB{state: state, min: low, max: high, step: step, value: value}
 	slider.normalize()

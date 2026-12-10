@@ -1,6 +1,6 @@
 # uitoolkit
 
-A small GUI toolkit for Go: a view tree with flex layout, a widget set, HTML-like templates (`markup`), JSON themes and desktop helpers. It started inside gascoigne-workshop and is now its own repository.
+A small GUI toolkit for Go: a view tree with flex layout, a widget set, JSON themes and desktop helpers. It started inside gascoigne-workshop and is now its own repository.
 
 The toolkit draws through the `render` contract, so the root module needs no GPU library and no cgo. You pick a renderer: Ebitengine or wgpu (see [Pick a renderer](#pick-a-renderer)).
 
@@ -37,7 +37,6 @@ The packages an app imports sit at the top of the repository:
 |---|---|
 | `view` | write views here: element tree, flex layout, runtime |
 | `widget` | buttons, fields, tables, dialogs, menus, tabs |
-| `markup` | the same trees from HTML-like templates |
 | `theming` | JSON themes, palettes, high contrast |
 | `core` | tokens, colors, geometry, input, drawing calls |
 | `engine` | frame pacing, key bindings |

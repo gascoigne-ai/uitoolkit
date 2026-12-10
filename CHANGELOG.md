@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Breaking: package `markup` is removed; write views with `view` and `widget` (the showcase shows every element in Go).
+- Breaking: `core.Ctx.SizesScope` is removed.
+- Breaking: `core.Sizes.Scope` is renamed `Sizes.Named`; it returns `map[string]int` (was `map[string]any`).
 - Added: `rendertest`: `Tolerance.NoiseFloor` ignores rounding noise; `Difference.Deltas` and `Beyond`.
 - Fixed: the Ebitengine renderer applied the alpha of a translucent color twice in `FillRectGradient`, `FillRoundRect` with rounded corners and `StrokeRoundRect`, so gradients, rounded fills and rounded outlines came out darker than `FillRect` paints the same color: `{120, 40, 10, 160}` showed as `{75, 25, 6, 160}`. Opaque colors and black are unchanged. A theme color picked by eye to make up for this now looks lighter.
 - Changed (behavior): a `Stack` keeps the margins of the children that do not float. Each fills the `Stack` less its margins and is measured at that width, and the `Stack` measures with them. Before, such a child filled the whole `Stack` and its margins were ignored. Children without margins lay out as before.

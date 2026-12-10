@@ -105,7 +105,6 @@ bench:
 FUZZTIME ?= 30s
 FUZZ_TARGETS = \
 	./core:FuzzDecodeClipboardText \
-	./markup:FuzzParse \
 	./widget:FuzzEdit \
 	./widget:FuzzFind \
 	./widget:FuzzParseSVG \

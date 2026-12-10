@@ -8,9 +8,6 @@
 // render and the standard library, and no type of a renderer or an OS library
 // appears in it.
 //
-// Template attributes (API rule 9) do not apply: templates build view trees,
-// not windows.
-//
 // Options (all set a Config, a later one wins, a flag cannot be turned off):
 //
 //   - [Title]: the title, default empty

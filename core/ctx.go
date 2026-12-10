@@ -164,9 +164,6 @@ type Ctx struct {
 	// masks are the white masks drawn through Mask, by key.
 	masks map[MaskKey]render.Offscreen
 
-	// sizeScope is the memo of SizesScope.
-	sizeScope sizeScope
-
 	// TipText is the tooltip text of the element under the pointer, set by
 	// view.Draw for widget.TooltipLayer to show.
 	TipText string
@@ -174,7 +171,7 @@ type Ctx struct {
 	// Menu is the open popup menu; widget owns its type (*widget.MenuState) and
 	// core only carries it, so that any element can open a menu without a
 	// host. nil when none is open. It is any on purpose, an accepted exception
-	// to toolkit rule 11: core cannot import widget, and a typed field would
+	// to toolkit rule 10: core cannot import widget, and a typed field would
 	// need a widget type here. FocusOwner is typed because its interface
 	// (Focuser) uses no widget type.
 	Menu any
@@ -216,30 +213,6 @@ func NewCtx(th Theme, device render.Device) (*Ctx, error) {
 		Th: th, F: facesOf(th, sources, 1), Sizes: sizesOf(th, sources.regular), Device: device, sources: sources,
 		Scale: 1, Clipboard: SystemClipboard(), HostOS: runtime.GOOS,
 	}, nil
-}
-
-// sizeScope is the Sizes.Scope of one Sizes value, kept so a frame that
-// builds many templates makes the map once.
-type sizeScope struct {
-	of    Sizes
-	names map[string]any
-}
-
-// SizesScope is Sizes.Scope, remembered while Sizes does not change. The map
-// is shared: read it, never write into it (Sizes.Scope gives a map to write
-// into). The memo holds the Sizes it was made from and compares it on every
-// read, so a plain assignment to the exported Sizes field cannot leave it
-// stale; a zero Ctx works.
-//
-// Rejected: dropping the memo in SetTheme and SetFonts only, as the width
-// cache is, since an assignment to Sizes would then read stale names. A
-// package-level cache is global mutable state. Revisit when sizes become per
-// face or per pane: then one entry is not enough.
-func (c *Ctx) SizesScope() map[string]any {
-	if c.sizeScope.names == nil || c.sizeScope.of != c.Sizes {
-		c.sizeScope = sizeScope{of: c.Sizes, names: c.Sizes.Scope()}
-	}
-	return c.sizeScope.names
 }
 
 func (c *Ctx) now() time.Time {

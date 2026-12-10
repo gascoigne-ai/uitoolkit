@@ -16,7 +16,7 @@
 // Options are the attributes of an element; they may stand anywhere in
 // the list and a later one overrides an earlier one, which is how Button
 // lets its caller override its defaults. Most views dot-import the
-// package (import . ".../view") so they read like markup; import it as
+// package (import . ".../view") so they read like a layout; import it as
 // `v` if you prefer completion on a prefix.
 //
 // # Finding your way
@@ -38,8 +38,7 @@
 //	Overlay    FloatTR FloatAt FloatAtOf FloatCenter Moved MoveState DragHandle DismissMargin DismissMarginOf RoundT RoundB RoundBL Modal KeepOnOutsideClick OnDismiss FocusScope
 //
 // A side is a letter suffix (PadL, PadT, PadR, PadB) and an axis is X or
-// Y (PadX is left and right). The same options are the attributes of a
-// template in package markup, in kebab-case (pad-x, border-t).
+// Y (PadX is left and right).
 //
 // Layout is a flexbox subset: a fixed size (W, H), a proportional share of
 // the free space (Grow), or the content's own size. Dump prints a laid-out

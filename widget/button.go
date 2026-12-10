@@ -32,8 +32,7 @@ func PrimaryButton(label string, opts ...Option) *El {
 	}, fitted(opts))...)
 }
 
-// SegmentChip is one chip of a segmented choice (template tag
-// segment-chip): a PrimaryButton when it is the selected one, a Button
+// SegmentChip is one chip of a segmented choice: a PrimaryButton when it is the selected one, a Button
 // otherwise. Options (W, H, OnClick, KeepInView) apply to both.
 func SegmentChip(label string, selected bool, opts ...Option) *El {
 	if selected {
@@ -43,7 +42,7 @@ func SegmentChip(label string, selected bool, opts ...Option) *El {
 }
 
 // SegmentIconChip is SegmentChip with the icon called name in place of the
-// label (template tag segment-icon-chip).
+// label.
 func SegmentIconChip(name string, selected bool, opts ...Option) *El {
 	fill, control, color := core.Sunken, "button", core.ChipText
 	if selected {

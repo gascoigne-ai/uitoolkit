@@ -86,8 +86,7 @@ func (s *scrollB) DrawOver(element *El, ctx *core.Ctx, dst render.Canvas) {
 // Scroll is a vertically scrolling column: its children may be taller
 // than the box, the wheel and a draggable scrollbar move them, and
 // children scrolled out of view do not receive clicks. It grows to fill
-// its parent unless given a size. In a template it is <scroll state>, with
-// the state named from the scope.
+// its parent unless given a size.
 func Scroll(state *ScrollState, items ...Item) *El {
 	b := &scrollB{state: state}
 	return Custom(b, append([]Item{Grow(1), Clip()}, items...)...)

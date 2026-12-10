@@ -6,7 +6,7 @@ Top level is what an app reads and imports. What an app does not import sits beh
 README.md  CHANGELOG.md  LICENSE  Makefile  go.work
 docs/        guides (start at docs/README.md)
 examples/    runnable programs, a module of its own
-core view widget markup theming engine desktop render window    the API (root module)
+core view widget theming engine desktop render window    the API (root module)
 backend/     renderers: ebiten/ and wgpu/, a module each
 internal/    support code shared by the renderers and the tests
 .harness/    agent harness: rules, architecture notes, tasks
@@ -20,8 +20,7 @@ internal/    support code shared by the renderers and the tests
 
 ```mermaid
 flowchart LR
-  markup --> widget --> view --> core
-  markup --> view
+  widget --> view --> core
   engine --> core
   theming --> core
   core --> render
@@ -31,7 +30,7 @@ flowchart LR
   ebiten --> window
   wgpu["backend/wgpu"] --> render
   wgpu --> window
-  examples --> markup
+  examples --> widget
   examples --> ebiten
   examples --> wgpu
 ```

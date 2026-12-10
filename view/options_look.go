@@ -22,8 +22,7 @@ func BorderL(token core.Token) Option { return func(element *El) { element.borde
 
 // Separator draws the soft hairline between neighbours (tabs, table
 // columns) on the element's left edge; inset keeps it off the top and
-// bottom. The first of a row has none: When(i > 0, Separator(10)); a
-// template writes separator="10" on the elements after the first.
+// bottom. The first of a row has none: When(i > 0, Separator(10)).
 func Separator(inset int) Option {
 	return func(element *El) {
 		element.borderL, element.borderInset = core.BorderSoft, inset
@@ -101,8 +100,7 @@ func HoverBg(token core.Token) Option { return func(element *El) { element.hover
 // options choose (Small, Bold), instead of the interface font. Use it to show
 // a font in its own face, as a font list does. A nil source keeps the
 // interface font, and so does a nil pointer held in the interface: a renderer
-// that could not load a file leaves one, which is not equal to nil. In a
-// template, font-source names the source in the scope.
+// that could not load a file leaves one, which is not equal to nil.
 func FontSource(source render.FontSource) Option {
 	if value := reflect.ValueOf(source); value.Kind() == reflect.Pointer && value.IsNil() {
 		source = nil

@@ -8,7 +8,7 @@ import (
 	"github.com/gascoigne-ai/uitoolkit/view"
 )
 
-// A view and its template are compared by Dump, so every handler has to show
+// Two views are compared by Dump, so every handler has to show
 // in it: two elements that differ only in what a click does must not dump
 // alike.
 func TestDumpNamesEveryHandlerAnElementHas(t *testing.T) {

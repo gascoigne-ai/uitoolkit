@@ -2,8 +2,8 @@
 // requests, protocols or collections.
 //
 // Start at view: it is where views are written (see its package doc). Drop
-// down to core for the fundamentals it draws with, use markup to write a
-// view as an HTML-style template, and theming for themes. To see every
+// down to core for the fundamentals it draws with, and to theming for
+// themes. To see every
 // widget in one window: go run ./examples/showcase.
 //
 // The packages, each depending only on the ones listed before it:
@@ -17,7 +17,6 @@
 //   - widget: every component built on view: buttons, rows, tabs, menus,
 //     dialogs, toasts, scrolling, tables, sliders, icons, tooltips and the
 //     text inputs (field, area, code view). It depends on core and view.
-//   - markup: HTML-style templates that build the same view trees.
 //   - desktop: what the OS offers a window that a renderer does not: the
 //     Dock icon, the display scale, the key repeat timing, the system
 //     file chooser, the system report and the installed fonts, per OS.

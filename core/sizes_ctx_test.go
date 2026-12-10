@@ -69,8 +69,8 @@ func checkSizeInvariants(t *testing.T, sizes Sizes) {
 	}
 }
 
-func TestSizesScopeNames(t *testing.T) {
-	want := map[string]any{
+func TestSizesNamed(t *testing.T) {
+	want := map[string]int{
 		"rowH": 29, "compactH": 25, "slimH": 21, "labelH": 23, "noteH": 19, "toolbarH": 37, "tabBarH": 41,
 		"dialogToolbarH": 41, "dialogTitleH": 45, "iconBtnW": 33, "wordBtnW": 45, "checkboxSize": 15,
 		"tabLead": 2, "edgeW": 2, "nearGap": 4, "shadowOffset": 4, "tightGap": 6, "tabGap": 6,
@@ -88,13 +88,23 @@ func TestSizesScopeNames(t *testing.T) {
 		"tableActionW": 36, "tableGripW": 20, "minColumnW": 56,
 		"foldColW": 18, "monoTextLead": 4, "monoLinePad": 4, "switchInset": 2,
 	}
-	if got := DefaultSizes().Scope(); !reflect.DeepEqual(got, want) {
-		t.Fatalf("Scope() = %v, want %v", got, want)
+	if got := DefaultSizes().Named(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("Named() = %v, want %v", got, want)
 	}
 
-	big := SizesFor(20, 16, Metrics{}).Scope()
+	big := SizesFor(20, 16, Metrics{}).Named()
 	if big["rowH"] != 32 || big["gutter"] != 12 || big["tightGap"] != 6 {
 		t.Fatalf("a larger line moves heights only: rowH %v gutter %v tightGap %v", big["rowH"], big["gutter"], big["tightGap"])
+	}
+}
+
+// Sizes.Named is a fresh map: a caller may write its own entries into it.
+func TestSizesNamedGivesAFreshMapEachCall(t *testing.T) {
+	sizes := SizesFor(16, 14, Metrics{})
+	first, second := sizes.Named(), sizes.Named()
+	first["extra"] = 1
+	if _, shared := second["extra"]; shared {
+		t.Errorf("a write into one Named map shows in another")
 	}
 }
 
