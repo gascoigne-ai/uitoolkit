@@ -3,7 +3,6 @@
 package x11
 
 import (
-	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -175,6 +174,3 @@ func prepare(functions *xlib) error {
 	functions.setErrorHandler(purego.NewCallback(func(_, _ uintptr) uintptr { return 0 }))
 	return nil
 }
-
-// errNoDisplay is a server that cannot be reached.
-var errNoDisplay = errors.New("no X display: is DISPLAY set?")

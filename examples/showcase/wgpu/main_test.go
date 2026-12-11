@@ -68,6 +68,7 @@ func TestMain(suite *testing.M) {
 			log.Fatal(err)
 		}
 	}
+	release := holdServer()
 	finished := make(chan int)
 	go func() { finished <- suite.Run() }()
 	for {
@@ -75,6 +76,7 @@ func TestMain(suite *testing.M) {
 		case run := <-mainThread:
 			run()
 		case code := <-finished:
+			release()
 			// os.Exit skips deferred calls, so the sandbox is removed here.
 			if err := os.RemoveAll(root); err != nil {
 				log.Print(err)

@@ -51,7 +51,7 @@ func Connect() (*Conn, error) {
 	}
 	display := functions.openDisplay(0)
 	if display == 0 {
-		return nil, errNoDisplay
+		return nil, displayError(os.Getenv("DISPLAY"))
 	}
 	conn := &Conn{functions: functions, display: display}
 	if process.ioExit != 0 {
