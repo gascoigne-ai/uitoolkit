@@ -26,3 +26,22 @@ func TestEveryShotHasAWgpuTolerance(t *testing.T) {
 		}
 	}
 }
+
+// The pixel limits carry the margin the user approved (2026-12-11) over what
+// was measured, rounded up, so runner noise of a few pixels does not fail CI;
+// the worst step has none.
+func TestALimitAllowsTheApprovedMarginOverTheMeasurement(t *testing.T) {
+	tests := []struct {
+		measured, worst, wantPixels int
+	}{
+		{100, 50, 105},
+		{351, 59, 369},
+		{0, 30, 0},
+	}
+	for _, test := range tests {
+		got := upTo(test.measured, uint8(test.worst))
+		if got.MaxPixels != test.wantPixels || int(got.MaxDelta) != test.worst || got.NoiseFloor != NoiseFloor {
+			t.Errorf("upTo(%d, %d) = %+v, want %d pixels, worst %d", test.measured, test.worst, got, test.wantPixels, test.worst)
+		}
+	}
+}

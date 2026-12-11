@@ -71,7 +71,10 @@ Next, in order:
    test); the `internal/shell` sandbox; the docs. The software driver test only read back its own
    variable; it now has a process allowed no driver open no window (rated 3 x 3). `New` without a
    Vulkan driver (3 x 7) and its test are on `main`.
-2. The user approves the per-shot tolerances (`examples/showcase/internal/wgpubackend`, marked NOT YET APPROVED; no margin, each the larger of Metal and lavapipe; remove the mark when approved). Also to approve: the two difference classes the renderer's scenes do not have (pictures drawn below half size, worst 67, because Ebitengine uses mipmaps; text one step past the floor). Note from the docs of the commit: the edge test is loose for shifted small pictures. Open: keep zero margin, given that only the two measured platforms are known. Keep the parity test (about 2 minutes) in `make test`.
+2. Done (user, 2026-12-11): the tolerances, the two difference classes and zero margin replaced by
+   a 5% pixel margin (`marginPercent`; worst steps have none) are approved, the marks removed.
+   Metal re-measured on 2026-12-11 (a new column); typography-2x follows Metal at 351. The parity
+   test stays in `make test` (user).
 3. CI green on both jobs for `main` (`ubuntu-latest` Mesa and the runner's Metal are unmeasured; CI may need a pull request or a push to `main` to run).
 4. The manual macOS check with both wgpu binaries beside Ebitengine:
    `make wgpu-native`; `CGO_ENABLED=0 go run ./examples/showcase/wgpu -wgpu-lib <lib>`; `go run -tags wgpu ./examples/showcase -renderer=wgpu -wgpu-lib <lib>`; `go run ./examples/showcase -renderer=ebiten` (`<lib>` is the absolute path of `.cache/wgpu-native/<version>/darwin-arm64/lib/libwgpu_native.dylib`; copy and paste use the real clipboard).
