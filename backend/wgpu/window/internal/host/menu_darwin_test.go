@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -40,7 +41,9 @@ func TestTheMenuBarIsEbitengines(t *testing.T) {
 	withWindow(t, func(window liveWindow) {
 		menus := shownMenus(window)
 
-		const name = "window.test"
+		// AppKit names the menu after the process, which is this test binary
+		// (host.test since the package moved; window.test before).
+		name := filepath.Base(os.Args[0])
 		separator := cocoatest.MenuItem{Separator: true}
 		wantApp := []cocoatest.MenuItem{
 			{Title: "About " + name, Action: "orderFrontStandardAboutPanel:"},
