@@ -468,6 +468,10 @@ func (v *CodeView) updatePointer(ctx *core.Ctx, rect core.Rect, geometry codeGeo
 		}
 		ctx.In.Wheel = 0 // consumed, so an enclosing scroller does not move too
 	}
+	if in.WheelX != 0 { // a touchpad's sideways swipe; on macOS also Shift with a wheel
+		v.ScrollX = clampScroll(v.ScrollX+geometry.wheelDX(in.WheelX, ctx.Feel().WheelColumns), contentW, sizes.viewW)
+		ctx.In.WheelX = 0
+	}
 	if !in.Click || sizes.vTrack.Contains(in.X, in.Y) || sizes.hTrack.Contains(in.X, in.Y) {
 		return
 	}

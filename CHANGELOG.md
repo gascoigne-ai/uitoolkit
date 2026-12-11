@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: `Code` and `Area` scroll sideways with a touchpad's sideways swipe (`Input.WheelX`), and on macOS with Shift and a mouse wheel, which the system sends as a sideways scroll. They read only the vertical wheel, so long lines were out of reach there.
 - Breaking: package `markup` is removed; write views with `view` and `widget` (the showcase shows every element in Go).
 - Breaking: `core.Ctx.SizesScope` is removed.
 - Breaking: `core.Sizes.Scope` is renamed `Sizes.Named`; it returns `map[string]int` (was `map[string]any`).

@@ -180,6 +180,10 @@ func (a *TextArea) updatePointer(ctx *core.Ctx, rect core.Rect, geometry areaGeo
 		}
 		ctx.In.Wheel = 0 // consumed, so an enclosing scroller does not move too
 	}
+	if over && in.WheelX != 0 { // a touchpad's sideways swipe; on macOS also Shift with a wheel
+		a.ScrollX = clampScroll(a.ScrollX+geometry.wheelDX(in.WheelX, ctx.Feel().WheelColumns), geometry.contentW(core.Rect{W: sizes.viewW}), sizes.viewW)
+		ctx.In.WheelX = 0
+	}
 	return pressed
 }
 
