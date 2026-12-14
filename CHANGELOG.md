@@ -13,7 +13,7 @@
 - Added: `focusRingW` (`core.Sizes.FocusRingW`, `core.FocusRingWOf`, a theme key under `metrics.sizes`) and `core.Ctx.FocusRing`.
 - Changed (behavior): the focus ring of `Field`, `Area` and `Code` is 2 pixels thick, was 1.
 - Changed (behavior): the built-in themes draw control outlines (`border-strong`) and `faint` text stronger: outlines reach 3:1 and faint text 4.5:1 on the pane surfaces, up from about 1.5:1 and 3:1. A theme that extends them inherits the new colors.
-- Changed (behavior): `compactH` is at least 24 pixels, so a compact control stays big enough to hit at small text sizes (it was 21 at the smallest). `iconBtnW` and `wordBtnW` follow it. A theme that pins `compactH` still wins.
+- Changed (behavior): `compactH` is at least 24 pixels, so a compact control stays big enough to hit at small text sizes (it was 21 at the smallest; it is now 25 there, which keeps its padding even). `rowH` is at least `compactH` + 2, so at the smallest line a row is 27 pixels, was 25, and the bars built on it grow with it. `iconBtnW` and `wordBtnW` follow `compactH`. A theme that pins `compactH` or `rowH` still wins, and a pinned `compactH` raises an unpinned `rowH` where needed.
 - Fixed: `Code` and `Area` scroll sideways with a touchpad's sideways swipe (`Input.WheelX`), and on macOS with Shift and a mouse wheel, which the system sends as a sideways scroll. They read only the vertical wheel, so long lines were out of reach there.
 - Breaking: package `markup` is removed; write views with `view` and `widget` (the showcase shows every element in Go).
 - Breaking: `core.Ctx.SizesScope` is removed.

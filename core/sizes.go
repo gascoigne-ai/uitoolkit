@@ -176,9 +176,23 @@ func units(count int) func(sizeBase, *Sizes) int {
 	return func(base sizeBase, _ *Sizes) int { return count * base.unit }
 }
 
-// atLeast is derive with a floor of pixels.
-func atLeast(pixels int, derive func(sizeBase, *Sizes) int) func(sizeBase, *Sizes) int {
-	return func(base sizeBase, sizes *Sizes) int { return max(pixels, derive(base, sizes)) }
+// hitTarget is derive kept at minTarget or more. It grows a smaller value in
+// steps of two, so the padding above and below the line stays even: 25 where
+// the plain rule gives an odd height.
+func hitTarget(derive func(sizeBase, *Sizes) int) func(sizeBase, *Sizes) int {
+	return func(base sizeBase, sizes *Sizes) int {
+		height := derive(base, sizes)
+		if height >= minTarget {
+			return height
+		}
+		return minTarget + (minTarget-height)%2
+	}
+}
+
+// aboveCompact is derive kept 2 px over Compact or more, a pixel above and
+// below the compact control that sits in the row.
+func aboveCompact(derive func(sizeBase, *Sizes) int) func(sizeBase, *Sizes) int {
+	return func(base sizeBase, sizes *Sizes) int { return max(derive(base, sizes), sizes.Compact+2) }
 }
 
 // linePlus is a height class: a line box plus units grid steps of padding.
@@ -219,8 +233,9 @@ var sizeRules = [...]sizeRule{
 	{"gutter", func(sizes *Sizes) *int { return &sizes.Gutter }, step(gutterStep), 0, 64},
 	{"dialogPad", func(sizes *Sizes) *int { return &sizes.DialogPad }, step(dialogStep), 0, 64},
 
-	{"rowH", func(sizes *Sizes) *int { return &sizes.Row }, linePlus(6), 8, 160},
-	{"compactH", func(sizes *Sizes) *int { return &sizes.Compact }, atLeast(minTarget, linePlus(4)), 8, 160},
+	// compactH comes before rowH, which stays above it.
+	{"compactH", func(sizes *Sizes) *int { return &sizes.Compact }, hitTarget(linePlus(4)), 8, 160},
+	{"rowH", func(sizes *Sizes) *int { return &sizes.Row }, aboveCompact(linePlus(6)), 8, 160},
 	{"slimH", func(sizes *Sizes) *int { return &sizes.Slim }, linePlus(2), 8, 160},
 	{"labelH", func(sizes *Sizes) *int { return &sizes.Label }, linePlus(3), 8, 160},
 	{"noteH", func(sizes *Sizes) *int { return &sizes.Note },

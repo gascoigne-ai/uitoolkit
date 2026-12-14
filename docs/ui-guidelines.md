@@ -50,12 +50,12 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 
 **Leading** is added to the height classes, the bars built from them, between the wrapped lines of `Paragraph`, and to the rows of `Code` and `Area` (through `monoLinePad`, unless a theme pins it). A single-line `Text` and the checkbox keep the measured line.
 
-**Height classes** are a line plus leading plus padding on both sides, so text sits on whole pixels (with an odd leading or unit, or when `compactH` is at its 24 px minimum, a pixel can be left over):
+**Height classes** are a line plus leading plus padding on both sides, so text sits on whole pixels (with an odd leading or unit a pixel can be left over):
 
 | Name | Role | Rule | Default | Pin range | Use |
 |---|---|---|---|---|---|
-| `rowH` | `RowOf` | line + leading + 6 units | 29 | 8..160 | list and table rows, buttons, fields, form rows |
-| `compactH` | `CompactOf` | line + leading + 4 units, at least 24 (a click target) | 25 | 8..160 | icon buttons, chips, inline fields, menu rows, sliders |
+| `rowH` | `RowOf` | line + leading + 6 units, at least `compactH` + 2 | 29 | 8..160 | list and table rows, buttons, fields, form rows |
+| `compactH` | `CompactOf` | line + leading + 4 units; below 24 (a click target) it grows to 24 or 25, keeping the padding even | 25 | 8..160 | icon buttons, chips, inline fields, menu rows, sliders |
 | `labelH` | `LabelOf` | line + leading + 3 units | 23 | 8..160 | captions; each line of `Lines` |
 | `slimH` | `SlimOf` | line + leading + 2 units | 21 | 8..160 | pills, the smallest buttons |
 | `noteH` | `NoteOf` | small line + leading + 2 units | 19 | 8..160 | one-line notes (`Note`), small `Lines` |
