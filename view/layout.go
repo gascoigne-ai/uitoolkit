@@ -551,6 +551,16 @@ func With(base []Item, opts []Option) []Item {
 // measured from the room's edges and keeps the child inside them.
 func floatRect(element *El, in core.Rect, width, height int) core.Rect {
 	switch element.fl.mode {
+	case floatBelow:
+		x, y := min(in.X+element.fl.x, in.X+in.W-width), in.Y+element.fl.y
+		if y+height > in.Y+in.H {
+			if above := y - element.fl.anchorH - height; above >= in.Y {
+				y = above
+			} else {
+				y = in.Y + in.H - height
+			}
+		}
+		return core.Rect{X: max(x, in.X), Y: max(y, in.Y), W: width, H: height}
 	case floatPoint:
 		x, y := in.X+element.fl.x, in.Y+element.fl.y
 		if x+width > in.X+in.W {

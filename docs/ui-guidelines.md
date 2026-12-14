@@ -277,7 +277,7 @@ A button's `W` is a minimum: the button widens to show its label and cuts it wit
 | `Slider` | a number in a range where the effect can be seen while dragging (`OnSlide`), committed on release (`OnSlideEnd`); `SliderMid` puts a value in the middle |
 | `SegmentChip` row | two to about five exclusive choices |
 | `Menu` / `OpenMenu` | actions, or a short list |
-| `Select` with `SelectList` | one value out of a long list: a field-styled control that opens a searchable list below it. Keep a `SelectState`, mount `SelectList` in the root `Stack` where the popup menu goes, and call `state.Close` on Escape. Up and Down move, Enter picks. |
+| `Select` with `SelectList` | one value out of a long list: a field-styled control that opens a searchable list below it, or above it where there is no room below. Keep a `SelectState`, mount `SelectList` in the root `Stack` where the popup menu goes, and call `state.Close` on Escape. Up and Down move, Enter without a modifier picks. Closing, by a pick, `Close` or a click outside, gives the keyboard back to the control. Ctrl and Alt chords do not open it. |
 
 All of them take `OnChange` (or `OnClick`) and leave the value to the app: the app flips its own bool and the next frame shows it.
 
@@ -357,7 +357,7 @@ The window's root is a `Stack`; children later in it are drawn over earlier ones
 
 - At most one popup menu is open; it lives in `ctx.Menu`, so any element can open one. `OpenMenu` replaces an open one.
 - A `Modal` element swallows every click; a click outside runs its `OnDismiss` unless it has `KeepOnOutsideClick` (dialogs do). `DismissMargin(px)` counts clicks near its edge as inside (`DismissMarginOf` takes a size role).
-- `FloatAt(x, y)` places a floating element and keeps it inside its `Stack`; `FloatCenter()` centers it; `FloatTR(top, right)` pins it to the top right.
+- `FloatAt(x, y)` places a floating element and keeps it inside its `Stack`; `FloatBelow(anchor)` hangs it under a rect, or above it where there is no room below; `FloatCenter()` centers it; `FloatTR(top, right)` pins it to the top right.
 - The margins of every child of a `Stack` are kept free between that child and the `Stack`. A child that does not float fills the `Stack` less its margins, whatever its own size, bounds or alignment; float one that should keep its size or position. A floating element with a margin is inset: it is centered, pinned, placed at a point and dragged (`Moved`) within the `Stack` less those margins (a point is measured from that room's top left corner), and is never larger than it.
 - An app that skips drawing while idle keeps drawing while `TooltipState.Waiting()` is true, and when `ctx.CaretReads` moved during the last draw (the caret blinks). `view.ModalLayer`, `DrawBelow` and `DrawFrom` let it keep the part under a modal in an image and redraw only the layers.
 

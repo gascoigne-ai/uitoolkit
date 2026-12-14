@@ -21,8 +21,8 @@ type SelectState struct {
 
 // selectOpened is where the list opened and what it highlights.
 type selectOpened struct {
-	x, y, w int // below the control, and as wide
-	hot     int // the highlighted row among the matches
+	anchor core.Rect // the control: the list hangs under it, as wide
+	hot    int       // the highlighted row among the matches
 	// bySpace: Space opened the list and has not been pressed since, so the
 	// spaces still typed are its repeats.
 	bySpace bool
@@ -31,8 +31,16 @@ type selectOpened struct {
 // IsOpen reports whether the list is open.
 func (s *SelectState) IsOpen() bool { return s.open != nil }
 
-// Close closes the list without picking, as the app's Escape does.
-func (s *SelectState) Close() { s.open = nil }
+// Close closes an open list without picking, as the app's Escape does, and
+// gives the keyboard back to the control.
+func (s *SelectState) Close() {
+	if s.open == nil {
+		return
+	}
+	s.open = nil
+	s.Search.SetFocus(false)
+	s.Focused = true
+}
 
 // HasFocus reports whether the closed control has the keyboard focus.
 func (s *SelectState) HasFocus() bool { return s.Focused }
@@ -57,8 +65,11 @@ func (*selectB) KeepsTab() bool         { return false }
 func (b *selectB) Update(element *El, ctx *core.Ctx) {
 	in, rect := ctx.In, element.Rect()
 	clicked := in.Hit(rect)
-	keyed := b.state.Focused && (in.Enter || in.Pressed(render.KeySpace))
-	if in.Click && !clicked {
+	// Only the owner of the frame acts: the key that made a handler move the
+	// focus here is not the control's, nor is a Ctrl or Alt chord.
+	keyed := b.state.Focused && ctx.FocusOwner == Focuser(b.state) && !in.Ctrl && !in.Alt &&
+		(in.Enter || in.Pressed(render.KeySpace))
+	if in.Click && !clicked && ctx.FocusOwner == Focuser(b.state) {
 		b.state.Focused = false
 	}
 	bySpace := keyed && in.Pressed(render.KeySpace)
@@ -71,7 +82,7 @@ func (b *selectB) Update(element *El, ctx *core.Ctx) {
 	b.state.Search.Focused = true
 	hot := max(min(b.selected, b.count-1), 0)
 	ctx.FocusOwner = &b.state.Search // the list is not in the tree yet
-	b.state.open = &selectOpened{x: rect.X, y: rect.Y + rect.H, w: rect.W, hot: hot, bySpace: bySpace}
+	b.state.open = &selectOpened{anchor: rect, hot: hot, bySpace: bySpace}
 	// open on the chosen item, in the middle of the rows in view
 	rowH, shown := ctx.Sizes.Row, selectShown(ctx, b.count)
 	b.state.scroll.Y = max(min(hot*rowH-(shown-rowH)/2, b.count*rowH-shown), 0)
@@ -91,7 +102,7 @@ func (b *selectB) DrawOver(element *El, ctx *core.Ctx, dst render.Canvas) {
 
 // Select is a drop-down: a field-styled control showing items[selected], or
 // nothing when selected is out of range, that opens a searchable list below
-// itself on a click, or on Enter or Space once Tab has focused it. Mount
+// itself, or above where there is no room below, on a click, or on Enter or Space once Tab has focused it. Mount
 // SelectList with the same state and items to show the list.
 //
 // The name is also that of view.El.Select, which runs the OnSelect handler: an
@@ -155,7 +166,7 @@ func (b *selectListB) Update(_ *El, ctx *core.Ctx) {
 		top, shown := opened.hot*rowH, selectShown(ctx, len(matches))
 		b.state.scroll.Y = max(min(b.state.scroll.Y, top), top+rowH-shown)
 	}
-	if ctx.In.Enter && len(matches) > 0 {
+	if ctx.In.Enter && !ctx.In.Ctrl && !ctx.In.Alt && !ctx.In.Shift && len(matches) > 0 {
 		ctx.In.Enter = false
 		ctx.Fired++
 		b.pick(ctx, matches[opened.hot])
@@ -189,7 +200,6 @@ func SelectList(ctx *core.Ctx, state *SelectState, items []string, opts ...Optio
 	var list *El
 	pick := func(ctx *core.Ctx, index int) {
 		state.Close()
-		state.Focused = true
 		list.Select(index)
 	}
 	first := min(state.scroll.Y/rowH, count)
@@ -209,8 +219,8 @@ func SelectList(ctx *core.Ctx, state *SelectState, items []string, opts ...Optio
 	}
 	searched := func() { opened.hot, state.scroll.Y = 0, 0 }
 	list = Custom(&selectListB{state: state, items: items, pick: pick}, With([]Item{
-		W(max(opened.w, ctx.Sizes.MenuMinW)), PadOf(core.MenuPadOf), GapOf(core.TightGapOf), Bg(core.Bg), Control("menu"), Shadow(),
-		FloatAt(opened.x, opened.y), Modal(), FocusScope(), OnDismiss(state.Close),
+		W(max(opened.anchor.W, ctx.Sizes.MenuMinW)), PadOf(core.MenuPadOf), GapOf(core.TightGapOf), Bg(core.Bg), Control("menu"), Shadow(),
+		FloatBelow(opened.anchor), Modal(), FocusScope(), OnDismiss(state.Close),
 		Field(&state.Search, HOf(core.RowOf), Bg(core.Sunken), Placeholder("Search"), OnChange(searched), TextMenu(&state.Search)),
 		body,
 	}, opts)...)

@@ -1297,7 +1297,8 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   past an outline or tab edges in the ring's color, on the element the ring is on (`El.ringInset`).
 - **Select.** `widget.Select` is the closed control and `widget.SelectList` the overlay the app
   mounts in the root `Stack`, as with the popup menu. `SelectState` is the focus identity of the
-  control. `Update` writes where the list opens and scrolls; building the list writes nothing.
+  control, and only the frame's owner opens it from the keyboard. `Update` writes the control's rect,
+  under which `view.FloatBelow` hangs the list, and scrolls; building the list writes nothing.
 - **Caret blink** is on by default: `Ctx.Caret` (`core.Caret`: a shape, block, bar or
   underline, and `Steady`) is zero for a blinking block. A steady caret is always visible and
   `Ctx.CaretReads` does not move; it moves only while blinking. The blink follows the clock

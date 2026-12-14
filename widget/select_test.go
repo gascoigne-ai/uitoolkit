@@ -254,3 +254,124 @@ func TestSelectHoldsTheKeyboard(t *testing.T) {
 	harness.frame(core.Input{Enter: true})
 	check("the frame of a pick")
 }
+
+// Ctrl and Alt chords are the app's, so none of them opens the list.
+func TestSelectIgnoresChords(t *testing.T) {
+	space := core.Input{Typed: []rune(" "), Keys: []render.Key{render.KeySpace}}
+	ctrlSpace, altSpace := space, space
+	ctrlSpace.Ctrl, altSpace.Alt = true, true
+	for name, chord := range map[string]core.Input{
+		"ctrl+enter": {Enter: true, Ctrl: true}, "alt+enter": {Enter: true, Alt: true},
+		"ctrl+space": ctrlSpace, "alt+space": altSpace,
+	} {
+		harness := newSelectHarness(t, []string{"a"}, 0)
+		harness.frame(core.Input{Tab: true})
+		harness.frame(chord)
+		if harness.state.IsOpen() {
+			t.Errorf("%s opened the list", name)
+		}
+	}
+}
+
+// The Enter that makes a handler move the focus to a Select is not the
+// Select's: it opens from the next press on.
+func TestSelectOpensOnlyWhileItOwnsTheKeyboard(t *testing.T) {
+	ctx := testCtx(t)
+	state, other := &SelectState{}, &FocusState{Focused: true}
+	root := Col(
+		Row(Select(state, []string{"a"}, 0, W(200))),
+		Row(Button("Jump", Focus(other), OnClick(func() { state.Focused = true }))),
+	)
+	Layout(ctx, root, 600, 600)
+	ctx.In = core.Input{Enter: true}
+	Update(ctx, root)
+	if state.IsOpen() || !state.Focused {
+		t.Errorf("open=%v focused=%v, want the focus moved and the list closed", state.IsOpen(), state.Focused)
+	}
+}
+
+// Enter with a modifier is an app's shortcut, not a pick.
+func TestSelectDoesNotPickOnModifiedEnter(t *testing.T) {
+	for name, chord := range map[string]core.Input{
+		"ctrl": {Enter: true, Ctrl: true}, "alt": {Enter: true, Alt: true}, "shift": {Enter: true, Shift: true},
+	} {
+		harness := newSelectHarness(t, []string{"a", "b"}, 0)
+		harness.open(t)
+		harness.frame(chord)
+		if len(harness.picked) != 0 || !harness.state.IsOpen() {
+			t.Errorf("%s+enter: picked %v, open %v", name, harness.picked, harness.state.IsOpen())
+		}
+	}
+}
+
+// Closing the list, by the app's Escape or a click outside, gives the keyboard
+// back to the control. Close on a closed Select takes nothing.
+func TestSelectCloseReturnsTheFocus(t *testing.T) {
+	for name, close := range map[string]func(harness *selectHarness){
+		"Close":         func(harness *selectHarness) { harness.state.Close(); harness.build(); harness.frame(core.Input{}) },
+		"outside click": func(harness *selectHarness) { harness.frame(core.Input{X: 590, Y: 590, Click: true}) },
+	} {
+		harness := newSelectHarness(t, []string{"a"}, 0)
+		harness.open(t)
+		close(harness)
+		harness.frame(core.Input{})
+		if harness.state.IsOpen() || !harness.state.Focused || harness.state.Search.Focused {
+			t.Errorf("%s: open=%v focused=%v search=%v", name, harness.state.IsOpen(), harness.state.Focused, harness.state.Search.Focused)
+		}
+	}
+	closed := SelectState{}
+	closed.Close()
+	if closed.Focused {
+		t.Error("Close on a closed Select took the focus")
+	}
+}
+
+// The list opens below the control, and above it, clear of it, when there is
+// no room below.
+func TestSelectOpensAboveWhenThereIsNoRoomBelow(t *testing.T) {
+	for name, above := range map[string]bool{"room below": false, "at the bottom": true} {
+		ctx := testCtx(t)
+		state := &SelectState{}
+		items := []string{"a", "b", "c"}
+		var control *El
+		var list Node
+		build := func() *El {
+			control = Select(state, items, 0, W(200))
+			list = SelectList(ctx, state, items)
+			return Stack(Col(If(above, Spacer()), Row(control)), list)
+		}
+		root := build()
+		Layout(ctx, root, 600, 400)
+		box := control.Rect()
+		ctx.In = core.Input{X: box.X + 5, Y: box.Y + 5, Click: true}
+		Update(ctx, root)
+		Layout(ctx, build(), 600, 400)
+		box, panel := control.Rect(), list.Rect()
+		if above && panel.Y+panel.H != box.Y {
+			t.Errorf("%s: list ends at %d, control starts at %d", name, panel.Y+panel.H, box.Y)
+		}
+		if !above && panel.Y != box.Y+box.H {
+			t.Errorf("%s: list starts at %d, control ends at %d", name, panel.Y, box.Y+box.H)
+		}
+	}
+}
+
+// A click whose handler hands the keyboard to a closed Select is a click
+// outside it, and must not take the focus it just asked for.
+func TestSelectKeepsTheFocusAClickAsksFor(t *testing.T) {
+	ctx := testCtx(t)
+	state := &SelectState{}
+	root := Row(
+		Select(state, []string{"a"}, 0, W(200)),
+		Button("x", W(40), OnClick(func() { state.Focused = true })),
+	)
+	Layout(ctx, root, 600, 40)
+	button := root.Children()[1].Rect()
+	ctx.In = core.Input{X: button.X + 2, Y: button.Y + 2, Click: true}
+	Update(ctx, root)
+	ctx.In = core.Input{}
+	Update(ctx, root)
+	if !state.Focused {
+		t.Error("the click that asked for the focus took it away")
+	}
+}

@@ -36,7 +36,7 @@
 //	State      Disabled El.IsDisabled   Focus FocusGroup (state: FocusState)
 //	Extend     Behavior Base Linear Custom Describer PreUpdater OverDrawer Scroller Focusable Focuser Linear.LayoutIn (El.Inner El.InFlow El.KeepsInView El.Behavior El.Place El.FixedSize El.MaxHeight El.ColorToken El.HoverColorToken El.Face)   a component outside this package is an element through these
 //	Layers     ModalLayer DrawBelow DrawFrom   (draw the window under the first modal once, the rest every frame)
-//	Overlay    FloatTR FloatAt FloatAtOf FloatCenter Moved MoveState DragHandle DismissMargin DismissMarginOf RoundT RoundB RoundBL Modal KeepOnOutsideClick OnDismiss FocusScope
+//	Overlay    FloatTR FloatAt FloatAtOf FloatBelow FloatCenter Moved MoveState DragHandle DismissMargin DismissMarginOf RoundT RoundB RoundBL Modal KeepOnOutsideClick OnDismiss FocusScope
 //
 // A side is a letter suffix (PadL, PadT, PadR, PadB) and an axis is X or
 // Y (PadX is left and right).
@@ -166,7 +166,8 @@ type floatOpts struct {
 	on         bool
 	mode       floatMode
 	top, right int // floatCorner: the distance from the top and right edges
-	x, y       int // floatPoint: the top-left point
+	x, y       int // floatPoint and floatBelow: the top-left point
+	anchorH    int // floatBelow: the height of the anchor above that point
 	moved      *MoveState
 }
 
