@@ -64,7 +64,7 @@ func tabItems(items []TabItem, active int, onSelect func(i int)) []Item {
 // Tabs does not offer) uses it the same way.
 func ActiveTab() Option {
 	return func(tab *El) {
-		for _, option := range []Option{Bg(core.Bg), EdgeT(core.AccentLine), KeepInView()} {
+		for _, option := range []Option{Bg(core.Bg), EdgeT(core.AccentLine), EdgeWidthOf(core.TabEdgeWOf), KeepInView()} {
 			option(tab)
 		}
 	}

@@ -1239,8 +1239,9 @@ rules). `examples/showcase` uses the exported API only.
 - **Families stay whole.** An option family (`MinW`, `AlignStart`, `JustifyBetween`, `PadL`...) is
   exported even where the app uses part of it, since a half family breaks rule 1; helpers only the
   toolkit uses are unexported. Borders are one-pixel hairlines in a token; `EdgeT/L/R/B` are the
-  separate lines `edgeW` (3) thick, of which `EdgeT` is the open tab's bar. `edgeW` is the hair
-  step and half of it again (`hairAndHalf`), not a row of its own, so the family keeps one width.
+  separate lines `edgeW` (2) thick, or of the size `view.EdgeWidthOf` names (one width for all
+  edged sides of an element). The open tab's bar is an `EdgeT` of `tabEdgeW`, a row of its own
+  (the hair step and half of it again, `hairAndHalf`), so lines an app draws keep their width.
   The open tab (`widget.ActiveTab`) is a `Bg` fill and that bar: the fill is drawn after the strip's
   bottom line and covers it, so the tab joins its pane with no drawing of its own. The `Round` family is only the corner masks a panel needed
   (`RoundT`, `RoundB`, `RoundBL`; see Exceptions).

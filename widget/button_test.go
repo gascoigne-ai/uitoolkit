@@ -241,7 +241,7 @@ func TestTabBarLeavesRoomAboveTheTabs(t *testing.T) {
 // The open tab joins the pane below it: the pane background with an accent bar
 // on top, no outline down the sides, and kept in view when the strip scrolls.
 func TestActiveTabLookIsOneOption(t *testing.T) {
-	hasProps(t, Row(ActiveTab()), "bg=bg", "edge=accent-line", "edgeTop=true", "reveal=true")
+	hasProps(t, Row(ActiveTab()), "bg=bg", "edge=accent-line", "edgeTop=true", "edgeW=3", "reveal=true")
 	if line := props(Row(ActiveTab())); contains(line, "edgeLeft") || contains(line, "edgeRight") {
 		t.Errorf("the open tab has no side outline: %q", line)
 	}

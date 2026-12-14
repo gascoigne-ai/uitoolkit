@@ -27,7 +27,7 @@
 //	Spacing    Pad PadX PadY PadL PadT PadR PadB   Margin MarginX MarginY MarginL MarginT MarginR MarginB   Gap
 //	Sized      PadOf PadXOf PadYOf PadLOf PadTOf PadROf PadBOf GapOf MarginOf MarginXOf MarginYOf MarginLOf MarginTOf MarginROf MarginBOf   (follow the context's Sizes)
 //	Layout     Row Col Stack Spacer HRule VRule VRuleInset   AlignItems AlignSelf JustifyContent
-//	Look       Bg Border BorderX BorderY BorderL BorderT BorderR BorderB HoverBg BorderInset Shadow Control EdgeT EdgeL EdgeR EdgeB HoverColor Lighten
+//	Look       Bg Border BorderX BorderY BorderL BorderT BorderR BorderB HoverBg BorderInset Shadow Control EdgeT EdgeL EdgeR EdgeB EdgeWidthOf HoverColor Lighten
 //	Text       Text Caption Lines   Color Muted Bold Small Mono FontSource Ellipsis TextCenter
 //	Input      OnChange   (the text inputs, Field and its options, are in package widget)
 //	Events     OnClick OnClickAt OnRightClick OnRightClickIn OnMiddleClick OnDoubleClick OnDragOver   Tooltip KeepInView
@@ -96,6 +96,7 @@ type El struct {
 
 	edgeTok                                  core.Token // Edges: the color of the outline
 	edgeTop, edgeLeft, edgeRight, edgeBottom bool
+	edgeW                                    int    // Edges: the thickness EdgeWidthOf names; 0 = Sizes.EdgeW
 	control                                  string // the theme control style that shapes and shades this element
 	tip                                      string // tooltip text, shown after the pointer rests on the element
 	reveal                                   bool   // an HScroll keeps this child in view when it becomes the flagged one

@@ -65,7 +65,8 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 | Step (default px) | Name | Role | Pin range | Where it goes |
 |---|---|---|---|---|
 | `hair` (2) | `tabLead` | `TabLeadOf` | 0..32 | room before the first tab |
-| | `edgeW` | `EdgeWOf` | 1..8 | the accent bar of the open tab; the one exception to a role being one step: the step and half of it again (3) |
+| | `edgeW` | `EdgeWOf` | 1..8 | an edge line (`EdgeT/L/R/B`) |
+| | `tabEdgeW` | `TabEdgeWOf` | 1..8 | the accent bar of the open tab; the one exception to a role being one step: the step and half of it again (3) |
 | | `caretW` | `CaretWOf` | 1..8 | bar or underline caret |
 | | `focusRingW` | `FocusRingWOf` | 1..8 | focus ring |
 | `near` (4) | `nearGap` | `NearGapOf` | 0..64 | items that read as one: a label and its count |
@@ -216,7 +217,7 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 - `Switch` and the slider track are pills while corners are soft or round, and square when corners are square.
 - Toasts and tabs take no control, so they stay square under every corner setting.
 - Borders are one-pixel hairlines in a token, drawn `ctx.LineWidth()` device pixels thick (the scale rounded, at least 1). Edges snap to device pixels, so neighbours share an edge.
-- The open tab's top bar is one of the separate `Edge` family, `edgeW` (3 px) thick (`EdgeT`, `EdgeL`, `EdgeR`, `EdgeB`).
+- The separate `Edge` family (`EdgeT`, `EdgeL`, `EdgeR`, `EdgeB`) draws lines `edgeW` (2 px) thick, or of the size `EdgeWidthOf` names. The open tab's top bar is an `EdgeT` of `tabEdgeW` (3 px).
 - Bars are separated by `Border`, never `Rule`.
 - Floating panels (dialogs, menus, toasts) cast a `Shadow` shifted by `shadowOffset` (4), not blurred.
 
@@ -292,7 +293,7 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 | `Table` | rows with columns: uppercase small bold muted header on `Panel`, rows `rowH` on `Sunken`, a `BorderSoft` hairline between rows, the row under the pointer lit, cells padded `cellPad`. Opt-ins: `Zebra`, draggable column dividers (`State`, columns at least `minColumnW`), editable cells, a lead column, a detail under a row, row drag handles. |
 | `KeyChips` | a key combination such as `Ctrl+Shift+Tab`, one chip per key |
 
-**Tabs.** For the keyboard give the strip `view.FocusGroup(&state, active)` and `OnSelect`. `TabBar` holds `Tabs` (or `ScrollTabs` when the labels may not fit). The bar is `tabBarH` with `tabGap` above the tabs and a `Border` line under the inactive ones; inactive labels are `Muted`. The open tab is solid: it is filled with the pane color `Bg`, over the strip's line, so it joins its pane; its label is in `Text` and an `AccentLine` bar `edgeW` (3 px) thick lies on its top. It has no outline on its sides. `ActiveTab()` gives a hand-built tab the same look; over a pane of another color, give the tab that `Bg` after it. No tab label is bold.
+**Tabs.** For the keyboard give the strip `view.FocusGroup(&state, active)` and `OnSelect`. `TabBar` holds `Tabs` (or `ScrollTabs` when the labels may not fit). The bar is `tabBarH` with `tabGap` above the tabs and a `Border` line under the inactive ones; inactive labels are `Muted`. The open tab is solid: it is filled with the pane color `Bg`, over the strip's line, so it joins its pane; its label is in `Text` and an `AccentLine` bar `tabEdgeW` (3 px) thick lies on its top. It has no outline on its sides. `ActiveTab()` gives a hand-built tab the same look; over a pane of another color, give the tab that `Bg` after it. No tab label is bold.
 
 **Containers.**
 

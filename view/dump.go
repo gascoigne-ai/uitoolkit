@@ -101,6 +101,7 @@ var dumpedAttributes = []dumpAttribute{
 	textAttribute("hoverBg", func(element *El) string { return string(element.hoverBg) }),
 	textAttribute("hoverColor", func(element *El) string { return string(element.hoverColor) }),
 	textAttribute("edge", func(element *El) string { return string(element.edgeTok) }),
+	numberAttribute("edgeW", func(element *El) int { return element.edgeW }),
 	textAttribute("roundCtl", func(element *El) string { return element.roundCtl }),
 	numberAttribute("roundCorners", func(element *El) int { return int(element.roundCorners) }),
 	numberAttribute("alignItems", func(element *El) int { return int(element.alignItems) }),

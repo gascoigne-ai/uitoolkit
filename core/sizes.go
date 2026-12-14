@@ -44,7 +44,8 @@ type Sizes struct {
 	// chips), LooseGap for the blocks of a pane stacked in a column and for
 	// rows whose items need more air.
 	TabLead      int // room before the first tab of a strip
-	EdgeW        int // the width of an edge line, such as the accent bar of an open tab
+	EdgeW        int // the width of an edge line (view.EdgeT, EdgeL, EdgeR and EdgeB)
+	TabEdgeW     int // the accent bar on top of the open tab
 	CaretW       int // the thickness of a bar or underline caret
 	FocusRingW   int // the thickness of the ring around the focused control
 	RowBarW      int // the accent bar down the left edge of a selected list row
@@ -220,7 +221,8 @@ func fixed(pixels int) func(sizeBase, *Sizes) int {
 // 150 rows, or when something looks a name up every frame.
 var sizeRules = [...]sizeRule{
 	{"tabLead", func(sizes *Sizes) *int { return &sizes.TabLead }, step(hairStep), 0, 32},
-	{"edgeW", func(sizes *Sizes) *int { return &sizes.EdgeW }, hairAndHalf, 1, 8},
+	{"edgeW", func(sizes *Sizes) *int { return &sizes.EdgeW }, step(hairStep), 1, 8},
+	{"tabEdgeW", func(sizes *Sizes) *int { return &sizes.TabEdgeW }, hairAndHalf, 1, 8},
 	{"caretW", func(sizes *Sizes) *int { return &sizes.CaretW }, step(hairStep), 1, 8},
 	{"focusRingW", func(sizes *Sizes) *int { return &sizes.FocusRingW }, step(hairStep), 1, 8},
 	{"rowBarW", func(sizes *Sizes) *int { return &sizes.RowBarW }, units(2), 1, 16},
@@ -379,6 +381,7 @@ func WordBtnOf(sizes Sizes) int          { return sizes.WordBtnW }
 func CheckboxOf(sizes Sizes) int         { return sizes.Checkbox }
 func TabLeadOf(sizes Sizes) int          { return sizes.TabLead }
 func EdgeWOf(sizes Sizes) int            { return sizes.EdgeW }
+func TabEdgeWOf(sizes Sizes) int         { return sizes.TabEdgeW }
 func CaretWOf(sizes Sizes) int           { return sizes.CaretW }
 func FocusRingWOf(sizes Sizes) int       { return sizes.FocusRingW }
 func RowBarWOf(sizes Sizes) int          { return sizes.RowBarW }

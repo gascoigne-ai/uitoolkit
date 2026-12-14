@@ -125,8 +125,9 @@ func TestFocusRingClearsAnOutlineInItsColor(t *testing.T) {
 		{"other outline", []Option{Bg(core.Sunken), Border(core.BorderStrong)}, render.Box{X1: 40, Y1: 20}},
 		{"selected chip", []Option{Control("button"), Bg(core.AccentSoft), Border(core.AccentLine)}, render.Box{X0: 2, Y0: 2, X1: 38, Y1: 18}},
 		{"primary", []Option{Control("primary"), Bg(core.Accent)}, render.Box{X0: 2, Y0: 2, X1: 38, Y1: 18}},
-		{"top edge only", []Option{Bg(core.Bg), EdgeT(core.AccentLine)}, render.Box{Y0: 4, X1: 40, Y1: 20}},
-		{"three edges", []Option{Bg(core.Bg), EdgeT(core.AccentLine), EdgeL(core.AccentLine), EdgeR(core.AccentLine)}, render.Box{X0: 4, Y0: 4, X1: 36, Y1: 20}},
+		{"top edge only", []Option{Bg(core.Bg), EdgeT(core.AccentLine)}, render.Box{Y0: 3, X1: 40, Y1: 20}},
+		{"thick top edge", []Option{Bg(core.Bg), EdgeT(core.AccentLine), EdgeWidthOf(core.TabEdgeWOf)}, render.Box{Y0: 4, X1: 40, Y1: 20}},
+		{"three edges", []Option{Bg(core.Bg), EdgeT(core.AccentLine), EdgeL(core.AccentLine), EdgeR(core.AccentLine)}, render.Box{X0: 3, Y0: 3, X1: 37, Y1: 20}},
 	}
 	for _, test := range tests {
 		items := []Item{W(40), H(20), Focus(&FocusState{Focused: true})}

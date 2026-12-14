@@ -436,7 +436,7 @@ func (e *El) drawAfter(ctx *core.Ctx, canvas render.Canvas) {
 	}
 
 	if e.edgeTok != "" { // the open tab's outline: top, left and right, bottom left open unless EdgeB asks
-		col, edge := ctx.Color(e.edgeTok), ctx.Sizes.EdgeW
+		col, edge := ctx.Color(e.edgeTok), e.edgeWidth(ctx)
 		if e.edgeTop {
 			ctx.Fill(canvas, core.Rect{X: r.X, Y: r.Y, W: r.W, H: edge}, col)
 		}

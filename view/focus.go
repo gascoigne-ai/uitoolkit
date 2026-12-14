@@ -179,7 +179,7 @@ func (e *El) ringInset(ctx *core.Ctx) sides {
 	edged := e.edgeTok != "" && ctx.Color(e.edgeTok) == ring
 	inset := func(edge bool) int {
 		if edged && edge {
-			return max(ctx.Sizes.EdgeW+1, outline)
+			return max(e.edgeWidth(ctx)+1, outline)
 		}
 		return outline
 	}

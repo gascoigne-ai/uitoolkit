@@ -28,6 +28,7 @@ const (
 	slotFloatX
 	slotFloatY
 	slotDismissMargin
+	slotEdgeW
 	slotCount
 )
 
@@ -50,6 +51,7 @@ var slotFields = [slotCount]func(element *El) *int{
 	slotFloatX:        func(element *El) *int { return &element.fl.x },
 	slotFloatY:        func(element *El) *int { return &element.fl.y },
 	slotDismissMargin: func(element *El) *int { return &element.dismissMargin },
+	slotEdgeW:         func(element *El) *int { return &element.edgeW },
 }
 
 // follow makes the slots take size from the context's Sizes at every Layout.

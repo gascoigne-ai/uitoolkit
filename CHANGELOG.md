@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Changed (behavior): the open tab of `Tabs`, `ScrollTabs` and `ActiveTab` is solid: the pane background with a 3 px accent bar on top, without the accent outline down its sides. `edgeW` is 3 by default, was 2, and is the `hair` step and half of it again, so `EdgeL`, `EdgeR` and `EdgeB` lines are thicker too. The focus ring of a control with edges in the accent goes inside only the sides that have one.
+- Changed (behavior): the open tab of `Tabs`, `ScrollTabs` and `ActiveTab` is solid: the pane background with a 3 px accent bar on top, without the accent outline down its sides. The focus ring of a control with edges in the accent goes inside only the sides that have one.
+- Added: the size `tabEdgeW` (`core.Sizes.TabEdgeW`, `core.TabEdgeWOf`), the thickness of that bar, and `view.EdgeWidthOf`, which sets the thickness of an element's edge lines; other `EdgeT`, `EdgeL`, `EdgeR` and `EdgeB` lines stay `edgeW` (2) thick. `Dump` prints `edgeW=N` where `EdgeWidthOf` is set.
 - Added: `core.Ctx.KeyboardHeld`: whether a text widget, a focused control or an open `SelectList` has the keyboard, so an app can keep its own plain keys out of the way.
 - Changed (behavior): a focus taken during a frame names `core.Ctx.FocusOwner`, and blurs the owner before it, when `view.Update` returns, not on the next call.
 - Added: `view.FocusGroup`: a tab strip or a row of segment chips is one Tab stop, the arrows select the neighbouring choice through `OnSelect` and Enter or Space clicks the current one. The choices are the children with an `OnClick`. `Dump` prints `current=N`.
