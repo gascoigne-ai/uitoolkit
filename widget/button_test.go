@@ -144,11 +144,11 @@ func TestSegmentIconChipLightsOnlyTheSelectedOption(t *testing.T) {
 	}
 }
 
-// A list row shows the selection with a fixed background and any other row
+// A list row shows the selection with the soft accent fill and any other row
 // with a hover tint; the options of the caller (height, click) still apply.
 func TestListRowLooksSelectedOrHoverable(t *testing.T) {
 	selected := ListRow(true, H(28), OnClick(func() {}))
-	hasProps(t, selected, "control=row", "bg=selected", "h=28", "onClick=true")
+	hasProps(t, selected, "control=row", "bg=accent-soft", "h=28", "onClick=true")
 	if line := props(selected); contains(line, "hoverBg") {
 		t.Errorf("a selected row has no hover tint: %q", line)
 	}

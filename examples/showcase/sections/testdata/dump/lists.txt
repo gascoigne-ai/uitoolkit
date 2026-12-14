@@ -31,7 +31,7 @@ flow grow=1 rect=0,0,844,683
         textB text="Certificates" fg=muted rect=1054,15,76,17
   splitB grow=1 rect=0,41,844,642
     scrollB grow=1 bg=sunken clip=true rect=0,41,260,642
-      flow h=29 padL=12 padR=12 gap=8 bg=selected control=row alignItems=2 onClick=true rect=0,41,252,29
+      selectedRowB h=29 padL=12 padR=12 gap=8 bg=accent-soft control=row alignItems=2 onClick=true rect=0,41,252,29
         textB text="Item 1" grow=1 rect=12,47,192,17
         textB text="3 KB" fg=muted small=true rect=212,48,28,15
       flow h=29 padL=12 padR=12 gap=8 control=row hoverBg=hover alignItems=2 onClick=true rect=0,70,252,29

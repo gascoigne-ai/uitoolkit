@@ -149,6 +149,7 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 | `foldColW` | `FoldColWOf` | 9 units | 18 | 0..64 | the column of a `Code` view's fold arrows |
 | `monoTextLead` | `MonoTextLeadOf` | `near` step | 4 | 0..32 | room left of the text in `Code` and `Area` that its clip includes; `Code` also has one before the fold column |
 | `monoLinePad` | `MonoLinePadOf` | 2 units + leading | 4 | 0..32 | what a row of `Code` and `Area` has beyond the measured mono line |
+| `rowBarW` | `RowBarWOf` | 2 units | 4 | 1..16 | the accent bar of a selected `ListRow` |
 | `switchInset` | `SwitchInsetOf` | `hair` step | 2 | 0..16 | how far a switch's knob stays off its track's ends; the track is that much taller than the knob above and below |
 
 **Sizes follow the faces and the theme.** `ctx.Sizes` is `core.SizesFor(line, small, ctx.Th.Metrics)` for the line heights of the faces the context really draws with. `NewCtx`, `SetTheme` and `SetFonts` recompute it; `SetScale` does not, since the scale multiplies at draw time. The UI line is clamped to 13..28 (`MinLine`, `MaxLine`) and the small line to 1..UI line; spacing does not move with the text size. `DefaultSizes()` is the result for lines 17 and 15 with the default knobs.
@@ -162,7 +163,7 @@ Tokens are names; a theme maps them to colors. An unknown token draws in `Text`,
 | Role | Tokens | Use |
 |---|---|---|
 | Surfaces, back to front | `Frame`, `Bg`, `Panel`, `Sunken` | `Frame`: window chrome, bars, tooltips. `Bg`: panes, dialogs, menus, the open tab. `Panel`: table headers, toasts, floating info. `Sunken`: lists, fields, buttons' fill, code. |
-| Row states | `Hover`, `Selected`, `Alt` | the row under the pointer, the chosen row, every second row of a zebra table |
+| Row states | `Hover`, `AccentSoft`, `Selected`, `Alt` | the row under the pointer, the chosen list row, the chosen table or menu row, every second row of a zebra table |
 | Lines | `Border`, `BorderStrong`, `BorderSoft`, `Rule` | `Border`: bars, dividers, `HRule`/`VRule`. `BorderStrong`: control outlines. `BorderSoft`: hairlines between table rows, `Separator`, dialog toolbar line. `Rule`: an unchecked checkbox, the slider's middle tick. |
 | Text | `Text`, `Muted`, `Faint`, `ChipText` | body text; secondary text and icons; the quietest text; text on a button or chip |
 | Accent | `Accent`, `AccentLine`, `AccentText`, `AccentSoft` | primary fill, checkbox, caret; focus ring, open tab, links; text on `Accent`; a pale accent background |
@@ -234,7 +235,7 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 |---|---|---|
 | Rest | click targets are outlined, drawn after their children: buttons, fields and menus in `BorderStrong`, tables in `BorderSoft`, primary buttons in `AccentLine` | the control style |
 | Hover | buttons brighten their fill (`Lighten`); rows and menu items fill with `Hover` (`HoverBg`); an unchecked checkbox outline goes from `Rule` to `Muted`; a scrollbar thumb from `Muted` to `Text`; the slider thumb to `AccentLine` | the widget |
-| Selected | `Selected` fill on list, table and menu rows; the open tab as in [Tabs](#widgets-when-to-use-which); the chosen `SegmentChip` with an `AccentSoft` fill and an `AccentLine` outline | the app passes which one |
+| Selected | `AccentSoft` fill and an `Accent` bar, `rowBarW` (4) wide, on the left of a `ListRow`; `Selected` fill on table and menu rows; the open tab as in [Tabs](#widgets-when-to-use-which); the chosen `SegmentChip` with an `AccentSoft` fill and an `AccentLine` outline | the app passes which one |
 | Focus | an `AccentLine` ring, `focusRingW` (2) thick, just inside the control: over the outline of a focused `Field`, square around a focused `Area` or `Code` (`ctx.FocusRing` draws it) | the widget |
 | Disabled | `view.Disabled()` on any element, its subtree included: no handlers, no focus, no hover, `Faint` text and icons; a control with a style gets a `Track` fill and a `BorderStrong` outline; checkbox, switch and slider drop the accent. A tooltip still shows. `Area` and `Code` become inert but keep their colors. Menu rows use `MenuItem.Disabled`. `TableRow.Muted`: `Muted` text. `DisabledSwitch`: the off colors, ignores clicks. | the app |
 | Dragging | `core.CursorMove` from press to release, never on hover | the widget |
@@ -284,7 +285,7 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 
 | Widget | Use |
 |---|---|
-| `ListRow` | a row of a list; `Selected` when chosen, `Hover` otherwise |
+| `ListRow` | a row of a list; `AccentSoft` with an accent bar when chosen, `Hover` otherwise |
 | `FormRow` | a label in a fixed column and its controls; rows with the same label width line up |
 | `Toolbar` | a bar of controls over a pane: `toolbarH`, `gutter` inset, `Border` under it |
 | `Note` | a one-line message under a control: `core.Error` for a problem, `core.Muted` for a hint |

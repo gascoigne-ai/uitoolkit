@@ -44,6 +44,18 @@ func TestSelectedSegmentOutlineContrast(t *testing.T) {
 	}
 }
 
+// A selected list row is soft-filled with an accent bar. Its text must read on
+// the fill, and the bar must stand out from it.
+func TestSelectedRowContrast(t *testing.T) {
+	for name, theme := range map[string]core.Theme{"dark": Dark(), "light": Light()} {
+		for front, least := range map[core.Token]float64{core.Text: 4.5, core.Muted: 4.5, core.Accent: 3} {
+			if got := core.ContrastRatio(theme.Color(front), theme.Color(core.AccentSoft)); got < least {
+				t.Errorf("%s: %s on accent-soft is %.2f:1, want at least %.1f:1", name, front, got, least)
+			}
+		}
+	}
+}
+
 // Buttons, inputs and the selects share one corner radius.
 func TestControlsShareTheRadius(t *testing.T) {
 	for name, theme := range map[string]core.Theme{"dark": Dark(), "light": Light()} {

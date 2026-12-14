@@ -53,4 +53,4 @@ Still-true choices of the look. Where a reason is code-specific, the doc comment
 | Flat fills and one gradient, `hero` | follows the dashboard | | |
 | Square tab outline, open at the bottom | the open tab runs into its pane | | |
 
-**Not done.** Toasts take no control and ignore the corner setting. An icon before a dialog title needs a place in `DialogTitle` first. From the dashboard, still open: blurred shadows, medium font weight and letter-spacing, a selected-row accent bar; each needs a renderer or layout change, or the user's approval.
+**Not done.** Toasts take no control and ignore the corner setting. An icon before a dialog title needs a place in `DialogTitle` first. From the dashboard, still open: blurred shadows, medium font weight and letter-spacing; each needs a renderer or layout change, or the user's approval.

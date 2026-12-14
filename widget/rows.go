@@ -2,18 +2,34 @@ package widget
 
 import (
 	"github.com/gascoigne-ai/uitoolkit/core"
+	"github.com/gascoigne-ai/uitoolkit/render"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 )
 
-// ListRow is a row of a list: the selected one has the selection
-// background, the others a tint under the pointer. Its content and options
-// (H, PadX, OnClick) are the caller's.
+// ListRow is a row of a list: the selected one has the soft accent fill and an
+// accent bar down its left edge, the others a tint under the pointer. Its
+// content and options (H, PadX, OnClick) are the caller's.
 func ListRow(selected bool, items ...Item) *El {
-	look := HoverBg(core.Hover)
-	if selected {
-		look = Bg(core.Selected)
+	if !selected {
+		return Row(append([]Item{Control("row"), HoverBg(core.Hover)}, items...)...)
 	}
-	return Row(append([]Item{Control("row"), look}, items...)...)
+	row := &selectedRowB{Linear{Horizontal: true}}
+	return Custom(row, append([]Item{Control("row"), Bg(core.AccentSoft)}, items...)...)
+}
+
+// selectedRowB is a row that draws the bar of a selected list row.
+type selectedRowB struct{ Linear }
+
+// Draw fills the bar, clipped out of a fill of the whole row so its corners
+// are the row's own. A disabled row has none.
+func (*selectedRowB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
+	if element.IsDisabled() {
+		return
+	}
+	rect := element.Rect()
+	bar := core.Rect{X: rect.X, Y: rect.Y, W: ctx.Sizes.RowBarW, H: rect.H}
+	accent := ctx.Color(core.Accent)
+	ctx.FillStyled(ctx.Clip(dst, bar), rect, accent, accent, ctx.Th.Style(element.ControlName()).Radius)
 }
 
 // Note is a one-line message under a control, in small text of the given

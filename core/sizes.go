@@ -47,6 +47,7 @@ type Sizes struct {
 	EdgeW        int // the width of an open tab's outline
 	CaretW       int // the thickness of a bar or underline caret
 	FocusRingW   int // the thickness of the ring around the focused control
+	RowBarW      int // the accent bar down the left edge of a selected list row
 	NearGap      int
 	ShadowOffset int // how far a shadow is shifted down and right
 	TightGap     int
@@ -204,6 +205,7 @@ var sizeRules = [...]sizeRule{
 	{"edgeW", func(sizes *Sizes) *int { return &sizes.EdgeW }, step(hairStep), 1, 8},
 	{"caretW", func(sizes *Sizes) *int { return &sizes.CaretW }, step(hairStep), 1, 8},
 	{"focusRingW", func(sizes *Sizes) *int { return &sizes.FocusRingW }, step(hairStep), 1, 8},
+	{"rowBarW", func(sizes *Sizes) *int { return &sizes.RowBarW }, units(2), 1, 16},
 	{"nearGap", func(sizes *Sizes) *int { return &sizes.NearGap }, step(nearStep), 0, 64},
 	{"shadowOffset", func(sizes *Sizes) *int { return &sizes.ShadowOffset }, step(nearStep), 0, 16},
 	{"tightGap", func(sizes *Sizes) *int { return &sizes.TightGap }, step(tightStep), 0, 64},
@@ -360,6 +362,7 @@ func TabLeadOf(sizes Sizes) int          { return sizes.TabLead }
 func EdgeWOf(sizes Sizes) int            { return sizes.EdgeW }
 func CaretWOf(sizes Sizes) int           { return sizes.CaretW }
 func FocusRingWOf(sizes Sizes) int       { return sizes.FocusRingW }
+func RowBarWOf(sizes Sizes) int          { return sizes.RowBarW }
 func NearGapOf(sizes Sizes) int          { return sizes.NearGap }
 func ShadowOffsetOf(sizes Sizes) int     { return sizes.ShadowOffset }
 func TightGapOf(sizes Sizes) int         { return sizes.TightGap }

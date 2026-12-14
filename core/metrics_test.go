@@ -32,7 +32,7 @@ func TestSizesFollowMetrics(t *testing.T) {
 			want.TightGap, want.TabGap, want.RuleInset, want.EdgeGrab = 9, 9, 9, 9
 			want.LooseGap, want.CellPad, want.LabelPad, want.TabSepInset, want.Gutter, want.DialogPad = 12, 12, 15, 15, 18, 24
 			want.Row, want.Compact, want.Slim, want.Label, want.Note = 35, 29, 23, 26, 21
-			want.SelectListH = 350
+			want.SelectListH, want.RowBarW = 350, 6
 			want.Toolbar, want.TabBar, want.DialogToolbar, want.DialogTitle = 47, 53, 53, 59
 			want.IconBtnW, want.WordBtnW = 41, 59
 			want.DialogW, want.DialogButtonMinW = 570, 120
