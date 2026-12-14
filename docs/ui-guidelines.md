@@ -261,7 +261,7 @@ A button's `W` is a minimum: the button widens to show its label and cuts it wit
 
 | Widget | Use |
 |---|---|
-| `Field` | one line; give it `Bg(core.Sunken)` and `HOf(core.RowOf)` (`CompactOf` inline). `Placeholder`, `OnEnter`, `OnTab`, `Styled` (colored spans), `TextMenu` (right-click Undo, Redo, Cut, Copy, Paste, Select all). Set `TextField.Masked` for secrets: the field shows bullets and never copies or cuts its text. |
+| `Field` | one line; give it `Bg(core.Sunken)` and `HOf(core.RowOf)` (`CompactOf` inline). `Placeholder`, `OnEnter`, `OnTab`, `Styled` (colored spans), `TextMenu` (right-click Undo, Redo, Cut, Copy, Paste, Select all). `Mono()` sets the text and its placeholder in the code face. Set `TextField.Masked` for secrets: the field shows bullets and never copies or cuts its text. |
 | `Area` | several lines; keeps Tab for indenting, Escape leaves it |
 | `Code` | read-only text with spans, folds, line numbers, selection and search matches |
 | `NotedFields` | the fields of a form that refuses bad input, each with its refusal note |

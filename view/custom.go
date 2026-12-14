@@ -144,6 +144,11 @@ type Focusable interface {
 	KeepsTab() bool
 }
 
+// Face is the face the element's text options choose (Mono, Small, Bold,
+// FontSource), the interface face without one: what a component draws and
+// measures its own text in.
+func (e *El) Face(ctx *core.Ctx) render.Face { return e.face(ctx) }
+
 // ControlName is the theme control style given with Control, "" for
 // none: the name a component asks the theme for its corner radius with.
 func (e *El) ControlName() string { return e.control }

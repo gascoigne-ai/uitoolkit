@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added: a `Field` draws and measures its text in the face its text options choose, so `Mono()` sets it in the code face. Also `view.El.Face` and `core.Ctx.CursorAtFace`.
 - Added: `focusRingW` (`core.Sizes.FocusRingW`, `core.FocusRingWOf`, a theme key under `metrics.sizes`) and `core.Ctx.FocusRing`.
 - Changed (behavior): the focus ring of `Field`, `Area` and `Code` is 2 pixels thick, was 1.
 - Changed (behavior): the built-in themes draw control outlines (`border-strong`) and `faint` text stronger: outlines reach 3:1 and faint text 4.5:1 on the pane surfaces, up from about 1.5:1 and 3:1. A theme that extends them inherits the new colors.

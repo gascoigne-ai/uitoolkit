@@ -512,13 +512,16 @@ func (c *Ctx) Ellipsize(face render.Face, content string, maxW int) string {
 	return candidate(low)
 }
 
-// CursorAt maps a pixel offset into s to the nearest rune boundary. The
+// CursorAt is CursorAtFace in the interface face.
+func (c *Ctx) CursorAt(content string, posX int) int { return c.CursorAtFace(c.F.UI, content, posX) }
+
+// CursorAtFace maps a pixel offset into s drawn in face to the nearest rune boundary. The
 // width of a prefix grows with its length, so the boundary is found by
 // binary search: measuring every prefix would be quadratic in the length
 // of the text.
-func (c *Ctx) CursorAt(content string, posX int) int {
+func (c *Ctx) CursorAtFace(face render.Face, content string, posX int) int {
 	runes := []rune(content)
-	widthTo := func(count int) int { return c.Width(c.F.UI, string(runes[:count])) }
+	widthTo := func(count int) int { return c.Width(face, string(runes[:count])) }
 	low, high := 0, len(runes) // the first boundary whose width reaches x is in low..high
 	for low < high {
 		middle := (low + high) / 2
