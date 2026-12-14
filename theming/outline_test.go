@@ -70,6 +70,15 @@ func TestFocusRingContrast(t *testing.T) {
 	}
 }
 
+// A disabled selected segment keeps its accent outline on the Track fill.
+func TestDisabledSelectedSegmentOutlineContrast(t *testing.T) {
+	for name, theme := range map[string]core.Theme{"dark": Dark(), "light": Light()} {
+		if got := core.ContrastRatio(theme.Color(core.AccentLine), theme.Color(core.Track)); got < 3 {
+			t.Errorf("%s: accent-line on track is %.2f:1, want at least 3:1", name, got)
+		}
+	}
+}
+
 // A selected list row is soft-filled with an accent bar. Its text must read on
 // the fill, and the bar must stand out from it.
 func TestSelectedRowContrast(t *testing.T) {

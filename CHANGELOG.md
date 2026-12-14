@@ -9,7 +9,7 @@
 - Changed (behavior): a selected `ListRow` (the `Select` list included) has an `accent-soft` fill and a 4 px accent bar on its left edge; before, it had the `selected` fill. Added: the size `rowBarW` (`core.Sizes.RowBarW`, `core.RowBarWOf`). A selected row dumps as `selectedRowB`.
 - Changed (behavior): the selected `SegmentChip` and `SegmentIconChip` have an `accent-soft` fill and an `accent-line` outline; before, they looked like a `PrimaryButton`.
 - Added: `widget.Select` and `widget.SelectList` with `widget.SelectState`: a drop-down with a searchable list that builds only the rows in view; and the size `selectListH` (`core.Sizes.SelectListH`, `core.SelectListHOf`).
-- Added: `view.Disabled()` and `view.El.IsDisabled`: an element and its subtree run no handlers, take no focus and draw inactive (`Track` fill, `Faint` text). `Area` and `Code` become inert but keep their colors. `Dump` prints `disabled=true`.
+- Added: `view.Disabled()` and `view.El.IsDisabled`: an element and its subtree run no handlers, take no focus and draw inactive (`Track` in place of a background, `Faint` text; a selected segment keeps its accent outline). `Area` and `Code` become inert but keep their colors. `Dump` prints `disabled=true`.
 - Added: a `Field` draws and measures its text in the face its text options choose, so `Mono()` sets it in the code face. Also `view.El.Face` and `core.Ctx.CursorAtFace`.
 - Added: `focusRingW` (`core.Sizes.FocusRingW`, `core.FocusRingWOf`, a theme key under `metrics.sizes`) and `core.Ctx.FocusRing`.
 - Changed (behavior): the focus ring of `Field`, `Area` and `Code` is 2 pixels thick, was 1, and has a one-pixel `accent-text` line inside it, so it also shows on an accent fill.

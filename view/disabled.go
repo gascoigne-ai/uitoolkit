@@ -4,9 +4,11 @@ import "github.com/gascoigne-ai/uitoolkit/core"
 
 // Disabled makes the element and everything inside it inactive: it runs no
 // handler, takes no keyboard focus and does not light up under the pointer. A
-// control (an element with a Control style) is filled with Track and outlined
-// in BorderStrong, and text and icons are Faint. Its tooltip still shows, so it
-// can say why. Use When for a condition.
+// control (an element with a Control style) has its background, where it has
+// one, filled with Track, and its style's outline drawn in BorderStrong; an
+// outline set with Border stays, since it says something of the app's, such as
+// which segment is selected. Text and icons are Faint. Its tooltip still shows,
+// so it can say why. Use When for a condition.
 func Disabled() Option { return func(element *El) { element.disabled = true } }
 
 // IsDisabled reports whether the element or one above it is Disabled, as the

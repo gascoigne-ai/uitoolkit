@@ -64,3 +64,31 @@ func opColors(canvas *rendertest.Canvas) []color.RGBA {
 	}
 	return colors
 }
+
+// A disabled segment group still shows which chip is chosen: the outline the
+// selection set stays, the style outline of the others turns BorderStrong.
+func TestDisabledSelectedChipKeepsItsOutline(t *testing.T) {
+	for name, test := range map[string]struct {
+		build func() *El
+		want  core.Token
+	}{
+		"selected":   {func() *El { return SegmentChip("A", true, Disabled()) }, core.AccentLine},
+		"unselected": {func() *El { return SegmentChip("A", false, Disabled()) }, core.BorderStrong},
+		"icon":       {func() *El { return SegmentIconChip("gear", true, Disabled()) }, core.AccentLine},
+	} {
+		ctx := testCtx(t)
+		root := Row(test.build())
+		Layout(ctx, root, 200, 40)
+		canvas := rendertest.NewCanvas(200, 40)
+		Draw(ctx, root, canvas)
+		var outlines []color.RGBA
+		for _, op := range canvas.Ops() {
+			if stroke, ok := op.(rendertest.StrokeRoundRect); ok {
+				outlines = append(outlines, stroke.Color)
+			}
+		}
+		if want := []color.RGBA{ctx.Color(test.want)}; !slices.Equal(outlines, want) {
+			t.Errorf("%s: outlines %v, want %v", name, outlines, want)
+		}
+	}
+}

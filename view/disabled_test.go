@@ -122,3 +122,30 @@ func TestIsDisabledIsInheritedAfterLayout(t *testing.T) {
 		t.Error("a child of a disabled element is not disabled")
 	}
 }
+
+// Only a background turns into Track: a control drawn without one, such as a
+// quiet row or link, gets no box when it is disabled.
+func TestDisabledFillsTrackOnlyWhereThereIsABg(t *testing.T) {
+	for name, test := range map[string]struct {
+		bg    Option
+		fills int
+	}{
+		"with a bg":    {Bg(core.Sunken), 1},
+		"without a bg": {Bg(""), 0},
+	} {
+		ctx := testCtx(t)
+		root := Row(box(Disabled(), Control("button"), test.bg, W(60), H(20)))
+		Layout(ctx, root, 100, 20)
+		canvas := rendertest.NewCanvas(100, 20)
+		Draw(ctx, root, canvas)
+		fills := 0
+		for _, op := range canvas.Ops() {
+			if _, ok := op.(rendertest.FillRoundRect); ok {
+				fills++
+			}
+		}
+		if fills != test.fills {
+			t.Errorf("%s: %d fills, want %d", name, fills, test.fills)
+		}
+	}
+}

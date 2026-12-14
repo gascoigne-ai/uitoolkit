@@ -345,7 +345,7 @@ func (e *El) drawSelf(ctx *core.Ctx, canvas render.Canvas) {
 	if pointed && e.tip != "" {
 		ctx.TipText = e.tip // children draw later, so the innermost tooltip wins
 	}
-	if e.bg != "" || e.inert && e.control != "" {
+	if e.bg != "" {
 		clr := ctx.Color(e.bg)
 		if e.lighten && over {
 			clr = core.Lighten(clr)
@@ -423,8 +423,8 @@ func (e *El) drawAfter(ctx *core.Ctx, canvas render.Canvas) {
 	if border == "" {
 		border = style.Border
 	}
-	if e.inert && border != "" {
-		border = core.BorderStrong // an accent outline would read as active
+	if e.inert && e.border == "" && border != "" {
+		border = core.BorderStrong // a style's accent outline would read as active
 	}
 	if border != "" { // after the children, so striped rows do not paint over it
 		ctx.OutlineStyled(canvas, r, ctx.Color(border), style.Radius)
