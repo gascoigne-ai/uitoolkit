@@ -162,7 +162,7 @@ Tokens are names; a theme maps them to colors. An unknown token draws in `Text`,
 | Surfaces, back to front | `Frame`, `Bg`, `Panel`, `Sunken` | `Frame`: window chrome, bars, tooltips. `Bg`: panes, dialogs, menus, the open tab. `Panel`: table headers, toasts, floating info. `Sunken`: lists, fields, buttons' fill, code. |
 | Row states | `Hover`, `Selected`, `Alt` | the row under the pointer, the chosen row, every second row of a zebra table |
 | Lines | `Border`, `BorderStrong`, `BorderSoft`, `Rule` | `Border`: bars, dividers, `HRule`/`VRule`. `BorderStrong`: control outlines. `BorderSoft`: hairlines between table rows, `Separator`, dialog toolbar line. `Rule`: an unchecked checkbox, the slider's middle tick. |
-| Text | `Text`, `Muted`, `Faint`, `ChipText` | body text; secondary text and icons; the quietest text (decoration only); text on a button or chip |
+| Text | `Text`, `Muted`, `Faint`, `ChipText` | body text; secondary text and icons; the quietest text; text on a button or chip |
 | Accent | `Accent`, `AccentLine`, `AccentText`, `AccentSoft` | primary fill, checkbox, caret; focus ring, open tab, links; text on `Accent`; a pale accent background |
 | Status | `OK`, `Warn`, `Error`, `Info` and `OKSoft`, `WarnSoft`, `ErrorSoft`, `InfoSoft` | status text; their pale backgrounds for pills |
 | Banner | `Hero`, `HeroText`, `HeroMuted` | the flat fallback of the `hero` gradient behind a dialog title; text and icons on it |
@@ -170,7 +170,7 @@ Tokens are names; a theme maps them to colors. An unknown token draws in `Text`,
 | Other | `Shadow`, `Chip`, `Track` | scrim and drop shadows (with alpha), key chips and slider track, the empty part of a switch |
 
 - Text on a banner uses `HeroText` and `HeroMuted`, never `Text` and `Muted`.
-- Put information in `Text` or `Muted`. `Faint` has no contrast floor.
+- Put information in `Text` or `Muted`. `Faint` is the quietest of the three.
 - An app adds its own tokens in a theme file (`"colors": {"status.busy": "#..."}`) and names them as `core.Token("status.busy")`.
 
 ## Typography
@@ -421,7 +421,7 @@ A `theming.Catalog` holds the built-in themes (`theming.Builtins()`) and the use
 
 What the toolkit gives:
 
-- **Contrast floors**, checked by tests for both built-in themes: `Text` at least 4.5:1 on `Bg`, `Sunken`, `Frame`, `Alt`, `Selected`, `Selection`, `FindMatch` and `FindActive`; `Muted` at least 3:1 on `Bg`, `Sunken` and `Frame`; `ChipText` and `AccentText` 4.5:1 on their fills; borders, rules, the accent line, icons and row fills have their own floors. Other pairs (text on `Panel`, `Hover` or `Chip`) are not tested. Keep essential text in `Text`.
+- **Contrast floors**, checked by tests for both built-in themes: `Text` at least 4.5:1 on `Bg`, `Sunken`, `Frame`, `Alt`, `Selected`, `Selection`, `FindMatch` and `FindActive`; `Muted` at least 3:1 on `Bg`, `Sunken` and `Frame`; `ChipText` and `AccentText` 4.5:1 on their fills; borders, rules, the accent line, icons and row fills have their own floors; `BorderStrong` (control outlines) at least 3:1 and `Faint` at least 4.5:1 on `Sunken`, `Bg`, `Frame` and `Panel`, and `Faint` at least 4:1 on `Track`, where only a disabled control shows it. Other pairs (text on `Panel`, `Hover` or `Chip`) are not tested. Keep essential text in `Text`.
 - **High contrast** (`Prefs.Contrast = "high"`), as in [Theming pipeline](#theming-pipeline).
 - **Text size** from 10 to 24 px for the UI face, independent of the interface scale; controls grow with it.
 - **A steady caret** (`ctx.Caret.Steady = true`) for users who do not want blinking. The caret is the only animation; toasts appear and go without motion.
