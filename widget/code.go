@@ -27,7 +27,7 @@ func (b *codeB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 	b.view.Wrap = b.wrap
 	b.view.Draw(ctx, dst, element.Rect())
 	if b.view.Focused {
-		ctx.Outline(dst, element.Rect(), ctx.Color(core.AccentLine))
+		ctx.FocusRing(dst, element.Rect(), 0)
 	}
 }
 

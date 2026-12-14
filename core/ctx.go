@@ -343,6 +343,22 @@ func (c *Ctx) VLine(dst render.Canvas, posX, posY, height int, clr color.RGBA) {
 	dst.FillRect(render.Box{X0: left, Y0: c.snap(posY), X1: left + c.LineWidth(), Y1: c.snap(posY + height)}, clr)
 }
 
+// FocusRing strokes the ring of the focused control just inside rect, in
+// AccentLine and Sizes.FocusRingW thick, with rounded corners when radius is
+// set. Inside, so a Clip around the control cannot cut it and it reaches no
+// further than the control draws anyway.
+func (c *Ctx) FocusRing(dst render.Canvas, rect Rect, radius float64) {
+	width, clr := max(1, c.snap(c.Sizes.FocusRingW)), c.Color(AccentLine)
+	if radius*c.Scale < 1 {
+		dst.StrokeRect(c.snapBox(rect), width, clr)
+		return
+	}
+	if c.Stats != nil {
+		c.Stats.RingFills++
+	}
+	dst.StrokeRoundRect(c.snapBox(rect), c.dev(float32(radius)), width, clr)
+}
+
 // Clip returns canvas limited to r, so drawing outside r is discarded.
 func (c *Ctx) Clip(canvas render.Canvas, rect Rect) render.Canvas {
 	left, top, right, bottom := c.devRect(rect)

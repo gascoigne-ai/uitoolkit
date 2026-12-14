@@ -131,7 +131,7 @@ func (b *fieldB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 // DrawOver is the focus ring, over the field's outline.
 func (b *fieldB) DrawOver(element *El, ctx *core.Ctx, dst render.Canvas) {
 	if b.field.Focused {
-		ctx.OutlineStyled(dst, element.Rect(), ctx.Color(core.AccentLine), ctx.Th.Style(element.ControlName()).Radius)
+		ctx.FocusRing(dst, element.Rect(), ctx.Radius(element.ControlName()))
 	}
 }
 

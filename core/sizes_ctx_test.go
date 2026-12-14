@@ -78,7 +78,7 @@ func TestSizesNamed(t *testing.T) {
 		"tabLead": 2, "edgeW": 2, "nearGap": 4, "shadowOffset": 4, "tightGap": 6, "tabGap": 6,
 		"ruleInset": 6, "edgeGrab": 6, "looseGap": 8, "cellPad": 8, "labelPad": 10, "tabSepInset": 10,
 		"gutter": 12, "dialogPad": 16,
-		"caretW": 2, "dialogW": 380, "dialogButtonMinW": 80, "dialogMargin": 40, "dialogMaxH": 560,
+		"caretW": 2, "focusRingW": 2, "dialogW": 380, "dialogButtonMinW": 80, "dialogMargin": 40, "dialogMaxH": 560,
 		"scrollbarW": 8, "minThumbLen": 24, "thumbInset": 1, "hscrollArrowW": 18,
 		"menuMinW": 120, "menuMaxW": 420, "menuSepH": 9, "menuPad": 4, "menuHintH": 16,
 		"menuRowPadX": 10, "menuIconW": 14, "menuShortcutGap": 16,

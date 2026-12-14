@@ -324,7 +324,7 @@ func (a *TextArea) Draw(ctx *core.Ctx, dst render.Canvas, rect core.Rect) {
 	}
 	drawBars(ctx, dst, b, a.drag, g.contentW(core.Rect{W: b.viewW}), g.contentH(), a.ScrollX, a.ScrollY)
 	if a.Focused {
-		ctx.Outline(dst, rect, ctx.Color(core.AccentLine))
+		ctx.FocusRing(dst, rect, 0)
 	}
 }
 

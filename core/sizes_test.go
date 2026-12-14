@@ -12,7 +12,7 @@ func TestDefaultSizesKeepTodaysValues(t *testing.T) {
 		IconBtnW: 33, WordBtnW: 45, Checkbox: 15,
 		Leading: 0,
 		Steps:   Steps{Hair: 2, Near: 4, Tight: 6, Loose: 8, Label: 10, Gutter: 12, Dialog: 16},
-		TabLead: 2, EdgeW: 2, CaretW: 2, NearGap: 4, ShadowOffset: 4,
+		TabLead: 2, EdgeW: 2, CaretW: 2, FocusRingW: 2, NearGap: 4, ShadowOffset: 4,
 		TightGap: 6, TabGap: 6, RuleInset: 6, EdgeGrab: 6,
 		LooseGap: 8, CellPad: 8, LabelPad: 10, TabSepInset: 10, Gutter: 12, DialogPad: 16,
 		DialogW: 380, DialogButtonMinW: 80, DialogMargin: 40, DialogMaxH: 560,

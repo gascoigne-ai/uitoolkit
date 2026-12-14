@@ -67,6 +67,7 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 | `hair` (2) | `tabLead` | `TabLeadOf` | 0..32 | room before the first tab |
 | | `edgeW` | `EdgeWOf` | 1..8 | open tab outline |
 | | `caretW` | `CaretWOf` | 1..8 | bar or underline caret |
+| | `focusRingW` | `FocusRingWOf` | 1..8 | focus ring |
 | `near` (4) | `nearGap` | `NearGapOf` | 0..64 | items that read as one: a label and its count |
 | | `shadowOffset` | `ShadowOffsetOf` | 0..16 | how far a shadow is shifted |
 | `tight` (6) | `tightGap` | `TightGapOf` | 0..64 | controls side by side |
@@ -233,7 +234,7 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 | Rest | click targets are outlined, drawn after their children: buttons, fields and menus in `BorderStrong`, tables in `BorderSoft`, primary buttons in `AccentLine` | the control style |
 | Hover | buttons brighten their fill (`Lighten`); rows and menu items fill with `Hover` (`HoverBg`); an unchecked checkbox outline goes from `Rule` to `Muted`; a scrollbar thumb from `Muted` to `Text`; the slider thumb to `AccentLine` | the widget |
 | Selected | `Selected` fill on list, table and menu rows; the open tab as in [Tabs](#widgets-when-to-use-which); the chosen `SegmentChip` as a primary button | the app passes which one |
-| Focus | a focused `Field` draws its outline again in `AccentLine` over the resting one, at line width; a focused `Area` or `Code` gets a square `AccentLine` outline | the widget |
+| Focus | an `AccentLine` ring, `focusRingW` (2) thick, just inside the control: over the outline of a focused `Field`, square around a focused `Area` or `Code` (`ctx.FocusRing` draws it) | the widget |
 | Disabled | `MenuItem.Disabled`: `Muted` text, no hover, not pickable. `TableRow.Muted`: `Muted` text. `DisabledSwitch`: the off colors, ignores clicks. | the app; there is no disabled option for buttons |
 | Dragging | `core.CursorMove` from press to release, never on hover | the widget |
 | Under a modal | no hover and no clicks below the topmost modal | the runtime |
