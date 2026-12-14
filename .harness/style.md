@@ -52,5 +52,7 @@ Still-true choices of the look. Where a reason is code-specific, the doc comment
 | Text drawn unhinted, fractionally placed, with a second pass at `StemBoost` (`Ctx.Text` doc) | macOS-like weight with no new dependency and no new font; coverage only, so measurement stays exact | changing the typeface; a new rasterizer dependency; a coverage shader or a wider outline (more code, or advances drift) | the boost looks too heavy or too light at scale 2 |
 | Flat fills and one gradient, `hero` | follows the dashboard | | |
 | Square tab outline, open at the bottom | the open tab runs into its pane | | |
+| Focus ring in two colors: `AccentLine` with an `AccentText` line inside (`Ctx.FocusRing`). Contrast of at least 3:1 is owed by the line on an `Accent` fill and by the ring on `Bg`, `AccentSoft`, `Sunken`, `Frame` and `Panel` (`TestFocusRingContrast`) | neither color reaches 3:1 on every fill | one color picked by the fill; a ring outside the control (a clip cuts it) | a fill where neither reaches 3:1 |
+| Under `view.Focus` the ring goes inside an outline or edges of its own color, a pixel apart (`El.ringInset`) | on a tab or a selected chip the two would read as one thicker line | insetting every ring (it crosses the text of a compact control) | |
 
 **Not done.** Toasts take no control and ignore the corner setting. An icon before a dialog title needs a place in `DialogTitle` first. From the dashboard, still open: blurred shadows, medium font weight and letter-spacing; each needs a renderer or layout change, or the user's approval.

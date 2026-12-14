@@ -139,9 +139,32 @@ func (e *El) drawFocusRing(ctx *core.Ctx, canvas render.Canvas, radius float64) 
 		return
 	}
 	target := e.choice()
-	if target == nil || target == e {
-		ctx.FocusRingOn(canvas, e.rect, radius, e.bg)
-		return
+	switch target {
+	case nil:
+		target = e
+	case e:
+	default:
+		canvas, radius = e.kidsDst(ctx, canvas), ctx.Radius(target.control)
 	}
-	ctx.FocusRingOn(e.kidsDst(ctx, canvas), target.rect, ctx.Radius(target.control), target.bg)
+	inset, rect := target.ringInset(ctx), target.rect
+	rect = core.Rect{X: rect.X + inset, Y: rect.Y + inset, W: rect.W - 2*inset, H: rect.H - 2*inset}
+	ctx.FocusRing(canvas, rect, max(radius-float64(inset), 0))
+}
+
+// ringInset is how far inside the element its focus ring goes: past an outline
+// or tab edges in the ring's own color, with one pixel between, or the two
+// would read as one thicker line.
+func (e *El) ringInset(ctx *core.Ctx) int {
+	ring := ctx.Color(core.AccentLine)
+	if e.edgeTok != "" && ctx.Color(e.edgeTok) == ring {
+		return ctx.Sizes.EdgeW + 1
+	}
+	border := e.border
+	if border == "" {
+		border = ctx.Th.Style(e.control).Border
+	}
+	if border != "" && ctx.Color(border) == ring {
+		return 2
+	}
+	return 0
 }

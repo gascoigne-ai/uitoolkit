@@ -44,6 +44,32 @@ func TestSelectedSegmentOutlineContrast(t *testing.T) {
 	}
 }
 
+// The focus ring is an accent ring with a line in the accent's text color
+// inside it. On an Accent fill the ring does not show and the line carries the
+// mark; on the other fills the line is close to them and the ring carries it.
+// No one color reaches 3:1 on every fill, so each fill pins the one that does.
+func TestFocusRingContrast(t *testing.T) {
+	catalog := NewCatalog(Builtins())
+	carries := map[core.Token]core.Token{
+		core.Accent: core.AccentText,
+		core.Bg:     core.AccentLine, core.AccentSoft: core.AccentLine, core.Sunken: core.AccentLine,
+		core.Frame: core.AccentLine, core.Panel: core.AccentLine,
+	}
+	for _, name := range []string{"dark", "light"} {
+		for _, contrast := range []string{"normal", "high"} {
+			theme := catalog.Theme(Prefs{Theme: name, Contrast: contrast})
+			if got := core.ContrastRatio(theme.Color(core.AccentText), theme.Color(core.AccentLine)); got < 3 {
+				t.Errorf("%s %s: the ring's two colors are %.2f:1, want at least 3:1", name, contrast, got)
+			}
+			for fill, carrier := range carries {
+				if got := core.ContrastRatio(theme.Color(carrier), theme.Color(fill)); got < 3 {
+					t.Errorf("%s %s: %s on %s is %.2f:1, want at least 3:1", name, contrast, carrier, fill, got)
+				}
+			}
+		}
+	}
+}
+
 // A selected list row is soft-filled with an accent bar. Its text must read on
 // the fill, and the bar must stand out from it.
 func TestSelectedRowContrast(t *testing.T) {

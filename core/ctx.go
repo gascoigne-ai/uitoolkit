@@ -347,30 +347,30 @@ func (c *Ctx) VLine(dst render.Canvas, posX, posY, height int, clr color.RGBA) {
 	dst.FillRect(render.Box{X0: left, Y0: c.snap(posY), X1: left + c.LineWidth(), Y1: c.snap(posY + height)}, clr)
 }
 
-// FocusRing strokes the ring of the focused control just inside rect, in
-// AccentLine and Sizes.FocusRingW thick, with rounded corners when radius is
-// set. Inside, so a Clip around the control cannot cut it and it reaches no
-// further than the control draws anyway.
+// FocusRing marks the focused control just inside rect: a ring in AccentLine,
+// Sizes.FocusRingW thick, and against its inner edge a one-pixel line in
+// AccentText, with rounded corners when radius is set. Two colors, because
+// none shows on every fill: on an Accent fill the line carries the mark, on
+// the others the ring does. Inside rect, so a Clip around the control cannot
+// cut it and it reaches no further than the control draws anyway.
 func (c *Ctx) FocusRing(dst render.Canvas, rect Rect, radius float64) {
-	c.FocusRingOn(dst, rect, radius, "")
+	width, box, corner := max(1, c.snap(c.Sizes.FocusRingW)), c.snapBox(rect), c.dev(float32(radius))
+	c.strokeBox(dst, box, corner, width, c.Color(AccentLine))
+	inner := render.Box{X0: box.X0 + width, Y0: box.Y0 + width, X1: box.X1 - width, Y1: box.Y1 - width}
+	c.strokeBox(dst, inner, max(corner-width, 0), c.LineWidth(), c.Color(AccentText))
 }
 
-// FocusRingOn is FocusRing for a control filled with fill. On an Accent fill
-// the ring is in AccentText: a ring in the accent would not show on it.
-func (c *Ctx) FocusRingOn(dst render.Canvas, rect Rect, radius float64, fill Token) {
-	ring := AccentLine
-	if fill == Accent {
-		ring = AccentText
-	}
-	width, clr := max(1, c.snap(c.Sizes.FocusRingW)), c.Color(ring)
-	if radius*c.Scale < 1 {
-		dst.StrokeRect(c.snapBox(rect), width, clr)
+// strokeBox strokes box, all sizes in device pixels, rounded when radius is at
+// least one of them.
+func (c *Ctx) strokeBox(dst render.Canvas, box render.Box, radius, width float32, clr color.RGBA) {
+	if radius < 1 {
+		dst.StrokeRect(box, width, clr)
 		return
 	}
 	if c.Stats != nil {
 		c.Stats.RingFills++
 	}
-	dst.StrokeRoundRect(c.snapBox(rect), c.dev(float32(radius)), width, clr)
+	dst.StrokeRoundRect(box, radius, width, clr)
 }
 
 // Clip returns canvas limited to r, so drawing outside r is discarded.

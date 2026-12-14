@@ -1290,8 +1290,9 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   `internal/ui/window` reports them. `RoundT`, `RoundB` and `RoundBL` shape both the element's
   background and its hover fill (`HoverBg`).
 - **Focus ring.** `Ctx.FocusRing` is the one call that draws it, for `view` and `widget` alike:
-  `focusRingW` thick, in `AccentLine`, just inside the control, so no clip cuts it and the draw
-  reach stays as it is.
+  `focusRingW` thick in `AccentLine` with a one-pixel `AccentText` line against its inner edge,
+  just inside the control, so no clip cuts it and the draw reach stays as it is. `view` insets it
+  past an outline or tab edges in the ring's color, on the element the ring is on (`El.ringInset`).
 - **Select.** `widget.Select` is the closed control and `widget.SelectList` the overlay the app
   mounts in the root `Stack`, as with the popup menu. `SelectState` is the focus identity of the
   control. `Update` writes where the list opens and scrolls; building the list writes nothing.

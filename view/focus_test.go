@@ -6,6 +6,7 @@ import (
 
 	"github.com/gascoigne-ai/uitoolkit/core"
 	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/render"
 )
 
 // frame lays out root and gives it one frame of input.
@@ -111,33 +112,56 @@ func TestDisabledElementIgnoresItsFocusState(t *testing.T) {
 	}
 }
 
-// The ring is inside the control. On an accent fill it takes the accent text
-// color, since a ring in the accent would not show.
-func TestFocusRingOfAnElement(t *testing.T) {
+// The ring is inside the control, past an outline or tab edges in the ring's
+// own color with a pixel between, so the two do not merge into one.
+func TestFocusRingClearsAnOutlineInItsColor(t *testing.T) {
 	tests := []struct {
-		name string
-		fill core.Token
-		want core.Token
+		name  string
+		opts  []Option
+		inset float32
 	}{
-		{"plain", core.Sunken, core.AccentLine},
-		{"accent fill", core.Accent, core.AccentText},
+		{"plain", []Option{Bg(core.Sunken)}, 0},
+		{"other outline", []Option{Bg(core.Sunken), Border(core.BorderStrong)}, 0},
+		{"selected chip", []Option{Control("button"), Bg(core.AccentSoft), Border(core.AccentLine)}, 2},
+		{"primary", []Option{Control("primary"), Bg(core.Accent)}, 2},
+		{"active tab", []Option{Bg(core.Bg), EdgeT(core.AccentLine), EdgeL(core.AccentLine), EdgeR(core.AccentLine)}, 3},
 	}
 	for _, test := range tests {
-		ctx := testCtx(t)
-		root := Row(box(W(20), H(20), Bg(test.fill), Focus(&FocusState{Focused: true})))
-		Layout(ctx, root, 100, 20)
-		canvas := rendertest.NewCanvas(100, 20)
-		Draw(ctx, root, canvas)
-		var widths []float32
-		for _, op := range canvas.Ops() {
-			if stroke, ok := op.(rendertest.StrokeRect); ok && stroke.Color == ctx.Color(test.want) {
-				widths = append(widths, stroke.Width)
+		items := []Item{W(40), H(20), Focus(&FocusState{Focused: true})}
+		single := box(With(items, test.opts)...)
+		// The same element as the current choice of a group: the outline is the
+		// choice's, not the group's.
+		grouped := Row(FocusGroup(&FocusState{Focused: true}, 0), box(With([]Item{W(40), H(20), OnClick(func() {})}, test.opts)...))
+		for where, root := range map[string]*El{"alone": Row(single), "in a group": grouped} {
+			ctx := testCtx(t)
+			Layout(ctx, root, 40, 20)
+			canvas := rendertest.NewCanvas(40, 20)
+			Draw(ctx, root, canvas)
+			want := []render.Box{{X0: test.inset, Y0: test.inset, X1: 40 - test.inset, Y1: 20 - test.inset}}
+			if got := ringBoxes(ctx, canvas); !slices.Equal(got, want) {
+				t.Errorf("%s %s: rings at %v, want %v", test.name, where, got, want)
 			}
 		}
-		if !slices.Equal(widths, []float32{2}) {
-			t.Errorf("%s: rings %v, want one of 2 in %s: %+v", test.name, widths, test.want, canvas.Ops())
+	}
+}
+
+// ringBoxes are the boxes of the two-pixel accent strokes, which only a focus
+// ring draws.
+func ringBoxes(ctx *core.Ctx, canvas *rendertest.Canvas) []render.Box {
+	var boxes []render.Box
+	for _, op := range canvas.Ops() {
+		switch stroke := op.(type) {
+		case rendertest.StrokeRect:
+			if stroke.Width == 2 && stroke.Color == ctx.Color(core.AccentLine) {
+				boxes = append(boxes, stroke.Box)
+			}
+		case rendertest.StrokeRoundRect:
+			if stroke.Width == 2 && stroke.Color == ctx.Color(core.AccentLine) {
+				boxes = append(boxes, stroke.Box)
+			}
 		}
 	}
+	return boxes
 }
 
 func TestDumpShowsAFocusState(t *testing.T) {
