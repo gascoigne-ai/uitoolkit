@@ -1239,6 +1239,8 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
 
 - Rule 1: `Round` is not a per-side family but the corner masks a panel needed (`RoundT`, `RoundB`,
   `RoundBL`); a mask is added with the panel that needs it, not ahead.
+- Rule 5: `widget.Select` is the drop-down element, while `view.El.Select` runs an element's `OnSelect`
+  handler; the control goes by the name everyone calls it.
 - Rule 7: state types are values (`NewTextField`, `NewTextArea`, `NewMenu`); `OpenMenu` stores a
   pointer to its own copy.
 - Rule 10: `core.Ctx.Menu` is `any`, because `widget` owns `MenuState` and `core` cannot name it;
@@ -1285,6 +1287,9 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
 - **Focus ring.** `Ctx.FocusRing` is the one call that draws it, for `view` and `widget` alike:
   `focusRingW` thick, in `AccentLine`, just inside the control, so no clip cuts it and the draw
   reach stays as it is.
+- **Select.** `widget.Select` is the closed control and `widget.SelectList` the overlay the app
+  mounts in the root `Stack`, as with the popup menu. `SelectState` is the focus identity of the
+  control. `Update` writes where the list opens and scrolls; building the list writes nothing.
 - **Caret blink** is on by default: `Ctx.Caret` (`core.Caret`: a shape, block, bar or
   underline, and `Steady`) is zero for a blinking block. A steady caret is always visible and
   `Ctx.CaretReads` does not move; it moves only while blinking. The blink follows the clock

@@ -117,6 +117,7 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 | `menuRowPadX` | `MenuRowPadXOf` | `label` step | 10 | 0..64 | side inset of a row |
 | `menuIconW` | `MenuIconWOf` | 7 units | 14 | 0..64 | the icon column |
 | `menuShortcutGap` | `MenuShortcutGapOf` | 2 `looseGap` | 16 | 0..128 | room counted between a label and its shortcut in a menu's width |
+| `selectListH` | `SelectListHOf` | 10 `rowH` | 290 | 40..2000 | the tallest the rows of a `Select` list are before they scroll |
 | `tipPadX` | `TipPadXOf` | `loose` step | 8 | 0..64 | side inset of a tooltip's text |
 | `tipPadY` | `TipPadYOf` | half a `label` step | 5 | 0..64 | its inset above and below |
 | `tipOffset` | `TipOffsetOf` | 8 units | 16 | 0..64 | how far the box is from the pointer |
@@ -199,12 +200,12 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 |---|---|---|---|
 | `button`, `icon-button` | 4 | `border-strong` | `Button`, `IconButton`, `SegmentChip`, `KeyChips` |
 | `primary` | 4 | `accent-line` | `PrimaryButton`, the chosen `SegmentChip` |
-| `field` | 4 | `border-strong` | `Field` |
+| `field` | 4 | `border-strong` | `Field`, `Select` |
 | `tooltip` | 4 | `border-strong` | the tooltip box |
 | `row` | 4 | none | `ListRow`, menu rows, a dialog's close button |
 | `slider` | 4 | none | the slider thumb |
 | `table` | 6 | `border-soft` | `Table`, whose header and last row round to it |
-| `menu` | 8 | `border-strong` | `Menu`, `Dialog` |
+| `menu` | 8 | `border-strong` | `Menu`, `SelectList`, `Dialog` |
 | `scrollbar` | 5 | none | scrollbar thumbs |
 | `checkbox` | 3 | none | `Checkbox` |
 | `hero` | 0 | none; gradient `hero-top` to `hero-bottom` | `DialogTitle` |
@@ -274,7 +275,8 @@ A button's `W` is a minimum: the button widens to show its label and cuts it wit
 | `Switch` | a setting that takes effect at once; `DisabledSwitch` when it cannot change now |
 | `Slider` | a number in a range where the effect can be seen while dragging (`OnSlide`), committed on release (`OnSlideEnd`); `SliderMid` puts a value in the middle |
 | `SegmentChip` row | two to about five exclusive choices |
-| `Menu` / `OpenMenu` | a longer list, or actions on something right-clicked |
+| `Menu` / `OpenMenu` | actions, or a short list |
+| `Select` with `SelectList` | one value out of a long list: a field-styled control that opens a searchable list below it. Keep a `SelectState`, mount `SelectList` in the root `Stack` where the popup menu goes, and call `state.Close` on Escape. Up and Down move, Enter picks. |
 
 All of them take `OnChange` (or `OnClick`) and leave the value to the app: the app flips its own bool and the next frame shows it.
 
@@ -321,7 +323,7 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 
 ## Keyboard and focus
 
-- **What takes focus.** Only the text widgets: `Field`, `Area` and `Code`. Buttons, checkboxes, switches, sliders, tabs and table rows have no keyboard path in the toolkit.
+- **What takes focus.** The text widgets (`Field`, `Area`, `Code`) and `Select`, which opens on Enter or Space. Buttons, checkboxes, switches, sliders, tabs and table rows have no keyboard path in the toolkit.
 - **Moving focus.** A click in a field focuses it; a click elsewhere blurs it. The app moves focus by setting a state's `Focused`; the state that asked last wins, and only one state has focus (`ctx.FocusOwner`).
 - **Tab and Shift+Tab** move focus forward and back in tree order, wrapping, inside the topmost `FocusScope` (every dialog is one). Focus moved by Tab is scrolled into view in any enclosing `Scroll`. Ctrl+Tab does not move focus. An `Area` keeps Tab (indent, Shift+Tab dedent), and so does a `Field` with `OnTab`. There is no other focus order than tree order.
 - **Caret blink.** A focused `Field` or `Area` shows its caret and starts the blink over on typing and editing keys (those that change nothing too), a press in its text, and any move of its cursor, the app's and the `TextMenu`'s included. Focus does it too; when Tab moves the focus, one tick later. `Code` has no caret.

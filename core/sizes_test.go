@@ -17,7 +17,7 @@ func TestDefaultSizesKeepTodaysValues(t *testing.T) {
 		LooseGap: 8, CellPad: 8, LabelPad: 10, TabSepInset: 10, Gutter: 12, DialogPad: 16,
 		DialogW: 380, DialogButtonMinW: 80, DialogMargin: 40, DialogMaxH: 560,
 		ScrollbarW: 8, MinThumbLen: 24, ThumbInset: 1, HScrollArrowW: 18,
-		MenuMinW: 120, MenuMaxW: 420, MenuSepH: 9, MenuPad: 4, MenuHintH: 16,
+		MenuMinW: 120, MenuMaxW: 420, SelectListH: 290, MenuSepH: 9, MenuPad: 4, MenuHintH: 16,
 		MenuRowPadX: 10, MenuIconW: 14, MenuShortcutGap: 16,
 		TipPadX: 8, TipPadY: 5, TipOffset: 16,
 		ToastW: 320, ToastH: 36, ToastGap: 6, ToastMargin: 8,

@@ -1,0 +1,210 @@
+package widget
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/gascoigne-ai/uitoolkit/core"
+	"github.com/gascoigne-ai/uitoolkit/render"
+	. "github.com/gascoigne-ai/uitoolkit/view"
+)
+
+// selectHarness is a window holding one Select and its list, rebuilt and laid
+// out for every frame of input, as an app does.
+type selectHarness struct {
+	ctx      *core.Ctx
+	state    SelectState
+	items    []string
+	selected int
+	picked   []int
+	control  *El
+	list     Node
+	root     *El
+}
+
+func newSelectHarness(t *testing.T, items []string, selected int) *selectHarness {
+	t.Helper()
+	harness := &selectHarness{ctx: testCtx(t), items: items, selected: selected}
+	harness.build()
+	return harness
+}
+
+func (h *selectHarness) build() {
+	h.control = Select(&h.state, h.items, h.selected, W(200))
+	h.list = SelectList(h.ctx, &h.state, h.items, OnSelect(func(index int) { h.picked = append(h.picked, index) }))
+	h.root = Stack(Col(Row(h.control)), h.list)
+	Layout(h.ctx, h.root, 600, 600)
+}
+
+// frame delivers one frame of input and builds the next view.
+func (h *selectHarness) frame(input core.Input) {
+	h.ctx.In = input
+	Update(h.ctx, h.root)
+	h.build()
+}
+
+func (h *selectHarness) open(t *testing.T) {
+	t.Helper()
+	box := h.control.Rect()
+	h.frame(core.Input{X: box.X + 5, Y: box.Y + 5, Click: true})
+	if !h.state.IsOpen() || h.list == nil {
+		t.Fatal("a click did not open the list")
+	}
+}
+
+// labels are the texts of the tree, in order.
+func labels(node *El) []string {
+	var found []string
+	for _, line := range dumpLines(node) {
+		var text string
+		if _, err := fmt.Sscanf(line, "textB text=%q", &text); err == nil {
+			found = append(found, text)
+		}
+	}
+	return found
+}
+
+func dumpLines(node *El) []string {
+	var lines []string
+	for _, line := range splitLines(Dump(node)) {
+		lines = append(lines, trimLeft(line))
+	}
+	return lines
+}
+
+func splitLines(text string) []string { return strings.Split(text, "\n") }
+func trimLeft(text string) string     { return strings.TrimLeft(text, " ") }
+
+// The closed control is a field-styled row showing the chosen item and a
+// chevron, a row high.
+func TestSelectShowsTheChosenItem(t *testing.T) {
+	harness := newSelectHarness(t, []string{"GET", "POST"}, 1)
+	hasProps(t, harness.control, "control=field", "bg=sunken")
+	if got := labels(harness.control); !slices.Equal(got, []string{"POST"}) {
+		t.Errorf("control shows %q, want the chosen item", got)
+	}
+	if got := harness.control.Rect().H; got != harness.ctx.Sizes.Row {
+		t.Errorf("height %d, want rowH %d", got, harness.ctx.Sizes.Row)
+	}
+	if harness.list != nil {
+		t.Error("the list is mounted while closed")
+	}
+}
+
+// Typing narrows the list and Enter picks the first match, by its index in
+// the items; the list closes and the control keeps the keyboard.
+func TestSelectFiltersAndPicksWithEnter(t *testing.T) {
+	harness := newSelectHarness(t, []string{"alpha", "beta", "gamma", "delta"}, 0)
+	harness.open(t)
+	harness.frame(core.Input{Typed: []rune("TA")})
+	if got := labels(harness.list); !slices.Equal(got, []string{"beta", "delta"}) {
+		t.Fatalf("list shows %q, want the matches", got)
+	}
+	harness.frame(core.Input{Enter: true})
+	if !slices.Equal(harness.picked, []int{1}) {
+		t.Errorf("picked %v, want the index of beta", harness.picked)
+	}
+	if harness.state.IsOpen() || harness.list != nil {
+		t.Error("the list stays open after a pick")
+	}
+	harness.frame(core.Input{})
+	if !harness.state.Focused {
+		t.Error("the control lost the keyboard after a pick")
+	}
+}
+
+// Up and Down move the highlight from the chosen item, stopping at the ends.
+func TestSelectMovesWithArrows(t *testing.T) {
+	tests := []struct {
+		name  string
+		moves []core.Edit
+		want  int
+	}{
+		{"starts on the chosen item", nil, 1},
+		{"down", []core.Edit{core.EditDown}, 2},
+		{"up", []core.Edit{core.EditUp}, 0},
+		{"stops at the last", []core.Edit{core.EditDown, core.EditDown, core.EditDown}, 2},
+		{"stops at the first", []core.Edit{core.EditUp, core.EditUp}, 0},
+	}
+	for _, test := range tests {
+		harness := newSelectHarness(t, []string{"a", "b", "c"}, 1)
+		harness.open(t)
+		for _, move := range test.moves {
+			harness.frame(core.Input{Edits: []core.Edit{move}})
+		}
+		harness.frame(core.Input{Enter: true})
+		if !slices.Equal(harness.picked, []int{test.want}) {
+			t.Errorf("%s: picked %v, want %d", test.name, harness.picked, test.want)
+		}
+	}
+}
+
+// Tab reaches the control, and Enter or Space opens it.
+func TestSelectOpensFromTheKeyboard(t *testing.T) {
+	tests := []struct {
+		name  string
+		input core.Input
+	}{
+		{"enter", core.Input{Enter: true}},
+		{"space", core.Input{Typed: []rune(" "), Keys: []render.Key{render.KeySpace}}},
+	}
+	for _, test := range tests {
+		harness := newSelectHarness(t, []string{"a", "b"}, 0)
+		harness.frame(core.Input{Tab: true})
+		if !harness.state.Focused {
+			t.Fatalf("%s: Tab did not focus the control", test.name)
+		}
+		harness.frame(test.input)
+		if !harness.state.IsOpen() {
+			t.Errorf("%s: the list did not open", test.name)
+		}
+		if got := labels(harness.list); !slices.Equal(got, []string{"a", "b"}) {
+			t.Errorf("%s: list shows %q, want every item: the key that opened it is not typed into the search", test.name, got)
+		}
+	}
+}
+
+// A click on a row picks it; a click outside closes without picking.
+func TestSelectPicksByClickAndClosesOutside(t *testing.T) {
+	harness := newSelectHarness(t, []string{"a", "b", "c"}, 0)
+	harness.open(t)
+	harness.frame(core.Input{X: 590, Y: 590, Click: true})
+	if harness.state.IsOpen() || len(harness.picked) != 0 {
+		t.Fatalf("open=%v picked=%v after a click outside", harness.state.IsOpen(), harness.picked)
+	}
+	harness.open(t)
+	var row *El
+	var find func(*El)
+	find = func(element *El) {
+		if element.ControlName() == "row" && slices.Equal(labels(element), []string{"c"}) {
+			row = element
+		}
+		for _, kid := range element.Children() {
+			find(kid)
+		}
+	}
+	find(harness.list)
+	if row == nil {
+		t.Fatal("no row for c")
+	}
+	harness.frame(core.Input{X: row.Rect().X + 5, Y: row.Rect().Y + 5, Click: true})
+	if !slices.Equal(harness.picked, []int{2}) {
+		t.Errorf("picked %v, want 2", harness.picked)
+	}
+}
+
+// A long list builds only the rows in view and opens on the chosen item.
+func TestSelectBuildsOnlyTheRowsInView(t *testing.T) {
+	items := make([]string, 500)
+	for i := range items {
+		items[i] = fmt.Sprintf("item %d", i)
+	}
+	harness := newSelectHarness(t, items, 300)
+	harness.open(t)
+	shown := labels(harness.list)
+	if len(shown) > 15 || !slices.Contains(shown, "item 300") {
+		t.Errorf("%d rows built, holding the chosen item: %v", len(shown), slices.Contains(shown, "item 300"))
+	}
+}

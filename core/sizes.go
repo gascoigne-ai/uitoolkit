@@ -72,6 +72,7 @@ type Sizes struct {
 	HScrollArrowW                       int // the arrow at each end of an overflowing HScroll
 
 	MenuMinW, MenuMaxW int // the bounds of a menu, otherwise as wide as its widest row
+	SelectListH        int // the tallest the rows of a Select's list are before they scroll
 	MenuSepH           int // a separator row
 	MenuPad            int // the inset around a menu's rows
 	MenuHintH          int // the extra height of each hint line of a row
@@ -252,6 +253,9 @@ var sizeRules = [...]sizeRule{
 
 	{"menuMinW", func(sizes *Sizes) *int { return &sizes.MenuMinW }, units(60), 40, 800},
 	{"menuMaxW", func(sizes *Sizes) *int { return &sizes.MenuMaxW }, units(210), 40, 1600},
+	// Ten rows: enough to scan, and short enough to open below a control.
+	{"selectListH", func(sizes *Sizes) *int { return &sizes.SelectListH },
+		func(_ sizeBase, sizes *Sizes) int { return 10 * sizes.Row }, 40, 2000},
 	{"menuSepH", func(sizes *Sizes) *int { return &sizes.MenuSepH },
 		func(_ sizeBase, sizes *Sizes) int { return 2*sizes.NearGap + 1 }, 1, 64},
 	{"menuPad", func(sizes *Sizes) *int { return &sizes.MenuPad }, step(nearStep), 0, 64},
@@ -378,6 +382,7 @@ func ThumbInsetOf(sizes Sizes) int       { return sizes.ThumbInset }
 func HScrollArrowWOf(sizes Sizes) int    { return sizes.HScrollArrowW }
 func MenuMinWOf(sizes Sizes) int         { return sizes.MenuMinW }
 func MenuMaxWOf(sizes Sizes) int         { return sizes.MenuMaxW }
+func SelectListHOf(sizes Sizes) int      { return sizes.SelectListH }
 func MenuSepHOf(sizes Sizes) int         { return sizes.MenuSepH }
 func MenuPadOf(sizes Sizes) int          { return sizes.MenuPad }
 func MenuHintHOf(sizes Sizes) int        { return sizes.MenuHintH }

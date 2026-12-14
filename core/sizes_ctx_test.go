@@ -80,7 +80,7 @@ func TestSizesNamed(t *testing.T) {
 		"gutter": 12, "dialogPad": 16,
 		"caretW": 2, "focusRingW": 2, "dialogW": 380, "dialogButtonMinW": 80, "dialogMargin": 40, "dialogMaxH": 560,
 		"scrollbarW": 8, "minThumbLen": 24, "thumbInset": 1, "hscrollArrowW": 18,
-		"menuMinW": 120, "menuMaxW": 420, "menuSepH": 9, "menuPad": 4, "menuHintH": 16,
+		"menuMinW": 120, "selectListH": 290, "menuMaxW": 420, "menuSepH": 9, "menuPad": 4, "menuHintH": 16,
 		"menuRowPadX": 10, "menuIconW": 14, "menuShortcutGap": 16,
 		"tipPadX": 8, "tipPadY": 5, "tipOffset": 16,
 		"toastW": 320, "toastH": 36, "toastGap": 6, "toastMargin": 8,
