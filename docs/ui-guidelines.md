@@ -235,11 +235,11 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 | Hover | buttons brighten their fill (`Lighten`); rows and menu items fill with `Hover` (`HoverBg`); an unchecked checkbox outline goes from `Rule` to `Muted`; a scrollbar thumb from `Muted` to `Text`; the slider thumb to `AccentLine` | the widget |
 | Selected | `Selected` fill on list, table and menu rows; the open tab as in [Tabs](#widgets-when-to-use-which); the chosen `SegmentChip` as a primary button | the app passes which one |
 | Focus | an `AccentLine` ring, `focusRingW` (2) thick, just inside the control: over the outline of a focused `Field`, square around a focused `Area` or `Code` (`ctx.FocusRing` draws it) | the widget |
-| Disabled | `MenuItem.Disabled`: `Muted` text, no hover, not pickable. `TableRow.Muted`: `Muted` text. `DisabledSwitch`: the off colors, ignores clicks. | the app; there is no disabled option for buttons |
+| Disabled | `view.Disabled()` on any element, its subtree included: no handlers, no focus, no hover, `Faint` text and icons; a control with a style gets a `Track` fill and a `BorderStrong` outline; checkbox, switch and slider drop the accent. A tooltip still shows. `Area` and `Code` become inert but keep their colors. Menu rows use `MenuItem.Disabled`. `TableRow.Muted`: `Muted` text. `DisabledSwitch`: the off colors, ignores clicks. | the app |
 | Dragging | `core.CursorMove` from press to release, never on hover | the widget |
 | Under a modal | no hover and no clicks below the topmost modal | the runtime |
 
-For a button that cannot act now, build a muted `Button` without `OnClick` and say why in its tooltip.
+For a button that cannot act now, add `When(cond, Disabled())` and say why in its tooltip.
 
 ## Widgets: when to use which
 

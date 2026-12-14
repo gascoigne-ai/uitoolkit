@@ -28,7 +28,23 @@ func (checkB) Update(element *El, ctx *core.Ctx) {
 func (b checkB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 	r := element.Rect()
 	side := ctx.Sizes.Checkbox
-	drawCheckbox(ctx, dst, core.Rect{X: r.X + (r.W-side)/2, Y: r.Y + (r.H-side)/2, W: side, H: side}, b.on, ctx.Hovered(r))
+	box := core.Rect{X: r.X + (r.W-side)/2, Y: r.Y + (r.H-side)/2, W: side, H: side}
+	if element.IsDisabled() {
+		drawDisabledCheckbox(ctx, dst, box, b.on)
+		return
+	}
+	drawCheckbox(ctx, dst, box, b.on, ctx.Hovered(r))
+}
+
+// drawDisabledCheckbox is the box that cannot be changed: a Track fill with a
+// BorderStrong outline, and a Faint check when on.
+func drawDisabledCheckbox(ctx *core.Ctx, dst render.Canvas, box core.Rect, on bool) {
+	track := ctx.Color(core.Track)
+	ctx.FillStyled(dst, box, track, track, ctx.Radius("checkbox"))
+	ctx.OutlineStyled(dst, box, ctx.Color(core.BorderStrong), ctx.Radius("checkbox"))
+	if on {
+		drawIconAt(ctx, dst, "check", box, core.Faint)
+	}
 }
 
 // drawCheckbox draws a box of one small line (ctx.Sizes.Checkbox): an accent

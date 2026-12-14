@@ -132,6 +132,10 @@ func (s *sliderB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 	groove := core.Rect{X: x, Y: mid - sizes.SliderTrack/2, W: w, H: sizes.SliderTrack}
 	pill := float64(groove.H) / 2 * min(ctx.Th.RadiusScale, 1) // the track is square when corners are
 	chip, accent := ctx.Color(core.Chip), ctx.Color(core.Accent)
+	edge := core.Border
+	if element.IsDisabled() {
+		chip, accent, edge = ctx.Color(core.Track), ctx.Color(core.Faint), core.BorderStrong
+	}
 	ctx.FillStyled(dst, groove, chip, chip, pill)
 	if s.mid != 0 { // a tick at the middle value, a hairline wide
 		ctx.Fill(dst, core.Rect{X: x + w/2, Y: mid - sizes.SliderTick/2, W: 1, H: sizes.SliderTick}, ctx.Color(core.Rule))
@@ -145,8 +149,11 @@ func (s *sliderB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 		clr = core.AccentLine
 	}
 	tc := ctx.Color(clr)
+	if element.IsDisabled() {
+		tc = accent
+	}
 	ctx.FillStyled(dst, thumb, tc, tc, ctx.Radius("slider"))
-	ctx.OutlineStyled(dst, thumb, ctx.Color(core.Border), ctx.Radius("slider"))
+	ctx.OutlineStyled(dst, thumb, ctx.Color(edge), ctx.Radius("slider"))
 }
 
 // Slider picks an integer from min to max in steps, by dragging. OnSlide

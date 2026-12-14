@@ -118,12 +118,16 @@ func (b *fieldB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 	if b.segments != nil && !f.Masked {
 		segs = b.segments(f.Text)
 	}
+	hint := core.Muted
+	if element.IsDisabled() {
+		segs, hint = []Span{{Text: f.Display(), Style: core.Faint}}, core.Faint
+	}
 	for _, s := range segs {
 		ctx.TextMid(dst, face, s.Text, x, r, ctx.Color(s.Style))
 		x += ctx.Width(face, s.Text)
 	}
 	if f.Text == "" {
-		ctx.TextMid(dst, face, b.placeholder, r.X+b.textInset(ctx.Sizes), r, ctx.Color(core.Muted))
+		ctx.TextMid(dst, face, b.placeholder, r.X+b.textInset(ctx.Sizes), r, ctx.Color(hint))
 	}
 	if f.Focused && ctx.CaretVisible() {
 		shown, cursor := []rune(f.Display()), f.clamp(f.Cursor)

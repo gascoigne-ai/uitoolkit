@@ -1190,6 +1190,10 @@ state: no diffing and no reactive system. Elements and options are indexed in th
 - **Cursor.** Widgets ask for a shape in `Ctx.Cursor`, reset every frame and applied by the app.
   `Component.showGrab` asks for `core.CursorMove` while a row, tab or tree row is dragged, unless a
   resize shape was asked for.
+- **Disabled.** `Layout` hands `Disabled` down the subtree (`applyDisabled`), so `Update`, `Draw`
+  and the focus list read one flag per element. A disabled element gets no `Update` or handler,
+  its subtree is blurred and left out of the focus order, and a disabled modal still swallows
+  input. `Draw` mutes hover around its `Behavior` only, so its tooltip still shows.
 - **Focus.** Tab cycles inside the topmost `FocusScope`; `revealFocused` scrolls every `Scroll`
   holding the newly focused field so the field is in view.
 

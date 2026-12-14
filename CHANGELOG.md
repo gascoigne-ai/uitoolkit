@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added: `view.Disabled()` and `view.El.IsDisabled`: an element and its subtree run no handlers, take no focus and draw inactive (`Track` fill, `Faint` text). `Area` and `Code` become inert but keep their colors. `Dump` prints `disabled=true`.
 - Added: a `Field` draws and measures its text in the face its text options choose, so `Mono()` sets it in the code face. Also `view.El.Face` and `core.Ctx.CursorAtFace`.
 - Added: `focusRingW` (`core.Sizes.FocusRingW`, `core.FocusRingWOf`, a theme key under `metrics.sizes`) and `core.Ctx.FocusRing`.
 - Changed (behavior): the focus ring of `Field`, `Area` and `Code` is 2 pixels thick, was 1.

@@ -36,10 +36,14 @@ func (b switchB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 	knob := ctx.Sizes.Checkbox
 	pill := func(side int) float64 { return float64(side) / 2 * min(ctx.Th.RadiusScale, 1) }
 	trackColor, knobColor, edge := core.Track, core.Muted, core.BorderStrong
-	if b.on && !b.disabled {
+	disabled := b.disabled || element.IsDisabled()
+	if element.IsDisabled() {
+		knobColor = core.Faint
+	}
+	if b.on && !disabled {
 		trackColor, knobColor, edge = core.Accent, core.AccentText, core.Accent
 	}
-	if !b.disabled && ctx.Hovered(track) && !b.on {
+	if !disabled && ctx.Hovered(track) && !b.on {
 		edge = core.Muted
 	}
 	fill := ctx.Color(trackColor)
