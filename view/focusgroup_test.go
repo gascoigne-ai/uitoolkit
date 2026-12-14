@@ -96,3 +96,26 @@ func TestFocusGroupRing(t *testing.T) {
 		}
 	}
 }
+
+// A child without OnClick, such as a caption or a rule between chips, is not a
+// choice: the arrows skip it and no ring goes on it.
+func TestFocusGroupChoicesAreTheChildrenWithOnClick(t *testing.T) {
+	var selected []int
+	row := Row(FocusGroup(&FocusState{Focused: true}, 0), OnSelect(func(index int) { selected = append(selected, index) }),
+		box(W(20), H(20), OnClick(func() {})), box(W(10), H(20)), box(W(20), H(20), OnClick(func() {})), box(W(10), H(20)))
+	ctx := testCtx(t)
+	for _, edit := range []core.Edit{core.EditRight, core.EditLeft} {
+		frame(ctx, Col(row), core.Input{Edits: []core.Edit{edit}})
+	}
+	if !slices.Equal(selected, []int{2, 2}) {
+		t.Errorf("selected %v, want child 2 both ways", selected)
+	}
+	captioned := Row(FocusGroup(&FocusState{Focused: true}, 1), box(W(20), H(20), OnClick(func() {})), box(W(10), H(20)))
+	root := Col(AlignItems(AlignStart), captioned)
+	Layout(ctx, root, 200, 40)
+	canvas := rendertest.NewCanvas(200, 40)
+	Draw(ctx, root, canvas)
+	if got := ringBoxes(ctx, canvas); len(got) != 1 || got[0].X1 != 30 {
+		t.Errorf("current is not a choice: rings at %v, want one around the group", got)
+	}
+}

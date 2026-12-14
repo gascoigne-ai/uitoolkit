@@ -19,7 +19,8 @@ func TestArrowsMoveInTabStripsAndSegmentGroups(t *testing.T) {
 		{"tabs", func(opts ...Option) *El { return Tabs(items, 0, opts...) }},
 		{"scrolling tabs", func(opts ...Option) *El { return ScrollTabs(scroll, items, 0, opts...) }},
 		{"segment chips", func(opts ...Option) *El {
-			group := Row(SegmentChip("A", true), SegmentChip("B", false))
+			chip := OnClick(func() {})
+			group := Row(SegmentChip("A", true, chip), SegmentChip("B", false, chip))
 			for _, option := range opts {
 				option(group)
 			}

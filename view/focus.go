@@ -29,8 +29,9 @@ func (s *FocusState) HasCaret() bool { return false }
 func Focus(state *FocusState) Option { return func(element *El) { element.focusState = state } }
 
 // FocusGroup is Focus for a set of exclusive choices, such as a tab strip or a
-// row of segment chips: the element's children are the choices and current is
-// the index of the chosen one. The group is one Tab stop. While it has the
+// row of segment chips: the element's children that have an OnClick are the
+// choices, so give one to every choice, the chosen one too. current is the
+// index among the children of the chosen one, and OnSelect gets such an index. The group is one Tab stop. While it has the
 // focus, Left and Up run its OnSelect with the previous child and Right and
 // Down with the next one, wrapping at the ends and skipping disabled ones, and
 // Enter or Space runs the OnClick of the current child. The ring is on the
@@ -53,8 +54,10 @@ func (e *El) choice() *El {
 	return e.kids[e.current]
 }
 
-// selectable reports whether a group's arrows can land on the element.
-func (e *El) selectable() bool { return !e.hidden && !e.inert }
+// selectable reports whether the element is a choice of its group that can be
+// landed on: one with an OnClick, so a caption or a rule between the chips is
+// not one.
+func (e *El) selectable() bool { return e.onClick != nil && !e.hidden && !e.inert }
 
 // arrowSteps is how far each arrow moves in a group.
 var arrowSteps = map[core.Edit]int{core.EditLeft: -1, core.EditUp: -1, core.EditRight: 1, core.EditDown: 1}

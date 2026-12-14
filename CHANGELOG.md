@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Added: `core.Ctx.KeyboardHeld`: whether a text widget, a focused control or an open `SelectList` has the keyboard, so an app can keep its own plain keys out of the way. A focus taken during a frame now names `FocusOwner` when `view.Update` returns, not on the next call.
-- Added: `view.FocusGroup`: a tab strip or a row of segment chips is one Tab stop, the arrows select the neighbouring choice through `OnSelect` and Enter or Space clicks the current one. `Dump` prints `current=N`.
+- Added: `view.FocusGroup`: a tab strip or a row of segment chips is one Tab stop, the arrows select the neighbouring choice through `OnSelect` and Enter or Space clicks the current one. The choices are the children with an `OnClick`. `Dump` prints `current=N`.
 - Added: `view.Focus` with `view.FocusState`: an app can put a button, chip, tab or row in the Tab order, where Enter or Space runs its `OnClick`. Space acts on its press, not on the repeats of a held key, here and on `Select`. The ring goes inside an outline or tab edges in the accent, a pixel apart. `Dump` prints `focus=true`.
 - Changed (behavior): `core.Ctx.NextCaretFlip` returns the zero time when the focus owner has a `HasCaret` method that reports false, as `SelectState` and `FocusState` do.
 - Changed (behavior): a selected `ListRow` (the `Select` list included) has an `accent-soft` fill and a 4 px accent bar on its left edge; before, it had the `selected` fill. Added: the size `rowBarW` (`core.Sizes.RowBarW`, `core.RowBarWOf`). A selected row dumps as `selectedRowB`.
