@@ -23,6 +23,9 @@ type SelectState struct {
 type selectOpened struct {
 	x, y, w int // below the control, and as wide
 	hot     int // the highlighted row among the matches
+	// bySpace: Space opened the list and has not been pressed since, so the
+	// spaces still typed are its repeats.
+	bySpace bool
 }
 
 // IsOpen reports whether the list is open.
@@ -54,10 +57,11 @@ func (*selectB) KeepsTab() bool         { return false }
 func (b *selectB) Update(element *El, ctx *core.Ctx) {
 	in, rect := ctx.In, element.Rect()
 	clicked := in.Hit(rect)
-	keyed := b.state.Focused && (in.Enter || slices.Contains(in.Typed, ' '))
+	keyed := b.state.Focused && (in.Enter || in.Pressed(render.KeySpace))
 	if in.Click && !clicked {
 		b.state.Focused = false
 	}
+	bySpace := keyed && in.Pressed(render.KeySpace)
 	if !clicked && !keyed {
 		return
 	}
@@ -66,7 +70,7 @@ func (b *selectB) Update(element *El, ctx *core.Ctx) {
 	b.state.Search = NewTextField("")
 	b.state.Search.Focused = true
 	hot := max(min(b.selected, b.count-1), 0)
-	b.state.open = &selectOpened{x: rect.X, y: rect.Y + rect.H, w: rect.W, hot: hot}
+	b.state.open = &selectOpened{x: rect.X, y: rect.Y + rect.H, w: rect.W, hot: hot, bySpace: bySpace}
 	// open on the chosen item, in the middle of the rows in view
 	rowH, shown := ctx.Sizes.Row, selectShown(ctx, b.count)
 	b.state.scroll.Y = max(min(hot*rowH-(shown-rowH)/2, b.count*rowH-shown), 0)
@@ -110,6 +114,20 @@ type selectListB struct {
 	state *SelectState
 	items []string
 	pick  func(ctx *core.Ctx, index int)
+}
+
+// PreUpdate keeps the repeats of the Space that opened the list out of the
+// search field.
+func (b *selectListB) PreUpdate(_ *El, ctx *core.Ctx) {
+	opened := b.state.open
+	if opened == nil || !opened.bySpace {
+		return
+	}
+	if ctx.In.Pressed(render.KeySpace) {
+		opened.bySpace = false
+		return
+	}
+	ctx.In.Typed = slices.DeleteFunc(slices.Clone(ctx.In.Typed), func(typed rune) bool { return typed == ' ' })
 }
 
 // Update moves the highlight with Up and Down and picks it with Enter. It runs

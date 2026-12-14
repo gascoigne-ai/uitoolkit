@@ -113,7 +113,7 @@ func (e *El) keyboard(ctx *core.Ctx) {
 		return
 	}
 	e.moveChoice(ctx)
-	if ctx.In.Ctrl || ctx.In.Alt || !ctx.In.Enter && !slices.Contains(ctx.In.Typed, ' ') {
+	if ctx.In.Ctrl || ctx.In.Alt || !ctx.In.Enter && !ctx.In.Pressed(render.KeySpace) {
 		return
 	}
 	target := e.choice()

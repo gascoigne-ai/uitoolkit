@@ -208,3 +208,27 @@ func TestSelectBuildsOnlyTheRowsInView(t *testing.T) {
 		t.Errorf("%d rows built, holding the chosen item: %v", len(shown), slices.Contains(shown, "item 300"))
 	}
 }
+
+// A held Space repeats as typed spaces with no key press. Only the press opens
+// the list, and the repeats that follow are not typed into its search.
+func TestHeldSpaceOpensOnceAndTypesNothing(t *testing.T) {
+	press := core.Input{Typed: []rune(" "), Keys: []render.Key{render.KeySpace}}
+	repeat := core.Input{Typed: []rune(" ")}
+	harness := newSelectHarness(t, []string{"a b", "c"}, 0)
+	harness.frame(core.Input{Tab: true})
+	harness.frame(repeat)
+	if harness.state.IsOpen() {
+		t.Fatal("a repeat opened the list")
+	}
+	harness.frame(press)
+	harness.frame(repeat)
+	harness.frame(repeat)
+	if got := harness.state.Search.Text; got != "" {
+		t.Fatalf("search %q after holding the key that opened the list, want empty", got)
+	}
+	harness.frame(press)
+	harness.frame(repeat)
+	if got := harness.state.Search.Text; got != "  " {
+		t.Errorf("search %q after pressing Space again and holding it, want two spaces", got)
+	}
+}

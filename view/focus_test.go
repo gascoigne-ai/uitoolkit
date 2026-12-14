@@ -26,7 +26,8 @@ func TestFocusedElementRunsOnClickOnEnterAndSpace(t *testing.T) {
 		want    int
 	}{
 		{"enter", true, core.Input{Enter: true}, 1},
-		{"space", true, core.Input{Typed: []rune{' '}}, 1},
+		{"space", true, core.Input{Typed: []rune{' '}, Keys: []render.Key{render.KeySpace}}, 1},
+		{"space held, the system repeating it", true, core.Input{Typed: []rune{' '}}, 0},
 		{"another key", true, core.Input{Typed: []rune{'a'}}, 0},
 		{"ctrl+enter", true, core.Input{Enter: true, Ctrl: true}, 0},
 		{"not focused", false, core.Input{Enter: true}, 0},
