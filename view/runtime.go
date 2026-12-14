@@ -73,6 +73,9 @@ func (e *El) state() Focuser {
 	if focusable, ok := e.Behavior().(Focusable); ok {
 		return focusable.FocusTarget()
 	}
+	if e.focusState != nil { // a nil pointer must not become a non-nil Focuser
+		return e.focusState
+	}
 	return nil
 }
 
@@ -264,6 +267,7 @@ func (e *El) update(ctx *core.Ctx) bool {
 	}
 	e.b.Update(e, ctx)
 	e.dragByHandle(ctx)
+	e.keyboard(ctx)
 	if e.onClick != nil && ctx.In.Hit(e.rect) {
 		ctx.Fired++
 		e.onClick(ctx.In.X, ctx.In.Y)
@@ -435,6 +439,7 @@ func (e *El) drawAfter(ctx *core.Ctx, canvas render.Canvas) {
 			ctx.Fill(canvas, core.Rect{X: r.X, Y: r.Y + r.H - edge, W: r.W, H: edge}, col)
 		}
 	}
+	e.drawFocusRing(ctx, canvas, style.Radius) // last, so it lies over a tab's accent edges
 }
 
 // findScope is the last FocusScope element in tree order, the one on top.

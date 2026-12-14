@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added: `view.Focus` with `view.FocusState`: an app can put a button, chip, tab or row in the Tab order, where Enter or Space runs its `OnClick`. Also `core.Ctx.FocusRingOn`, the ring on a filled control. `Dump` prints `focus=true`.
+- Changed (behavior): `core.Ctx.NextCaretFlip` returns the zero time when the focus owner has a `HasCaret` method that reports false, as `SelectState` and `FocusState` do.
 - Changed (behavior): a selected `ListRow` (the `Select` list included) has an `accent-soft` fill and a 4 px accent bar on its left edge; before, it had the `selected` fill. Added: the size `rowBarW` (`core.Sizes.RowBarW`, `core.RowBarWOf`). A selected row dumps as `selectedRowB`.
 - Changed (behavior): the selected `SegmentChip` and `SegmentIconChip` have an `accent-soft` fill and an `accent-line` outline; before, they looked like a `PrimaryButton`.
 - Added: `widget.Select` and `widget.SelectList` with `widget.SelectState`: a drop-down with a searchable list that builds only the rows in view; and the size `selectListH` (`core.Sizes.SelectListH`, `core.SelectListHOf`).

@@ -132,8 +132,8 @@ type Ctx struct {
 	// Clipboard is used by text widgets for copy, cut and paste.
 	Clipboard Clipboard
 
-	// FocusOwner is the one widget state (a *TextField, *TextArea or
-	// *CodeView) that has the keyboard, nil for none. view.Update keeps it:
+	// FocusOwner is the one widget state (a *TextField, *TextArea, *CodeView,
+	// *SelectState or *view.FocusState) that has the keyboard, nil for none. view.Update keeps it:
 	// the app asks for focus by setting a state's Focused, and the owner
 	// is whoever asked last; any other focused state, and one that is no
 	// longer in the tree, is blurred.
@@ -247,10 +247,14 @@ func (c *Ctx) CaretVisible() bool {
 
 // NextCaretFlip is when the blinking caret next changes between shown and
 // hidden, for a host that draws only when something changes. It is the zero
-// time when no flip is due: the caret is steady, no widget holds the focus, or
+// time when no flip is due: the caret is steady, no widget holds the focus, the
+// owner's HasCaret method reports false, or
 // the blink has not started (see CaretVisible, whose phases it follows).
 func (c *Ctx) NextCaretFlip() time.Time {
 	if c.Caret.Steady || c.FocusOwner == nil || c.CaretSince.IsZero() {
+		return time.Time{}
+	}
+	if owner, ok := c.FocusOwner.(interface{ HasCaret() bool }); ok && !owner.HasCaret() {
 		return time.Time{}
 	}
 	half := c.Feel().CaretHalfPeriod
@@ -348,7 +352,17 @@ func (c *Ctx) VLine(dst render.Canvas, posX, posY, height int, clr color.RGBA) {
 // set. Inside, so a Clip around the control cannot cut it and it reaches no
 // further than the control draws anyway.
 func (c *Ctx) FocusRing(dst render.Canvas, rect Rect, radius float64) {
-	width, clr := max(1, c.snap(c.Sizes.FocusRingW)), c.Color(AccentLine)
+	c.FocusRingOn(dst, rect, radius, "")
+}
+
+// FocusRingOn is FocusRing for a control filled with fill. On an Accent fill
+// the ring is in AccentText: a ring in the accent would not show on it.
+func (c *Ctx) FocusRingOn(dst render.Canvas, rect Rect, radius float64, fill Token) {
+	ring := AccentLine
+	if fill == Accent {
+		ring = AccentText
+	}
+	width, clr := max(1, c.snap(c.Sizes.FocusRingW)), c.Color(ring)
 	if radius*c.Scale < 1 {
 		dst.StrokeRect(c.snapBox(rect), width, clr)
 		return

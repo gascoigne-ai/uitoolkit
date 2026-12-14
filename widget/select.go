@@ -34,6 +34,9 @@ func (s *SelectState) Close() { s.open = nil }
 // HasFocus reports whether the closed control has the keyboard focus.
 func (s *SelectState) HasFocus() bool { return s.Focused }
 
+// HasCaret is false: the closed control has no caret to blink.
+func (s *SelectState) HasCaret() bool { return false }
+
 // SetFocus gives or takes the keyboard focus of the closed control.
 func (s *SelectState) SetFocus(on bool) { s.Focused = on }
 

@@ -16,7 +16,7 @@ The toolkit draws and lays out. These stay with the app:
 |---|---|---|
 | State | state types (`TextField`, `ScrollState`, `SplitState`, `MoveState`, `ToastStack`, ...) | keeps them in its own structs, so they outlive the per-frame rebuild; saves what should persist |
 | Escape | nothing for menus or dialogs | closes the top layer: the popup menu first, then the dialog |
-| Focus | Tab order inside a `FocusScope`; one focus owner | sets `TextField.Focused` to move focus; wires any other keys |
+| Focus | Tab order inside a `FocusScope`; one focus owner | sets `TextField.Focused` (or a `FocusState`) to move focus; keeps the `FocusState` of each button or group that takes the keyboard; wires any other keys |
 | Caret blink | `Field` and `Area` restart it; `Ctx.CaretVisible`, `RestartCaret` | calls `RestartCaret` when it turns `Caret.Steady` off, and for a caret it draws itself |
 | Shortcuts | `engine.Binding` (parse, match, print), `Input.Pressed` | owns the keymap and what each key does |
 | Window | `render.Host` | title, size, icon (`desktop.SetDockIcon` on macOS), quitting |
@@ -236,7 +236,7 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 | Rest | click targets are outlined, drawn after their children: buttons, fields and menus in `BorderStrong`, tables in `BorderSoft`, primary buttons in `AccentLine` | the control style |
 | Hover | buttons brighten their fill (`Lighten`); rows and menu items fill with `Hover` (`HoverBg`); an unchecked checkbox outline goes from `Rule` to `Muted`; a scrollbar thumb from `Muted` to `Text`; the slider thumb to `AccentLine` | the widget |
 | Selected | `AccentSoft` fill and an `Accent` bar, `rowBarW` (4) wide, on the left of a `ListRow`; `Selected` fill on table and menu rows; the open tab as in [Tabs](#widgets-when-to-use-which); the chosen `SegmentChip` with an `AccentSoft` fill and an `AccentLine` outline | the app passes which one |
-| Focus | an `AccentLine` ring, `focusRingW` (2) thick, just inside the control: over the outline of a focused `Field`, square around a focused `Area` or `Code` (`ctx.FocusRing` draws it) | the widget |
+| Focus | an `AccentLine` ring, `focusRingW` (2) thick, just inside the control: over the outline of a focused `Field`, square around a focused `Area` or `Code` (`ctx.FocusRing` draws it). On an `Accent` fill, as on a `PrimaryButton`, the ring is `AccentText` | the widget; the runtime for `view.Focus` |
 | Disabled | `view.Disabled()` on any element, its subtree included: no handlers, no focus, no hover, `Faint` text and icons; a control with a style gets a `Track` fill and a `BorderStrong` outline; checkbox, switch and slider drop the accent. A tooltip still shows. `Area` and `Code` become inert but keep their colors. Menu rows use `MenuItem.Disabled`. `TableRow.Muted`: `Muted` text. `DisabledSwitch`: the off colors, ignores clicks. | the app |
 | Dragging | `core.CursorMove` from press to release, never on hover | the widget |
 | Under a modal | no hover and no clicks below the topmost modal | the runtime |
@@ -324,7 +324,7 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 
 ## Keyboard and focus
 
-- **What takes focus.** The text widgets (`Field`, `Area`, `Code`) and `Select`, which opens on Enter or Space. Buttons, checkboxes, switches, sliders, tabs and table rows have no keyboard path in the toolkit.
+- **What takes focus.** The text widgets (`Field`, `Area`, `Code`), `Select`, which opens on Enter or Space, and any element given `view.Focus(&state)`: a button, a chip, a tab, a row. Keep one `FocusState` for each such control. While it has the focus, Enter or Space runs its `OnClick`. Elements without one, and sliders and table rows, have no keyboard path.
 - **Moving focus.** A click in a field focuses it; a click elsewhere blurs it. The app moves focus by setting a state's `Focused`; the state that asked last wins, and only one state has focus (`ctx.FocusOwner`).
 - **Tab and Shift+Tab** move focus forward and back in tree order, wrapping, inside the topmost `FocusScope` (every dialog is one). Focus moved by Tab is scrolled into view in any enclosing `Scroll`. Ctrl+Tab does not move focus. An `Area` keeps Tab (indent, Shift+Tab dedent), and so does a `Field` with `OnTab`. There is no other focus order than tree order.
 - **Caret blink.** A focused `Field` or `Area` shows its caret and starts the blink over on typing and editing keys (those that change nothing too), a press in its text, and any move of its cursor, the app's and the `TextMenu`'s included. Focus does it too; when Tab moves the focus, one tick later. `Code` has no caret.
@@ -431,7 +431,7 @@ What the toolkit gives:
 - **A steady caret** (`ctx.Caret.Steady = true`) for users who do not want blinking. The caret is the only animation; toasts appear and go without motion.
 - **Tooltips** on any element (`Tooltip`). The toolkit puts one only on the dialog close button: give every `IconButton` its own.
 
-What it does not give, and an app must not claim: no screen reader support and no accessibility tree; no keyboard path to buttons, checkboxes, switches, sliders, tabs or table rows; no focus order other than tree order; no reduced-motion or system-contrast detection. An app that needs these builds them, or offers keyboard shortcuts for every action.
+What it does not give, and an app must not claim: no screen reader support and no accessibility tree; a keyboard path to buttons, chips, tabs and list rows only where the app adds `view.Focus`, and none to sliders or table rows; no focus order other than tree order; no reduced-motion or system-contrast detection. An app that needs these builds them, or offers keyboard shortcuts for every action.
 
 ## Composing a screen
 

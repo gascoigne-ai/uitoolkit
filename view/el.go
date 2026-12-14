@@ -33,7 +33,7 @@
 //	Events     OnClick OnClickAt OnRightClick OnRightClickIn OnMiddleClick OnDoubleClick OnDragOver   Tooltip KeepInView
 //	Events+    OnSelect SelectHandler DismissHandler ChangeHandler El.Select El.Dismiss El.Changed   Separator SeparatorOf   (Button, Tabs, Menu, Dialog and the rest of the ready-made widgets are in package widget)
 //	Flow       If When For Frag With
-//	State      Disabled El.IsDisabled
+//	State      Disabled El.IsDisabled   Focus (state: FocusState)
 //	Extend     Behavior Base Linear Custom Describer PreUpdater OverDrawer Scroller Focusable Focuser Linear.LayoutIn (El.Inner El.InFlow El.KeepsInView El.Behavior El.Place El.FixedSize El.MaxHeight El.ColorToken El.HoverColorToken El.Face)   a component outside this package is an element through these
 //	Layers     ModalLayer DrawBelow DrawFrom   (draw the window under the first modal once, the rest every frame)
 //	Overlay    FloatTR FloatAt FloatAtOf FloatCenter Moved MoveState DragHandle DismissMargin DismissMarginOf RoundT RoundB RoundBL Modal KeepOnOutsideClick OnDismiss FocusScope
@@ -111,6 +111,7 @@ type El struct {
 	roundCtl      string    // set by RoundT, RoundB and RoundBL: the control whose radius the corners take
 	roundCorners  core.Corners
 	focusScope    bool
+	focusState    *FocusState // set by Focus
 	modal         bool
 	onDismiss     func()
 	keepOnOutside bool // a modal that swallows an outside click without running onDismiss
