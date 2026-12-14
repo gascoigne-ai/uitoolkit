@@ -40,3 +40,22 @@ func TestArrowsMoveInTabStripsAndSegmentGroups(t *testing.T) {
 		}
 	}
 }
+
+// Checkbox and Switch report through OnChange, which a FocusState does not run:
+// what their doc comments warn of.
+func TestFocusDoesNotOperateCheckboxOrSwitch(t *testing.T) {
+	for name, build := range map[string]func(opts ...Option) *El{
+		"checkbox": func(opts ...Option) *El { return Checkbox(false, opts...) },
+		"switch":   func(opts ...Option) *El { return Switch(false, opts...) },
+	} {
+		changed := false
+		ctx := testCtx(t)
+		root := Col(build(Focus(&FocusState{Focused: true}), OnChange(func() { changed = true })))
+		Layout(ctx, root, 100, 40)
+		ctx.In = core.Input{Enter: true}
+		Update(ctx, root)
+		if changed {
+			t.Errorf("%s: Enter ran OnChange; its doc comment says it does not", name)
+		}
+	}
+}

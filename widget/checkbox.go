@@ -65,7 +65,9 @@ func drawCheckbox(ctx *core.Ctx, dst render.Canvas, box core.Rect, on, hover boo
 }
 
 // Checkbox is a square that shows an accent fill and a check when on.
-// OnChange runs when it is clicked; the caller flips the value it passes in.
+// OnChange runs when it is clicked; the caller flips the value it passes in. It
+// has no keyboard path: do not give it view.Focus, which would make a Tab stop
+// with a ring where Enter and Space do not run OnChange.
 func Checkbox(on bool, opts ...Option) *El {
 	return Custom(checkB{on: on}, With(nil, opts)...)
 }

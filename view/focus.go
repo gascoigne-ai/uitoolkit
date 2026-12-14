@@ -25,7 +25,9 @@ func (s *FocusState) HasCaret() bool { return false }
 // it draws the focus ring, and Enter or Space runs its OnClick at its center.
 // A click elsewhere takes the focus away; a click on the element does not give
 // it. An element that takes focus by itself, such as a Field, ignores the
-// option, and so does a nil state.
+// option, and so does a nil state. Only OnClick runs from the keyboard, so it
+// does not operate a control that reports through OnChange, such as
+// widget.Checkbox or widget.Switch.
 func Focus(state *FocusState) Option { return func(element *El) { element.focusState = state } }
 
 // FocusGroup is Focus for a set of exclusive choices, such as a tab strip or a

@@ -61,8 +61,8 @@ func (b switchB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 // Switch is a toggle: an accent track with the knob at the right when on, a
 // muted track with the knob at the left when off. OnChange runs when it is
 // clicked; the caller flips the value it passes in, as for Checkbox. It has
-// no keyboard focus, like Checkbox: a setting reached from the keyboard is
-// reached through the raw JSON view.
+// no keyboard path, like Checkbox: do not give it view.Focus, which would make
+// a Tab stop with a ring where Enter and Space do not run OnChange.
 func Switch(on bool, opts ...Option) *El {
 	return Custom(switchB{on: on}, With(nil, opts)...)
 }
