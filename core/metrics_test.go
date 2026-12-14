@@ -27,7 +27,7 @@ func TestSizesFollowMetrics(t *testing.T) {
 	}{
 		{"unit 3", func(*testing.T) Metrics { return Metrics{Unit: 3} }, func(want *Sizes) {
 			want.Steps = Steps{Hair: 3, Near: 6, Tight: 9, Loose: 12, Label: 15, Gutter: 18, Dialog: 24}
-			want.TabLead, want.EdgeW, want.CaretW, want.NearGap, want.ShadowOffset = 3, 3, 3, 6, 6
+			want.TabLead, want.EdgeW, want.CaretW, want.NearGap, want.ShadowOffset = 3, 4, 3, 6, 6
 			want.FocusRingW = 3
 			want.TightGap, want.TabGap, want.RuleInset, want.EdgeGrab = 9, 9, 9, 9
 			want.LooseGap, want.CellPad, want.LabelPad, want.TabSepInset, want.Gutter, want.DialogPad = 12, 12, 15, 15, 18, 24
@@ -68,7 +68,7 @@ func TestSizesFollowMetrics(t *testing.T) {
 		}},
 		{"step hair 3", func(*testing.T) Metrics { return Metrics{Steps: Steps{Hair: 3}} }, func(want *Sizes) {
 			want.Steps.Hair = 6
-			want.TabLead, want.EdgeW, want.CaretW, want.FocusRingW = 6, 6, 6, 6
+			want.TabLead, want.EdgeW, want.CaretW, want.FocusRingW = 6, 9, 6, 6
 			want.DividerGrab, want.SwitchInset, want.SliderPad = 6, 6, 11
 		}},
 		{"step near 3", func(*testing.T) Metrics { return Metrics{Steps: Steps{Near: 3}} }, func(want *Sizes) {

@@ -155,24 +155,33 @@ func (e *El) drawFocusRing(ctx *core.Ctx, canvas render.Canvas, radius float64) 
 		canvas, radius = e.kidsDst(ctx, canvas), ctx.Radius(target.control)
 	}
 	inset, rect := target.ringInset(ctx), target.rect
-	rect = core.Rect{X: rect.X + inset, Y: rect.Y + inset, W: rect.W - 2*inset, H: rect.H - 2*inset}
-	ctx.FocusRing(canvas, rect, max(radius-float64(inset), 0))
+	rect = core.Rect{X: rect.X + inset.left, Y: rect.Y + inset.top, W: rect.W - inset.left - inset.right, H: rect.H - inset.top - inset.bottom}
+	deepest := max(inset.left, inset.top, inset.right, inset.bottom)
+	ctx.FocusRing(canvas, rect, max(radius-float64(deepest), 0))
 }
 
-// ringInset is how far inside the element its focus ring goes: past an outline
-// or tab edges in the ring's own color, with one pixel between, or the two
-// would read as one thicker line.
-func (e *El) ringInset(ctx *core.Ctx) int {
+// sides is a distance for each side of a rect.
+type sides struct{ left, top, right, bottom int }
+
+// ringInset is how far inside each side of the element its focus ring goes:
+// past an outline or an edge in the ring's own color on that side, with one
+// pixel between, or the two would read as one thicker line.
+func (e *El) ringInset(ctx *core.Ctx) sides {
 	ring := ctx.Color(core.AccentLine)
-	if e.edgeTok != "" && ctx.Color(e.edgeTok) == ring {
-		return ctx.Sizes.EdgeW + 1
-	}
 	border := e.border
 	if border == "" {
 		border = ctx.Th.Style(e.control).Border
 	}
+	outline := 0
 	if border != "" && ctx.Color(border) == ring {
-		return 2
+		outline = 2
 	}
-	return 0
+	edged := e.edgeTok != "" && ctx.Color(e.edgeTok) == ring
+	inset := func(edge bool) int {
+		if edged && edge {
+			return max(ctx.Sizes.EdgeW+1, outline)
+		}
+		return outline
+	}
+	return sides{left: inset(e.edgeLeft), top: inset(e.edgeTop), right: inset(e.edgeRight), bottom: inset(e.edgeBottom)}
 }

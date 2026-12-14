@@ -44,7 +44,7 @@ type Sizes struct {
 	// chips), LooseGap for the blocks of a pane stacked in a column and for
 	// rows whose items need more air.
 	TabLead      int // room before the first tab of a strip
-	EdgeW        int // the width of an open tab's outline
+	EdgeW        int // the width of an edge line, such as the accent bar of an open tab
 	CaretW       int // the thickness of a bar or underline caret
 	FocusRingW   int // the thickness of the ring around the focused control
 	RowBarW      int // the accent bar down the left edge of a selected list row
@@ -171,6 +171,10 @@ func labelStep(steps Steps) int  { return steps.Label }
 func gutterStep(steps Steps) int { return steps.Gutter }
 func dialogStep(steps Steps) int { return steps.Dialog }
 
+// hairAndHalf is a line heavier than a hairline: the bar of an open tab, which
+// must be seen without an outline around the tab.
+func hairAndHalf(_ sizeBase, sizes *Sizes) int { return sizes.Steps.Hair + sizes.Steps.Hair/2 }
+
 // units is the rule of an object's width or height: a number of grid units.
 func units(count int) func(sizeBase, *Sizes) int {
 	return func(base sizeBase, _ *Sizes) int { return count * base.unit }
@@ -216,7 +220,7 @@ func fixed(pixels int) func(sizeBase, *Sizes) int {
 // 150 rows, or when something looks a name up every frame.
 var sizeRules = [...]sizeRule{
 	{"tabLead", func(sizes *Sizes) *int { return &sizes.TabLead }, step(hairStep), 0, 32},
-	{"edgeW", func(sizes *Sizes) *int { return &sizes.EdgeW }, step(hairStep), 1, 8},
+	{"edgeW", func(sizes *Sizes) *int { return &sizes.EdgeW }, hairAndHalf, 1, 8},
 	{"caretW", func(sizes *Sizes) *int { return &sizes.CaretW }, step(hairStep), 1, 8},
 	{"focusRingW", func(sizes *Sizes) *int { return &sizes.FocusRingW }, step(hairStep), 1, 8},
 	{"rowBarW", func(sizes *Sizes) *int { return &sizes.RowBarW }, units(2), 1, 16},

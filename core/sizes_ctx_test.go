@@ -73,7 +73,7 @@ func TestSizesNamed(t *testing.T) {
 	want := map[string]int{
 		"rowH": 29, "compactH": 25, "slimH": 21, "labelH": 23, "noteH": 19, "toolbarH": 37, "tabBarH": 41,
 		"dialogToolbarH": 41, "dialogTitleH": 45, "iconBtnW": 33, "wordBtnW": 45, "checkboxSize": 15,
-		"tabLead": 2, "edgeW": 2, "nearGap": 4, "shadowOffset": 4, "tightGap": 6, "tabGap": 6,
+		"tabLead": 2, "edgeW": 3, "nearGap": 4, "shadowOffset": 4, "tightGap": 6, "tabGap": 6,
 		"ruleInset": 6, "edgeGrab": 6, "looseGap": 8, "cellPad": 8, "labelPad": 10, "tabSepInset": 10,
 		"gutter": 12, "dialogPad": 16,
 		"caretW": 2, "focusRingW": 2, "dialogW": 380, "dialogButtonMinW": 80, "dialogMargin": 40, "dialogMaxH": 560,

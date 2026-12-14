@@ -67,8 +67,8 @@ func BorderY(token core.Token) Option {
 func Control(name string) Option { return func(element *El) { element.control = name } }
 
 // EdgeT, EdgeL, EdgeR and EdgeB outline the element on that side with a
-// two-pixel line of the token's color; the first three make the look of the
-// open tab, which runs into the pane below it. The color of the last one wins.
+// line of the token's color, Sizes.EdgeW (3) thick; EdgeT is the bar of the
+// open tab. The color of the last one wins.
 func EdgeT(token core.Token) Option {
 	return func(element *El) { element.edgeTok, element.edgeTop = token, true }
 }

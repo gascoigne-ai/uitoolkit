@@ -79,6 +79,23 @@ func TestDisabledSelectedSegmentOutlineContrast(t *testing.T) {
 	}
 }
 
+// The active tab is told apart by the accent bar on its top, which needs 3:1
+// against the tab's fill and the strip behind it: Bg, or Frame where the strip
+// sits on the window's chrome.
+func TestActiveTabBarContrast(t *testing.T) {
+	catalog := NewCatalog(Builtins())
+	for _, name := range []string{"dark", "light"} {
+		for _, contrast := range []string{"normal", "high"} {
+			theme := catalog.Theme(Prefs{Theme: name, Contrast: contrast})
+			for _, back := range []core.Token{core.Bg, core.Frame} {
+				if got := core.ContrastRatio(theme.Color(core.AccentLine), theme.Color(back)); got < 3 {
+					t.Errorf("%s %s: accent-line on %s is %.2f:1, want at least 3:1", name, contrast, back, got)
+				}
+			}
+		}
+	}
+}
+
 // A selected list row is soft-filled with an accent bar. Its text must read on
 // the fill, and the bar must stand out from it.
 func TestSelectedRowContrast(t *testing.T) {

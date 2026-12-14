@@ -117,15 +117,16 @@ func TestDisabledElementIgnoresItsFocusState(t *testing.T) {
 // own color with a pixel between, so the two do not merge into one.
 func TestFocusRingClearsAnOutlineInItsColor(t *testing.T) {
 	tests := []struct {
-		name  string
-		opts  []Option
-		inset float32
+		name string
+		opts []Option
+		ring render.Box
 	}{
-		{"plain", []Option{Bg(core.Sunken)}, 0},
-		{"other outline", []Option{Bg(core.Sunken), Border(core.BorderStrong)}, 0},
-		{"selected chip", []Option{Control("button"), Bg(core.AccentSoft), Border(core.AccentLine)}, 2},
-		{"primary", []Option{Control("primary"), Bg(core.Accent)}, 2},
-		{"active tab", []Option{Bg(core.Bg), EdgeT(core.AccentLine), EdgeL(core.AccentLine), EdgeR(core.AccentLine)}, 3},
+		{"plain", []Option{Bg(core.Sunken)}, render.Box{X1: 40, Y1: 20}},
+		{"other outline", []Option{Bg(core.Sunken), Border(core.BorderStrong)}, render.Box{X1: 40, Y1: 20}},
+		{"selected chip", []Option{Control("button"), Bg(core.AccentSoft), Border(core.AccentLine)}, render.Box{X0: 2, Y0: 2, X1: 38, Y1: 18}},
+		{"primary", []Option{Control("primary"), Bg(core.Accent)}, render.Box{X0: 2, Y0: 2, X1: 38, Y1: 18}},
+		{"top edge only", []Option{Bg(core.Bg), EdgeT(core.AccentLine)}, render.Box{Y0: 4, X1: 40, Y1: 20}},
+		{"three edges", []Option{Bg(core.Bg), EdgeT(core.AccentLine), EdgeL(core.AccentLine), EdgeR(core.AccentLine)}, render.Box{X0: 4, Y0: 4, X1: 36, Y1: 20}},
 	}
 	for _, test := range tests {
 		items := []Item{W(40), H(20), Focus(&FocusState{Focused: true})}
@@ -138,7 +139,7 @@ func TestFocusRingClearsAnOutlineInItsColor(t *testing.T) {
 			Layout(ctx, root, 40, 20)
 			canvas := rendertest.NewCanvas(40, 20)
 			Draw(ctx, root, canvas)
-			want := []render.Box{{X0: test.inset, Y0: test.inset, X1: 40 - test.inset, Y1: 20 - test.inset}}
+			want := []render.Box{test.ring}
 			if got := ringBoxes(ctx, canvas); !slices.Equal(got, want) {
 				t.Errorf("%s %s: rings at %v, want %v", test.name, where, got, want)
 			}

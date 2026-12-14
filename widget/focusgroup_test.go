@@ -1,9 +1,12 @@
 package widget
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/gascoigne-ai/uitoolkit/core"
+	"github.com/gascoigne-ai/uitoolkit/internal/rendertest"
+	"github.com/gascoigne-ai/uitoolkit/render"
 	. "github.com/gascoigne-ai/uitoolkit/view"
 )
 
@@ -57,5 +60,56 @@ func TestFocusDoesNotOperateCheckboxOrSwitch(t *testing.T) {
 		if changed {
 			t.Errorf("%s: Enter ran OnChange; its doc comment says it does not", name)
 		}
+	}
+}
+
+// The active tab is solid: the pane background down over the strip's line, so
+// it joins the pane, and a 3 px accent bar on top. No outline runs down its
+// sides, and the focus ring goes under the bar.
+func TestActiveTabIsSolidWithAnAccentBar(t *testing.T) {
+	ctx := testCtx(t)
+	strip := Tabs([]TabItem{{Label: "Params"}, {Label: "Body"}}, 0, FocusGroup(&FocusState{Focused: true}, 0))
+	root := Col(AlignItems(AlignStart), TabBar(strip))
+	Layout(ctx, root, 400, 80)
+	canvas := rendertest.NewCanvas(400, 80)
+	Draw(ctx, root, canvas)
+	tab := strip.Children()[0].Rect()
+	left, top := float32(tab.X), float32(tab.Y)
+	right, bottom := float32(tab.X+tab.W), float32(tab.Y+tab.H)
+	accent := ctx.Color(core.AccentLine)
+	var accentFills []render.Box
+	lineAt, fillAt := -1, -1
+	var rings, inner []render.Box
+	for index, op := range canvas.Ops() {
+		switch drawn := op.(type) {
+		case rendertest.FillRect:
+			switch {
+			case drawn.Color == accent:
+				accentFills = append(accentFills, drawn.Box)
+			case drawn.Color == ctx.Color(core.Border) && drawn.Box.Y1 == bottom:
+				lineAt = index
+			case drawn.Color == ctx.Color(core.Bg) && drawn.Box == (render.Box{X0: left, Y0: top, X1: right, Y1: bottom}):
+				fillAt = index
+			}
+		case rendertest.StrokeRect:
+			switch drawn.Color {
+			case accent:
+				rings = append(rings, drawn.Box)
+			case ctx.Color(core.AccentText):
+				inner = append(inner, drawn.Box)
+			}
+		}
+	}
+	if want := []render.Box{{X0: left, Y0: top, X1: right, Y1: top + 3}}; !slices.Equal(accentFills, want) {
+		t.Errorf("accent fills %v, want only the 3 px bar %v", accentFills, want)
+	}
+	if lineAt < 0 || fillAt < lineAt {
+		t.Errorf("strip line at op %d, tab fill at op %d: the fill must cover the line", lineAt, fillAt)
+	}
+	if want := []render.Box{{X0: left, Y0: top + 4, X1: right, Y1: bottom}}; !slices.Equal(rings, want) {
+		t.Errorf("ring at %v, want %v", rings, want)
+	}
+	if want := []render.Box{{X0: left + 2, Y0: top + 6, X1: right - 2, Y1: bottom - 2}}; !slices.Equal(inner, want) {
+		t.Errorf("inner line at %v, want %v below the bar", inner, want)
 	}
 }

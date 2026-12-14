@@ -13,9 +13,8 @@ type TabItem struct {
 	Badge int
 }
 
-// Tabs is a strip of labels; the active one is in the text color and
-// outlined in the accent on top and both sides, open at the bottom
-// (ActiveTab), the others muted.
+// Tabs is a strip of labels; the active one is in the text color, solid in the
+// pane background with an accent bar on top (ActiveTab), the others muted.
 func Tabs(items []TabItem, active int, opts ...Option) *El {
 	var strip *El
 	strip = Row(With(append([]Item{PadLOf(core.TabLeadOf)}, tabItems(items, active, selector(&strip))...), opts)...)
@@ -49,7 +48,7 @@ func tabItems(items []TabItem, active int, onSelect func(i int)) []Item {
 			Text(it.Label, Color(tabColor(i == active))),
 			If(it.Badge > 0, Text(strconv.Itoa(it.Badge), Small(), Muted())),
 		}
-		if i == active { // outlined top, left and right in the accent and open at the bottom, where the strip's line runs under the others
+		if i == active {
 			tab = append(tab, ActiveTab())
 		}
 		out[i] = Row(tab...)
@@ -57,14 +56,15 @@ func tabItems(items []TabItem, active int, onSelect func(i int)) []Item {
 	return out
 }
 
-// ActiveTab is the look of the open tab: the pane background, outlined in
-// the accent on top, left and right and open at the bottom, where the
-// strip's line runs under the other tabs; the strip scrolls it into view.
+// ActiveTab is the look of the open tab: solid in the pane background, which
+// covers the strip's line so the tab joins the pane below, with an accent bar
+// on top; the strip scrolls it into view. Over a pane of another color, give
+// the tab that Bg after this option.
 // Tabs apply it to their active item; a hand-built tab (one with handlers
 // Tabs does not offer) uses it the same way.
 func ActiveTab() Option {
 	return func(tab *El) {
-		for _, option := range []Option{Bg(core.Bg), EdgeT(core.AccentLine), EdgeL(core.AccentLine), EdgeR(core.AccentLine), KeepInView()} {
+		for _, option := range []Option{Bg(core.Bg), EdgeT(core.AccentLine), KeepInView()} {
 			option(tab)
 		}
 	}
