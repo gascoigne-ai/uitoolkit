@@ -126,7 +126,10 @@ func (e *El) keyboard(ctx *core.Ctx) {
 	target.onClick(rect.X+rect.W/2, rect.Y+rect.H/2)
 }
 
-// consumeActivation removes Enter and Space from the input in both forms.
+// consumeActivation removes Enter and Space from the input in both forms, for
+// the elements that update after this one in the same container. view.Update
+// gives the parents and the app the input as it was sampled, so the app gates
+// its own keys with core.Ctx.KeyboardHeld.
 func consumeActivation(in *core.Input) {
 	in.Consume(render.KeyEnter, render.KeySpace)
 	in.Typed = slices.DeleteFunc(slices.Clone(in.Typed), func(typed rune) bool { return typed == ' ' })

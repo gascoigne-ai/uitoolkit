@@ -232,3 +232,25 @@ func TestHeldSpaceOpensOnceAndTypesNothing(t *testing.T) {
 		t.Errorf("search %q after pressing Space again and holding it, want two spaces", got)
 	}
 }
+
+// The open list holds the keyboard from the frame that opens it, through a
+// click beside its search field, and the control keeps it after a pick.
+func TestSelectHoldsTheKeyboard(t *testing.T) {
+	harness := newSelectHarness(t, []string{"a", "b"}, 0)
+	harness.open(t)
+	check := func(when string) {
+		t.Helper()
+		if !harness.ctx.KeyboardHeld() {
+			t.Errorf("%s: KeyboardHeld false", when)
+		}
+	}
+	check("the frame the list opens")
+	harness.frame(core.Input{})
+	list := harness.list.Rect()
+	harness.frame(core.Input{X: list.X + 1, Y: list.Y + 1, Click: true})
+	check("a click on the list's padding")
+	harness.frame(core.Input{})
+	check("the frame after it")
+	harness.frame(core.Input{Enter: true})
+	check("the frame of a pick")
+}

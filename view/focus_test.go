@@ -170,3 +170,37 @@ func TestDumpShowsAFocusState(t *testing.T) {
 		t.Errorf("dump %q", got)
 	}
 }
+
+// After every view.Update, KeyboardHeld says whether the next keys go to a
+// control, so an app can keep its own plain keys out of the way.
+func TestKeyboardHeldFollowsTheFocus(t *testing.T) {
+	first, second := &FocusState{}, &FocusState{}
+	root := Row(box(W(20), H(20), Focus(first), OnClick(func() { second.Focused = true })), box(W(20), H(20), Focus(second), OnClick(func() {})))
+	ctx := testCtx(t)
+	steps := []struct {
+		name string
+		in   core.Input
+		want bool
+	}{
+		{"nothing focused", core.Input{}, false},
+		{"the frame Tab moves to a control", core.Input{Tab: true}, true},
+		{"the frame a handler moves the focus", core.Input{Enter: true}, true},
+		{"the frame after", core.Input{}, true},
+		{"a click away", core.Input{X: 150, Y: 10, Click: true}, false},
+	}
+	for _, step := range steps {
+		frame(ctx, root, step.in)
+		if got := ctx.KeyboardHeld(); got != step.want {
+			t.Errorf("%s: KeyboardHeld %v, want %v", step.name, got, step.want)
+		}
+	}
+}
+
+func TestTabAndEnterInOneFrameDoNotClickTheControlTabReaches(t *testing.T) {
+	ran := 0
+	root := Row(box(W(20), H(20), Focus(&FocusState{Focused: true})), box(W(20), H(20), Focus(&FocusState{}), OnClick(func() { ran++ })))
+	frame(testCtx(t), root, core.Input{Tab: true, Enter: true})
+	if ran != 0 {
+		t.Errorf("ran %d times, want 0", ran)
+	}
+}

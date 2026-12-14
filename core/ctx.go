@@ -189,6 +189,13 @@ type Ctx struct {
 	Cursor Cursor
 }
 
+// KeyboardHeld reports whether a text widget, a focused control or an open
+// SelectList has the keyboard. Ask before view.Update to learn whether this
+// frame's keys are theirs, and run the app's own plain keys only when they are
+// not; chords are the app's choice. Asking before Update also covers the key
+// that makes a control give the keyboard up, such as the Enter of a field.
+func (c *Ctx) KeyboardHeld() bool { return c.FocusOwner != nil && c.FocusOwner.HasFocus() }
+
 // Cursor is a mouse cursor shape.
 type Cursor = render.Cursor
 

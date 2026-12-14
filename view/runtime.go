@@ -28,6 +28,7 @@ func Update(ctx *core.Ctx, root Node) {
 	settleFocus(ctx, root)
 	root.update(ctx)
 	cycleFocus(ctx, root)
+	adoptFocus(ctx, collectFocusables(root, nil))
 	if ctx.In.Tab {
 		revealFocused(root)
 	}
@@ -118,16 +119,8 @@ func blurKey(key Focuser) {
 // owner that left the tree.
 func settleFocus(ctx *core.Ctx, root Node) {
 	list := collectFocusables(root, nil)
-	var asked Focuser
-	for _, e := range list {
-		if key := e.focusKey(); e.focused() && key != ctx.FocusOwner {
-			asked = key
-		}
-	}
 	switch {
-	case asked != nil:
-		blurKey(ctx.FocusOwner)
-		ctx.FocusOwner = asked
+	case adoptFocus(ctx, list):
 	case ctx.FocusOwner != nil && !slices.ContainsFunc(list, func(element *El) bool { return element.focusKey() == ctx.FocusOwner && element.focused() }):
 		blurKey(ctx.FocusOwner)
 		ctx.FocusOwner = nil
@@ -137,6 +130,24 @@ func settleFocus(ctx *core.Ctx, root Node) {
 			e.setFocused(false)
 		}
 	}
+}
+
+// adoptFocus makes the state that asked for the focus the owner and blurs the
+// one before; it reports whether one asked. Update runs it again after the
+// input, so that Ctx.KeyboardHeld answers for a focus taken during the frame.
+func adoptFocus(ctx *core.Ctx, list []*El) bool {
+	var asked Focuser
+	for _, e := range list {
+		if key := e.focusKey(); e.focused() && key != ctx.FocusOwner {
+			asked = key
+		}
+	}
+	if asked == nil {
+		return false
+	}
+	blurKey(ctx.FocusOwner)
+	ctx.FocusOwner = asked
+	return true
 }
 
 func collectFocusables(element *El, out []*El) []*El {

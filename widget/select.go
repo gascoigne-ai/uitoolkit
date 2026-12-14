@@ -70,6 +70,7 @@ func (b *selectB) Update(element *El, ctx *core.Ctx) {
 	b.state.Search = NewTextField("")
 	b.state.Search.Focused = true
 	hot := max(min(b.selected, b.count-1), 0)
+	ctx.FocusOwner = &b.state.Search // the list is not in the tree yet
 	b.state.open = &selectOpened{x: rect.X, y: rect.Y + rect.H, w: rect.W, hot: hot, bySpace: bySpace}
 	// open on the chosen item, in the middle of the rows in view
 	rowH, shown := ctx.Sizes.Row, selectShown(ctx, b.count)
@@ -137,6 +138,7 @@ func (b *selectListB) Update(_ *El, ctx *core.Ctx) {
 	if opened == nil {
 		return
 	}
+	b.state.Search.Focused = true // a click beside the field must not give the keys to the app
 	matches := matchingItems(b.items, b.state.Search.Text)
 	moved := false
 	for _, edit := range ctx.In.Edits {

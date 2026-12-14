@@ -1195,7 +1195,9 @@ state: no diffing and no reactive system. Elements and options are indexed in th
   its subtree is blurred and left out of the focus order, and a disabled modal still swallows
   input. `Draw` mutes hover around its `Behavior` only, so its tooltip still shows.
 - **Focus.** Tab cycles inside the topmost `FocusScope`; `revealFocused` scrolls every `Scroll`
-  holding the newly focused field so the field is in view. A control with no state of its own is
+  holding the newly focused field so the field is in view. `Update` names the owner again after the
+  input (`adoptFocus`), so `Ctx.KeyboardHeld` answers for a focus taken during the frame; a `Select`
+  that opens names its search field itself, since the list is not in the tree yet. A control with no state of its own is
   in the order only when the app gives it a `FocusState` (`view.Focus`); `El.state` returns it, so
   the focus rules treat it as any other. Its keys act only for the owner settled at the start of
   the frame, so a handler that moves the focus cannot run a second control with the same key.
