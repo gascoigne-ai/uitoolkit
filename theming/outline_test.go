@@ -27,6 +27,23 @@ func TestControlOutlinesAndFaintTextContrast(t *testing.T) {
 	}
 }
 
+// The selected segment is told apart by its accent outline, since its soft fill
+// is close to the unselected one. The outline needs 3:1 against that fill and
+// against the surfaces around the chip, with and without high contrast.
+func TestSelectedSegmentOutlineContrast(t *testing.T) {
+	catalog := NewCatalog(Builtins())
+	for _, name := range []string{"dark", "light"} {
+		for _, contrast := range []string{"normal", "high"} {
+			theme := catalog.Theme(Prefs{Theme: name, Contrast: contrast})
+			for _, back := range []core.Token{core.AccentSoft, core.Sunken, core.Bg, core.Frame, core.Panel} {
+				if got := core.ContrastRatio(theme.Color(core.AccentLine), theme.Color(back)); got < 3 {
+					t.Errorf("%s %s: accent-line on %s is %.2f:1, want at least 3:1", name, contrast, back, got)
+				}
+			}
+		}
+	}
+}
+
 // Buttons, inputs and the selects share one corner radius.
 func TestControlsShareTheRadius(t *testing.T) {
 	for name, theme := range map[string]core.Theme{"dark": Dark(), "light": Light()} {

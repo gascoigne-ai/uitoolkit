@@ -32,23 +32,30 @@ func PrimaryButton(label string, opts ...Option) *El {
 	}, fitted(opts))...)
 }
 
-// SegmentChip is one chip of a segmented choice: a PrimaryButton when it is the selected one, a Button
-// otherwise. Options (W, H, OnClick, KeepInView) apply to both.
+// SegmentChip is one chip of a segmented choice: a Button, with the soft accent
+// fill and an accent outline when it is the selected one. It is never filled
+// like a PrimaryButton, of which a view has one. Options (W, H, OnClick,
+// KeepInView) apply to both.
 func SegmentChip(label string, selected bool, opts ...Option) *El {
-	if selected {
-		return PrimaryButton(label, opts...)
-	}
-	return Button(label, opts...)
+	return Button(label, append([]Option{When(selected, selectedSegment())}, opts...)...)
 }
 
 // SegmentIconChip is SegmentChip with the icon called name in place of the
 // label.
 func SegmentIconChip(name string, selected bool, opts ...Option) *El {
-	fill, control, color := core.Sunken, "button", core.ChipText
-	if selected {
-		fill, control, color = core.Accent, "primary", core.AccentText
+	return Row(With([]Item{
+		Bg(core.Sunken), Control("button"), Lighten(), Icon(name, Grow(1), Color(core.ChipText)),
+		When(selected, selectedSegment()),
+	}, opts)...)
+}
+
+// selectedSegment is the look of the chosen chip. The outline carries it: the
+// soft fill alone is close to the unselected one.
+func selectedSegment() Option {
+	return func(chip *El) {
+		Bg(core.AccentSoft)(chip)
+		Border(core.AccentLine)(chip)
 	}
-	return Row(With([]Item{Bg(fill), Control(control), Lighten(), Icon(name, Grow(1), Color(color))}, opts)...)
 }
 
 // IconButton is Button with an icon in place of the label.

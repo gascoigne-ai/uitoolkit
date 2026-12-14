@@ -6,8 +6,8 @@ scrollB padL=12 padT=12 padR=12 padB=12 gap=12 grow=1 clip=true rect=0,0,844,683
       textB text="Floating" fg=info small=true bold=true rect=767,43,51,21
   textB text="HORIZONTAL SCROLL" fg=muted small=true rect=12,123,820,15
   hscrollB h=29 gap=6 clip=true rect=12,150,820,29
-    flow padL=10 padR=10 minW=80 bg=accent control=primary shrink=true lighten=true onClick=true rect=30,150,80,29
-      textB text="Tag 1" grow=1 fg=accent-text ellipsis=true center=true rect=40,150,60,29
+    flow padL=10 padR=10 minW=80 bg=accent-soft border=accent-line control=button shrink=true lighten=true onClick=true rect=30,150,80,29
+      textB text="Tag 1" grow=1 fg=chip-text ellipsis=true center=true rect=40,150,60,29
     flow padL=10 padR=10 minW=80 bg=sunken control=button shrink=true lighten=true onClick=true rect=116,150,80,29
       textB text="Tag 2" grow=1 fg=chip-text ellipsis=true center=true rect=126,150,60,29
     flow padL=10 padR=10 minW=80 bg=sunken control=button shrink=true lighten=true onClick=true rect=202,150,80,29

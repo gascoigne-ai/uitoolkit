@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changed (behavior): the selected `SegmentChip` and `SegmentIconChip` have an `accent-soft` fill and an `accent-line` outline; before, they looked like a `PrimaryButton`.
 - Added: `widget.Select` and `widget.SelectList` with `widget.SelectState`: a drop-down with a searchable list that builds only the rows in view; and the size `selectListH` (`core.Sizes.SelectListH`, `core.SelectListHOf`).
 - Added: `view.Disabled()` and `view.El.IsDisabled`: an element and its subtree run no handlers, take no focus and draw inactive (`Track` fill, `Faint` text). `Area` and `Code` become inert but keep their colors. `Dump` prints `disabled=true`.
 - Added: a `Field` draws and measures its text in the face its text options choose, so `Mono()` sets it in the code face. Also `view.El.Face` and `core.Ctx.CursorAtFace`.

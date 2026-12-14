@@ -95,21 +95,22 @@ func TestIconButtonIsAnOutlinedChipAroundTheGlyph(t *testing.T) {
 	}
 }
 
-// SegmentChip shows the selected option as a primary button and the others as
-// plain ones, and keeps the options it was given (width, click).
+// SegmentChip shows the selected option as a button with the soft accent fill
+// and an accent outline, never filled like the one primary button of a view,
+// and keeps the options it was given (width, click).
 func TestSegmentChipLightsOnlyTheSelectedOption(t *testing.T) {
 	tests := []struct {
 		name     string
 		selected bool
-		control  string
+		look     []string
 	}{
-		{"selected", true, "control=primary"},
-		{"not selected", false, "control=button"},
+		{"selected", true, []string{"control=button", "bg=accent-soft", "border=accent-line"}},
+		{"not selected", false, []string{"control=button", "bg=sunken"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			chip := SegmentChip("JSON", test.selected, W(70), OnClick(func() {}))
-			hasProps(t, chip, test.control, "onClick=true")
+			hasProps(t, chip, append(test.look, "onClick=true")...)
 			Layout(testCtx(t), Row(H(30), chip), 300, 30)
 			if got := chip.Rect().W; got != 70 { // "JSON" fits, so the given width holds
 				t.Errorf("width %d, want 70", got)
@@ -118,26 +119,24 @@ func TestSegmentChipLightsOnlyTheSelectedOption(t *testing.T) {
 	}
 }
 
-// SegmentIconChip lights the selected option like SegmentChip, with the glyph
-// in the text color of that fill, and the glyph fills the chip so a click on
-// it lands.
+// SegmentIconChip lights the selected option like SegmentChip, and the glyph
+// fills the chip so a click on it lands.
 func TestSegmentIconChipLightsOnlyTheSelectedOption(t *testing.T) {
 	tests := []struct {
 		name     string
 		selected bool
-		control  string
-		glyph    string
+		look     []string
 	}{
-		{"selected", true, "control=primary", "fg=accent-text"},
-		{"not selected", false, "control=button", "fg=chip-text"},
+		{"selected", true, []string{"control=button", "bg=accent-soft", "border=accent-line"}},
+		{"not selected", false, []string{"control=button", "bg=sunken"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			chip := SegmentIconChip("folder", test.selected, W(40), H(28), OnClick(func() {}))
-			hasProps(t, chip, test.control, "onClick=true")
+			hasProps(t, chip, append(test.look, "onClick=true")...)
 			Layout(testCtx(t), Row(chip), 300, 30)
 			glyph := chip.Children()[0]
-			hasProps(t, glyph, "icon=folder", test.glyph)
+			hasProps(t, glyph, "icon=folder", "fg=chip-text")
 			if glyph.Rect().W != 40 {
 				t.Errorf("the glyph is %dpx wide, want it to fill the 40px chip", glyph.Rect().W)
 			}
