@@ -292,7 +292,7 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 | `Table` | rows with columns: uppercase small bold muted header on `Panel`, rows `rowH` on `Sunken`, a `BorderSoft` hairline between rows, the row under the pointer lit, cells padded `cellPad`. Opt-ins: `Zebra`, draggable column dividers (`State`, columns at least `minColumnW`), editable cells, a lead column, a detail under a row, row drag handles. |
 | `KeyChips` | a key combination such as `Ctrl+Shift+Tab`, one chip per key |
 
-**Tabs.** `TabBar` holds `Tabs` (or `ScrollTabs` when the labels may not fit). The bar is `tabBarH` with `tabGap` above the tabs and a `Border` line under the inactive ones; inactive labels are `Muted`. The open tab has the pane color `Bg`, its label in `Text` and a 2 px `AccentLine` outline on top, left and right, open at the bottom so it runs into its pane. `ActiveTab()` gives a hand-built tab the same look. No tab label is bold.
+**Tabs.** For the keyboard give the strip `view.FocusGroup(&state, active)` and `OnSelect`. `TabBar` holds `Tabs` (or `ScrollTabs` when the labels may not fit). The bar is `tabBarH` with `tabGap` above the tabs and a `Border` line under the inactive ones; inactive labels are `Muted`. The open tab has the pane color `Bg`, its label in `Text` and a 2 px `AccentLine` outline on top, left and right, open at the bottom so it runs into its pane. `ActiveTab()` gives a hand-built tab the same look. No tab label is bold.
 
 **Containers.**
 
@@ -324,7 +324,7 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 
 ## Keyboard and focus
 
-- **What takes focus.** The text widgets (`Field`, `Area`, `Code`), `Select`, which opens on Enter or Space, and any element given `view.Focus(&state)`: a button, a chip, a tab, a row. Keep one `FocusState` for each such control. While it has the focus, Enter or Space runs its `OnClick`. Elements without one, and sliders and table rows, have no keyboard path.
+- **What takes focus.** The text widgets (`Field`, `Area`, `Code`), `Select`, which opens on Enter or Space, and any element given `view.Focus(&state)`: a button, a chip, a tab, a row. Keep one `FocusState` for each such control. While it has the focus, Enter or Space runs its `OnClick`. A tab strip or a row of segment chips takes `view.FocusGroup(&state, current)` instead and is one Tab stop: the arrows select the previous or next choice through `OnSelect`, wrapping, and Enter or Space clicks the current one. Elements without either, and sliders and table rows, have no keyboard path.
 - **Moving focus.** A click in a field focuses it; a click elsewhere blurs it. The app moves focus by setting a state's `Focused`; the state that asked last wins, and only one state has focus (`ctx.FocusOwner`).
 - **Tab and Shift+Tab** move focus forward and back in tree order, wrapping, inside the topmost `FocusScope` (every dialog is one). Focus moved by Tab is scrolled into view in any enclosing `Scroll`. Ctrl+Tab does not move focus. An `Area` keeps Tab (indent, Shift+Tab dedent), and so does a `Field` with `OnTab`. There is no other focus order than tree order.
 - **Caret blink.** A focused `Field` or `Area` shows its caret and starts the blink over on typing and editing keys (those that change nothing too), a press in its text, and any move of its cursor, the app's and the `TextMenu`'s included. Focus does it too; when Tab moves the focus, one tick later. `Code` has no caret.
@@ -431,7 +431,7 @@ What the toolkit gives:
 - **A steady caret** (`ctx.Caret.Steady = true`) for users who do not want blinking. The caret is the only animation; toasts appear and go without motion.
 - **Tooltips** on any element (`Tooltip`). The toolkit puts one only on the dialog close button: give every `IconButton` its own.
 
-What it does not give, and an app must not claim: no screen reader support and no accessibility tree; a keyboard path to buttons, chips, tabs and list rows only where the app adds `view.Focus`, and none to sliders or table rows; no focus order other than tree order; no reduced-motion or system-contrast detection. An app that needs these builds them, or offers keyboard shortcuts for every action.
+What it does not give, and an app must not claim: no screen reader support and no accessibility tree; a keyboard path to buttons, chips, tabs and list rows only where the app adds `view.Focus` or `view.FocusGroup`, and none to sliders or table rows; no focus order other than tree order; no reduced-motion or system-contrast detection. An app that needs these builds them, or offers keyboard shortcuts for every action.
 
 ## Composing a screen
 

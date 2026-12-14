@@ -28,6 +28,75 @@ func (s *FocusState) HasCaret() bool { return false }
 // option, and so does a nil state.
 func Focus(state *FocusState) Option { return func(element *El) { element.focusState = state } }
 
+// FocusGroup is Focus for a set of exclusive choices, such as a tab strip or a
+// row of segment chips: the element's children are the choices and current is
+// the index of the chosen one. The group is one Tab stop. While it has the
+// focus, Left and Up run its OnSelect with the previous child and Right and
+// Down with the next one, wrapping at the ends and skipping disabled ones, and
+// Enter or Space runs the OnClick of the current child. The ring is on the
+// current child, or around the group when current names none.
+func FocusGroup(state *FocusState, current int) Option {
+	return func(element *El) {
+		element.focusState, element.focusGroup, element.current = state, true, current
+	}
+}
+
+// choice is what Enter clicks and the ring is on: the element itself, or a
+// group's current child, nil when it names none.
+func (e *El) choice() *El {
+	if !e.focusGroup {
+		return e
+	}
+	if e.current < 0 || e.current >= len(e.kids) || !e.kids[e.current].selectable() {
+		return nil
+	}
+	return e.kids[e.current]
+}
+
+// selectable reports whether a group's arrows can land on the element.
+func (e *El) selectable() bool { return !e.hidden && !e.inert }
+
+// arrowSteps is how far each arrow moves in a group.
+var arrowSteps = map[core.Edit]int{core.EditLeft: -1, core.EditUp: -1, core.EditRight: 1, core.EditDown: 1}
+
+// moveChoice runs a group's OnSelect for the first arrow of the frame.
+func (e *El) moveChoice(ctx *core.Ctx) {
+	if !e.focusGroup || e.onSelect == nil {
+		return
+	}
+	for _, edit := range ctx.In.Edits {
+		step := arrowSteps[edit]
+		if step == 0 {
+			continue
+		}
+		if index, ok := e.neighbour(step); ok {
+			ctx.In.Consume(render.KeyArrowLeft, render.KeyArrowRight, render.KeyArrowUp, render.KeyArrowDown)
+			ctx.Fired++
+			e.onSelect(index)
+		}
+		return
+	}
+}
+
+// neighbour is the selectable child step (1 or -1) away from the current one,
+// wrapping. With no current one it is the first going on, the last going back.
+func (e *El) neighbour(step int) (int, bool) {
+	count, from := len(e.kids), e.current
+	if from < 0 || from >= count {
+		from = -1
+		if step < 0 {
+			from = count
+		}
+	}
+	for offset := 1; offset <= count; offset++ {
+		index := ((from+step*offset)%count + count) % count
+		if e.kids[index].selectable() {
+			return index, true
+		}
+	}
+	return 0, false
+}
+
 // focusStateOwns reports whether the element's focus is the one in its
 // FocusState.
 func (e *El) focusStateOwns() bool { return e.focusState != nil && e.state() == Focuser(e.focusState) }
@@ -43,15 +112,18 @@ func (e *El) keyboard(ctx *core.Ctx) {
 		e.focusState.Focused = false
 		return
 	}
+	e.moveChoice(ctx)
 	if ctx.In.Ctrl || ctx.In.Alt || !ctx.In.Enter && !slices.Contains(ctx.In.Typed, ' ') {
 		return
 	}
-	if e.onClick == nil {
+	target := e.choice()
+	if target == nil || target.onClick == nil {
 		return
 	}
 	consumeActivation(&ctx.In)
 	ctx.Fired++
-	e.onClick(e.rect.X+e.rect.W/2, e.rect.Y+e.rect.H/2)
+	rect := target.rect
+	target.onClick(rect.X+rect.W/2, rect.Y+rect.H/2)
 }
 
 // consumeActivation removes Enter and Space from the input in both forms.
@@ -60,10 +132,16 @@ func consumeActivation(in *core.Input) {
 	in.Typed = slices.DeleteFunc(slices.Clone(in.Typed), func(typed rune) bool { return typed == ' ' })
 }
 
-// drawFocusRing rings the element while its FocusState has the focus.
+// drawFocusRing rings the element, or a group's current child inside the
+// group's clip, while its FocusState has the focus.
 func (e *El) drawFocusRing(ctx *core.Ctx, canvas render.Canvas, radius float64) {
 	if e.inert || !e.focusStateOwns() || !e.focusState.Focused {
 		return
 	}
-	ctx.FocusRingOn(canvas, e.rect, radius, e.bg)
+	target := e.choice()
+	if target == nil || target == e {
+		ctx.FocusRingOn(canvas, e.rect, radius, e.bg)
+		return
+	}
+	ctx.FocusRingOn(e.kidsDst(ctx, canvas), target.rect, ctx.Radius(target.control), target.bg)
 }

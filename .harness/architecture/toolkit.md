@@ -1199,6 +1199,8 @@ state: no diffing and no reactive system. Elements and options are indexed in th
   in the order only when the app gives it a `FocusState` (`view.Focus`); `El.state` returns it, so
   the focus rules treat it as any other. Its keys act only for the owner settled at the start of
   the frame, so a handler that moves the focus cannot run a second control with the same key.
+  `view.FocusGroup` makes the choices of a strip one stop: it is an option of the container, not a
+  `Behavior`, so `Tabs`, `ScrollTabs` and a plain `Row` of chips take it alike.
 
 ### Window work off the frame
 

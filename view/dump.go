@@ -134,6 +134,12 @@ var dumpedAttributes = []dumpAttribute{
 	flagAttribute("dragHandle", func(element *El) bool { return element.dragHandle }),
 	flagAttribute("reveal", func(element *El) bool { return element.reveal }),
 	flagAttribute("focus", func(element *El) bool { return element.focusState != nil }),
+	{"current", func(element *El) string {
+		if !element.focusGroup {
+			return ""
+		}
+		return strconv.Itoa(element.current) // 0 is a choice, so it prints
+	}},
 	flagAttribute("disabled", func(element *El) bool { return element.disabled }),
 	flagAttribute("moved", func(element *El) bool { return element.fl.moved != nil }),
 }
