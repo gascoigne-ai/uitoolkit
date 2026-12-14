@@ -1051,6 +1051,9 @@ the draw calls are checked against `rendertest.Canvas`.
   only the knobs and the rows above it), so a pin moves what is derived from it, and `Named` and
   `Metrics.Pin` read their names from it. Chosen for the access pattern (a scan per resolve, a name
   lookup only at parse); rejected a map by name, which loses the order. Revisit past 150 rows.
+  A compact control is a click target: `compactH` is at least `minTarget` (24), grown by two so
+  its padding stays even (`hitTarget`), and `rowH` stays 2 over it (`aboveCompact`), which is why
+  `compactH` comes first in the table.
   `Sizes` stays flat although it passed the first trigger of about 80 fields: layout reads it by
   field every frame, it must stay comparable, and a size has one
   flat name in Go and theme files. Rejected nested groups (`Sizes.Menu.MinW`), which
@@ -1193,7 +1196,10 @@ state: no diffing and no reactive system. Elements and options are indexed in th
 - **Disabled.** `Layout` hands `Disabled` down the subtree (`applyDisabled`), so `Update`, `Draw`
   and the focus list read one flag per element. A disabled element gets no `Update` or handler,
   its subtree is blurred and left out of the focus order, and a disabled modal still swallows
-  input. `Draw` mutes hover around its `Behavior` only, so its tooltip still shows.
+  input. `Draw` mutes hover around its `Behavior` only, so its tooltip still shows. The inactive
+  look of a control style replaces what the style gave, not what the app set: `Track` only in place
+  of a `Bg`, `BorderStrong` only for the style's outline, so an explicit `Border` (a selected
+  segment) stays.
 - **Focus.** Tab cycles inside the topmost `FocusScope`; `revealFocused` scrolls every `Scroll`
   holding the newly focused field so the field is in view. `Update` names the owner again after the
   input (`adoptFocus`), so `Ctx.KeyboardHeld` answers for a focus taken during the frame; a `Select`
@@ -1202,7 +1208,10 @@ state: no diffing and no reactive system. Elements and options are indexed in th
   the focus rules treat it as any other. Its keys act only for the owner settled at the start of
   the frame, so a handler that moves the focus cannot run a second control with the same key.
   `view.FocusGroup` makes the choices of a strip one stop: it is an option of the container, not a
-  `Behavior`, so `Tabs`, `ScrollTabs` and a plain `Row` of chips take it alike.
+  `Behavior`, so `Tabs`, `ScrollTabs` and a plain `Row` of chips take it alike. Its choices are
+  the children with an `OnClick`, and `current` and `OnSelect` count all children, so a rule or a
+  caption between chips shifts no index a caller computes. Space acts on `Input.Pressed`, not on
+  the typed rune, which the system repeats for a held key.
 
 ### Window work off the frame
 
@@ -1235,7 +1244,9 @@ rules). `examples/showcase` uses the exported API only.
 - **Mistakes fail loudly.** A component option on the wrong kind of element panics, naming the
   option and the element's control (`behaviorOf`).
 - **Theme pipeline**: in `docs/ui-guidelines.md`, Theming pipeline. `core`'s tests build a small `testTheme`,
-  since `theming` imports `core` and never the reverse.
+  since `theming` imports `core` and never the reverse. What the built-in palettes owe a state is a
+  test in `theming` (`palette_test.go`; `outline_test.go` for control outlines, faint text, selected
+  and disabled segments, selected rows and the focus ring).
 - **Dumps pin views.** `view.Dump` prints a laid-out tree with every non-zero attribute (one
   name-and-getter table, `dumpedAttributes`). Pinned dumps keep a view from changing, and tests
   compare two Go trees this way.
@@ -1299,6 +1310,16 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   mounts in the root `Stack`, as with the popup menu. `SelectState` is the focus identity of the
   control, and only the frame's owner opens it from the keyboard. `Update` writes the control's rect,
   under which `view.FloatBelow` hangs the list, and scrolls; building the list writes nothing.
+  While open, the list keeps the search field focused, so a click beside it does not give the keys
+  away; `Close` hands them back to the control. A Space that opened the list is not typed into the
+  search by its repeats (`selectOpened.bySpace`, `selectListB.PreUpdate`).
+- **Selection looks.** A selected `ListRow` is a `Custom` behavior (`selectedRowB`), since the bar
+  down its edge is drawn over an `AccentSoft` fill. A selected `SegmentChip` is a `Button` with a
+  `Bg` and a `Border` set on it (`selectedSegment`), never the `primary` style: a view has one
+  primary action.
+- **Field face.** `Field` draws, measures and hit-tests in the face the element's text options
+  choose (`El.Face`, `Ctx.CursorAtFace`), so `Mono()` is the option for code-like text and no new
+  name is added.
 - **Caret blink** is on by default: `Ctx.Caret` (`core.Caret`: a shape, block, bar or
   underline, and `Steady`) is zero for a blinking block. A steady caret is always visible and
   `Ctx.CaretReads` does not move; it moves only while blinking. The blink follows the clock
