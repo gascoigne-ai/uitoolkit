@@ -125,6 +125,11 @@ const (
 	baseSmallLine = 15
 )
 
+// minTarget is the least height of a control the pointer has to hit. Compact
+// is the lowest class a click target uses, so its rule does not go under it: at
+// the smallest line the plain formula gives 21. A theme pin still wins.
+const minTarget = 24
+
 // sizeID is a row of sizeRules.
 type sizeID int
 
@@ -168,6 +173,11 @@ func units(count int) func(sizeBase, *Sizes) int {
 	return func(base sizeBase, _ *Sizes) int { return count * base.unit }
 }
 
+// atLeast is derive with a floor of pixels.
+func atLeast(pixels int, derive func(sizeBase, *Sizes) int) func(sizeBase, *Sizes) int {
+	return func(base sizeBase, sizes *Sizes) int { return max(pixels, derive(base, sizes)) }
+}
+
 // linePlus is a height class: a line box plus units grid steps of padding.
 func linePlus(units int) func(sizeBase, *Sizes) int {
 	return func(base sizeBase, sizes *Sizes) int { return lineBox(sizes) + units*base.unit }
@@ -205,7 +215,7 @@ var sizeRules = [...]sizeRule{
 	{"dialogPad", func(sizes *Sizes) *int { return &sizes.DialogPad }, step(dialogStep), 0, 64},
 
 	{"rowH", func(sizes *Sizes) *int { return &sizes.Row }, linePlus(6), 8, 160},
-	{"compactH", func(sizes *Sizes) *int { return &sizes.Compact }, linePlus(4), 8, 160},
+	{"compactH", func(sizes *Sizes) *int { return &sizes.Compact }, atLeast(minTarget, linePlus(4)), 8, 160},
 	{"slimH", func(sizes *Sizes) *int { return &sizes.Slim }, linePlus(2), 8, 160},
 	{"labelH", func(sizes *Sizes) *int { return &sizes.Label }, linePlus(3), 8, 160},
 	{"noteH", func(sizes *Sizes) *int { return &sizes.Note },

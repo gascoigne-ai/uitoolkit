@@ -18,13 +18,13 @@ func TestSizesForTable(t *testing.T) {
 	}{
 		{"default", 17, 15, Sizes{Line: 17, SmallLine: 15, Row: 29, Compact: 25, Slim: 21, Label: 23, Note: 19, Toolbar: 37, TabBar: 41, DialogTitle: 45, DialogToolbar: 41, IconBtnW: 33, WordBtnW: 45, Checkbox: 15}},
 		{"line 16 (the old default)", 16, 14, Sizes{Line: 16, SmallLine: 14, Row: 28, Compact: 24, Slim: 20, Label: 22, Note: 18, Toolbar: 36, TabBar: 40, DialogTitle: 44, DialogToolbar: 40, IconBtnW: 32, WordBtnW: 44, Checkbox: 14}},
-		{"small text", 13, 11, Sizes{Line: 13, SmallLine: 11, Row: 25, Compact: 21, Slim: 17, Label: 19, Note: 15, Toolbar: 33, TabBar: 37, DialogTitle: 41, DialogToolbar: 37, IconBtnW: 29, WordBtnW: 41, Checkbox: 11}},
-		{"line 15", 15, 13, Sizes{Line: 15, SmallLine: 13, Row: 27, Compact: 23, Slim: 19, Label: 21, Note: 17, Toolbar: 35, TabBar: 39, DialogTitle: 43, DialogToolbar: 39, IconBtnW: 31, WordBtnW: 43, Checkbox: 13}},
+		{"small text", 13, 11, Sizes{Line: 13, SmallLine: 11, Row: 25, Compact: 24, Slim: 17, Label: 19, Note: 15, Toolbar: 33, TabBar: 37, DialogTitle: 41, DialogToolbar: 37, IconBtnW: 32, WordBtnW: 44, Checkbox: 11}},
+		{"line 15", 15, 13, Sizes{Line: 15, SmallLine: 13, Row: 27, Compact: 24, Slim: 19, Label: 21, Note: 17, Toolbar: 35, TabBar: 39, DialogTitle: 43, DialogToolbar: 39, IconBtnW: 32, WordBtnW: 44, Checkbox: 13}},
 		{"line 19", 19, 15, Sizes{Line: 19, SmallLine: 15, Row: 31, Compact: 27, Slim: 23, Label: 25, Note: 19, Toolbar: 39, TabBar: 43, DialogTitle: 47, DialogToolbar: 43, IconBtnW: 35, WordBtnW: 47, Checkbox: 15}},
 		{"a large line is not clamped", 27, 25, Sizes{Line: 27, SmallLine: 25, Row: 39, Compact: 35, Slim: 31, Label: 33, Note: 29, Toolbar: 47, TabBar: 51, DialogTitle: 55, DialogToolbar: 51, IconBtnW: 43, WordBtnW: 55, Checkbox: 25}},
 		{"line clamped high", 40, 20, Sizes{Line: 28, SmallLine: 20, Row: 40, Compact: 36, Slim: 32, Label: 34, Note: 24, Toolbar: 48, TabBar: 52, DialogTitle: 56, DialogToolbar: 52, IconBtnW: 44, WordBtnW: 56, Checkbox: 20}},
-		{"line clamped low, small clamped to line", 5, 4, Sizes{Line: 13, SmallLine: 4, Row: 25, Compact: 21, Slim: 17, Label: 19, Note: 8, Toolbar: 33, TabBar: 37, DialogTitle: 41, DialogToolbar: 37, IconBtnW: 29, WordBtnW: 41, Checkbox: 4}},
-		{"small clamped to line", 14, 30, Sizes{Line: 14, SmallLine: 14, Row: 26, Compact: 22, Slim: 18, Label: 20, Note: 18, Toolbar: 34, TabBar: 38, DialogTitle: 42, DialogToolbar: 38, IconBtnW: 30, WordBtnW: 42, Checkbox: 14}},
+		{"line clamped low, small clamped to line", 5, 4, Sizes{Line: 13, SmallLine: 4, Row: 25, Compact: 24, Slim: 17, Label: 19, Note: 8, Toolbar: 33, TabBar: 37, DialogTitle: 41, DialogToolbar: 37, IconBtnW: 32, WordBtnW: 44, Checkbox: 4}},
+		{"small clamped to line", 14, 30, Sizes{Line: 14, SmallLine: 14, Row: 26, Compact: 24, Slim: 18, Label: 20, Note: 18, Toolbar: 34, TabBar: 38, DialogTitle: 42, DialogToolbar: 38, IconBtnW: 32, WordBtnW: 44, Checkbox: 14}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -57,7 +57,9 @@ func checkSizeInvariants(t *testing.T, sizes Sizes) {
 		"Row": sizes.Row, "Compact": sizes.Compact, "Slim": sizes.Slim, "Label": sizes.Label,
 		"Toolbar": sizes.Toolbar, "TabBar": sizes.TabBar, "DialogTitle": sizes.DialogTitle, "DialogToolbar": sizes.DialogToolbar,
 	} {
-		if height < sizes.Line || (height-sizes.Line)%2 != 0 {
+		// At its minimum target Compact may leave a pixel over.
+		even := (height-sizes.Line)%2 == 0 || name == "Compact" && height == minTarget
+		if height < sizes.Line || !even {
 			t.Errorf("%s = %d for line %d: want >= line and an even padding", name, height, sizes.Line)
 		}
 	}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changed (behavior): `compactH` is at least 24 pixels, so a compact control stays big enough to hit at small text sizes (it was 21 at the smallest). `iconBtnW` and `wordBtnW` follow it. A theme that pins `compactH` still wins.
 - Fixed: `Code` and `Area` scroll sideways with a touchpad's sideways swipe (`Input.WheelX`), and on macOS with Shift and a mouse wheel, which the system sends as a sideways scroll. They read only the vertical wheel, so long lines were out of reach there.
 - Breaking: package `markup` is removed; write views with `view` and `widget` (the showcase shows every element in Go).
 - Breaking: `core.Ctx.SizesScope` is removed.
