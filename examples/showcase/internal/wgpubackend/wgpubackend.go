@@ -74,9 +74,10 @@ func upTo(measured int, worst uint8) rendertest.Tolerance {
 // was (1438409), so the same rim of a rounded shape differs by about twice as
 // much and more of its pixels pass the noise floor of 2; the selected chips,
 // rows and bar of the nav list add rims of their own. Every count grew, by 5% to
-// 63% of the limit before, and no worst step but typography-2x's did (69 against
-// 59 on both platforms, first at (132,12)); that limit is held until it is
-// approved.
+// 63% of the limit before, and no worst step but typography-2x's did: 69 against
+// 59 on both platforms, first at (132,12), for the same reason (a stronger
+// border-strong raises the rim differences). The user approved 69 for it
+// (2026-12-15); the other worst steps stay.
 //
 // The system row was added with the System page (2026-12-02), measured on
 // lavapipe first; Metal measured it on 2026-12-11. The new nav row
@@ -130,7 +131,7 @@ var tolerances = map[string]rendertest.Tolerance{
 	"system":                upTo(463, 50),
 	"theming-light":         upTo(1253, 74),
 	"theming-high-contrast": upTo(1224, 63),
-	"typography-2x":         upTo(589, 59),
+	"typography-2x":         upTo(589, 69),
 }
 
 // Open makes the showcase's window, which Run shows, with the wgpu-native at
