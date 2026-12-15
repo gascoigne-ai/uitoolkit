@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added: `widget.SelectState.NoSearch`: the open list of a `Select` has no search field and holds the keyboard itself, for a short fixed list such as the HTTP methods. The arrows, Enter, the app's Escape (`Close`), a click outside and a click on a row work as before, typed text does nothing and `KeyboardHeld` stays true. The zero value keeps the search.
+- Added: `Select` takes `Color` for the label of the closed control, which `Color` on its element did not reach.
 - Changed (behavior): the open tab of `Tabs`, `ScrollTabs` and `ActiveTab` is solid: the pane background with a 3 px accent bar on top, without the accent outline down its sides. The focus ring of a control with edges in the accent goes inside only the sides that have one.
 - Added: the size `tabEdgeW` (`core.Sizes.TabEdgeW`, `core.TabEdgeWOf`), the thickness of that bar, and `view.EdgeWidthOf`, which sets the thickness of an element's edge lines; other `EdgeT`, `EdgeL`, `EdgeR` and `EdgeB` lines stay `edgeW` (2) thick. `Dump` prints `edgeW=N` where `EdgeWidthOf` is set.
 - Added: `core.Ctx.KeyboardHeld`: whether a text widget, a focused control or an open `SelectList` has the keyboard, so an app can keep its own plain keys out of the way.

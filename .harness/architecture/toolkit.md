@@ -1316,7 +1316,14 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   under which `view.FloatBelow` hangs the list, and scrolls; building the list writes nothing.
   While open, the list keeps the search field focused, so a click beside it does not give the keys
   away; `Close` hands them back to the control. A Space that opened the list is not typed into the
-  search by its repeats (`selectOpened.bySpace`, `selectListB.PreUpdate`).
+  search by its repeats (`selectOpened.bySpace`, `selectListB.PreUpdate`). With
+  `SelectState.NoSearch` (for a short fixed list) the list mounts no field and the keyboard is the
+  list's own: `selectListB` is `view.Focusable` only then, its target the unexported
+  `SelectState.list` (a `view.FocusState`), which the opening frame names as `Ctx.FocusOwner`
+  as it names the search field otherwise, and `Close` blurs. Typed text does nothing, and the list
+  is just the padded rows, with no "No matches" row. The closed control draws its label in the
+  `Color` its caller gives it, which `Select` copies to the label, since `Color` does not reach
+  children.
 - **Selection looks.** A selected `ListRow` is a `Custom` behavior (`selectedRowB`), since the bar
   down its edge is drawn over an `AccentSoft` fill. A selected `SegmentChip` is a `Button` with a
   `Bg` and a `Border` set on it (`selectedSegment`), never the `primary` style: a view has one

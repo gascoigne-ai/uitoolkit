@@ -10,13 +10,18 @@ import (
 )
 
 // SelectState is the keyboard focus of a Select and its list while it is open.
-// The app owns it; the zero value is closed.
+// The app owns it; the zero value is closed, and its list has a search field.
 type SelectState struct {
 	Focused bool      // the closed control has the keyboard
 	Search  TextField // narrows the open list
+	// NoSearch leaves the search field out of the open list, for a short fixed
+	// list such as the HTTP methods: the list holds the keyboard itself, and
+	// typed text does nothing. Set it before the list opens.
+	NoSearch bool
 
 	open   *selectOpened // nil while closed
 	scroll ScrollState
+	list   FocusState // has the keyboard while a NoSearch list is open
 }
 
 // selectOpened is where the list opened and what it highlights.
@@ -39,6 +44,7 @@ func (s *SelectState) Close() {
 	}
 	s.open = nil
 	s.Search.SetFocus(false)
+	s.list.SetFocus(false)
 	s.Focused = true
 }
 
@@ -79,9 +85,15 @@ func (b *selectB) Update(element *El, ctx *core.Ctx) {
 	ctx.In.Enter = false // the key is used up
 	b.state.Focused = false
 	b.state.Search = NewTextField("")
-	b.state.Search.Focused = true
 	hot := max(min(b.selected, b.count-1), 0)
-	ctx.FocusOwner = &b.state.Search // the list is not in the tree yet
+	// The list is not in the tree yet, so the owner is named here.
+	if b.state.NoSearch {
+		b.state.list.Focused = true
+		ctx.FocusOwner = &b.state.list
+	} else {
+		b.state.Search.Focused = true
+		ctx.FocusOwner = &b.state.Search
+	}
 	b.state.open = &selectOpened{anchor: rect, hot: hot, bySpace: bySpace}
 	// open on the chosen item, in the middle of the rows in view
 	rowH, shown := ctx.Sizes.Row, selectShown(ctx, b.count)
@@ -101,9 +113,11 @@ func (b *selectB) DrawOver(element *El, ctx *core.Ctx, dst render.Canvas) {
 }
 
 // Select is a drop-down: a field-styled control showing items[selected], or
-// nothing when selected is out of range, that opens a searchable list below
-// itself, or above where there is no room below, on a click, or on Enter or Space once Tab has focused it. Mount
-// SelectList with the same state and items to show the list.
+// nothing when selected is out of range, that opens a list below itself, or
+// above where there is no room below, on a click, or on Enter or Space once Tab
+// has focused it. The list is searchable unless state.NoSearch is set. Color
+// sets the color of the label. Mount SelectList with the same state and items
+// to show the list.
 //
 // The name is also that of view.El.Select, which runs the OnSelect handler: an
 // exception to toolkit API rule 5, since this is what the control is called.
@@ -112,12 +126,18 @@ func Select(state *SelectState, items []string, selected int, opts ...Option) *E
 	if selected >= 0 && selected < len(items) {
 		label = items[selected]
 	}
-	return Custom(&selectB{Linear: Linear{Horizontal: true}, state: state, count: len(items), selected: selected}, With([]Item{
+	text := Text(label, Ellipsis(), Grow(1))
+	control := Custom(&selectB{Linear: Linear{Horizontal: true}, state: state, count: len(items), selected: selected}, With([]Item{
 		HOf(core.RowOf), PadXOf(core.FieldPadXOf), GapOf(core.TightGapOf), AlignItems(AlignCenter),
 		Bg(core.Sunken), Control("field"),
-		Text(label, Ellipsis(), Grow(1)),
+		text,
 		Icon("chevron-down", WOf(core.MenuIconWOf)),
 	}, opts)...)
+	// Color does not reach the children, so the label takes the one given here.
+	if token := control.ColorToken(""); token != "" {
+		Color(token)(text)
+	}
+	return control
 }
 
 // selectListB is the open list: the panel that takes the arrows and Enter.
@@ -127,6 +147,17 @@ type selectListB struct {
 	items []string
 	pick  func(ctx *core.Ctx, index int)
 }
+
+// FocusTarget is the list's own focus state in a NoSearch list, which has no
+// field to hold the keyboard; nil in a searchable one, whose field does.
+func (b *selectListB) FocusTarget() Focuser {
+	if !b.state.NoSearch {
+		return nil
+	}
+	return &b.state.list
+}
+
+func (*selectListB) KeepsTab() bool { return false }
 
 // PreUpdate keeps the repeats of the Space that opened the list out of the
 // search field.
@@ -149,7 +180,12 @@ func (b *selectListB) Update(_ *El, ctx *core.Ctx) {
 	if opened == nil {
 		return
 	}
-	b.state.Search.Focused = true // a click beside the field must not give the keys to the app
+	// a click beside the field must not give the keys to the app
+	if b.state.NoSearch {
+		b.state.list.Focused = true
+	} else {
+		b.state.Search.Focused = true
+	}
 	matches := matchingItems(b.items, b.state.Search.Text)
 	moved := false
 	for _, edit := range ctx.In.Edits {
@@ -188,7 +224,9 @@ func matchingItems(items []string, search string) []int {
 // SelectList is the open list of the Select with the same state and items, nil
 // while it is closed: mount it in the window's root Stack, after the content,
 // as PopupMenuLayer is. OnSelect runs with the index in items of the picked
-// one; a click outside closes it. Only the rows in view are built.
+// one; a click outside closes it. Only the rows in view are built. With
+// state.NoSearch the list has no search field and holds the keyboard itself:
+// the arrows and Enter work as before and typed text does nothing.
 func SelectList(ctx *core.Ctx, state *SelectState, items []string, opts ...Option) Node {
 	opened := state.open
 	if opened == nil {
@@ -214,14 +252,14 @@ func SelectList(ctx *core.Ctx, state *SelectState, items []string, opts ...Optio
 	}
 	rows = append(rows, Spacer(H((count-last)*rowH)))
 	body := Scroll(&state.scroll, H(listH), Col(rows...))
-	if count == 0 {
+	if count == 0 && !state.NoSearch {
 		body = Note("No matches", core.Muted, PadXOf(core.MenuRowPadXOf))
 	}
 	searched := func() { opened.hot, state.scroll.Y = 0, 0 }
 	list = Custom(&selectListB{state: state, items: items, pick: pick}, With([]Item{
 		W(max(opened.anchor.W, ctx.Sizes.MenuMinW)), PadOf(core.MenuPadOf), GapOf(core.TightGapOf), Bg(core.Bg), Control("menu"), Shadow(),
 		FloatBelow(opened.anchor), Modal(), FocusScope(), OnDismiss(state.Close),
-		Field(&state.Search, HOf(core.RowOf), Bg(core.Sunken), Placeholder("Search"), OnChange(searched), TextMenu(&state.Search)),
+		If(!state.NoSearch, Field(&state.Search, HOf(core.RowOf), Bg(core.Sunken), Placeholder("Search"), OnChange(searched), TextMenu(&state.Search))),
 		body,
 	}, opts)...)
 	return list

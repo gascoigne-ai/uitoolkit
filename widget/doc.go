@@ -19,7 +19,7 @@
 //	Tooltips   TooltipLayer   (state: TooltipState)   (the Tooltip option is view's)
 //	Icons      Icon RegisterIcons IconNames HasIcon   CrossIcon TriangleIcon GripIcon DotsIcon GearIcon TrashIcon PlusIcon CopyIcon FolderIcon SearchIcon PromptIcon ChevronUpIcon ChevronDownIcon
 //	Checkboxes Checkbox Switch DisabledSwitch
-//	Select     Select SelectList   (state: SelectState)   (the OnSelect option is view's)
+//	Select     Select SelectList   (state: SelectState, its NoSearch for a list with no search field)   (the OnSelect option is view's)
 //	Text       Paragraph
 //	Tables     Table   (state: TableSpec TableRow TableEdit TableState Styler)   KeyChips (key text as one chip per key)
 //	Resizing   Resizable   (state: ResizeState)

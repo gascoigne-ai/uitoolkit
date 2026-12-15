@@ -278,7 +278,7 @@ A button's `W` is a minimum: the button widens to show its label and cuts it wit
 | `Slider` | a number in a range where the effect can be seen while dragging (`OnSlide`), committed on release (`OnSlideEnd`); `SliderMid` puts a value in the middle |
 | `SegmentChip` row | two to about five exclusive choices |
 | `Menu` / `OpenMenu` | actions, or a short list |
-| `Select` with `SelectList` | one value out of a long list: a field-styled control that opens a searchable list below it, or above it where there is no room below. Keep a `SelectState`, mount `SelectList` in the root `Stack` where the popup menu goes, and call `state.Close` on Escape. Up and Down move, Enter without a modifier picks. Closing, by a pick, `Close` or a click outside, gives the keyboard back to the control. Ctrl and Alt chords do not open it. |
+| `Select` with `SelectList` | one value out of a list: a field-styled control that opens a searchable list below it, or above it where there is no room below. For a short fixed list (about a dozen items or fewer, such as the HTTP methods) set `state.NoSearch`: the list is just the rows, holds the keyboard itself and typed text does nothing. `Color` colors the closed label. Keep a `SelectState`, mount `SelectList` in the root `Stack` where the popup menu goes, and call `state.Close` on Escape. Up and Down move, Enter without a modifier picks. Closing, by a pick, `Close` or a click outside, gives the keyboard back to the control. Ctrl and Alt chords do not open it. |
 
 All of them take `OnChange` (or `OnClick`) and leave the value to the app: the app flips its own bool and the next frame shows it.
 
