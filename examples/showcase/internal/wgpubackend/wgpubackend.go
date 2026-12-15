@@ -38,33 +38,45 @@ func upTo(measured int, worst uint8) rendertest.Tolerance {
 // Measured by TestWgpuGolden of examples/showcase/wgpu (go test -v) with the
 // pinned wgpu-native v29.0.1.1, as pixels beyond the noise floor and worst
 // step. The first Metal and lavapipe columns are of the goldens before task
-// 023 (2026-11-30); the last two are of the goldens without the Form chips of
-// the top bar (lavapipe 2026-12-10, Metal 2026-12-11). Each limit is the larger
+// 023 (2026-11-30); the next two are of the goldens without the Form chips of
+// the top bar (lavapipe 2026-12-10, Metal 2026-12-11); the last two are of the
+// goldens of the design-token look (2026-12-15, CI). Each limit is the larger
 // of the last two columns, with upTo's margin; each worst step is the larger of
-// the two platforms.
+// the two platforms of the columns before them, except typography-2x, see below.
+// The images shot did not fail on lavapipe, so its count was not logged there: it
+// is at most 3288, and the limit follows Metal's 3299.
 //
-//	                        Metal, Apple silicon   lavapipe, amd64   lavapipe        Metal
-//	                        2026-11-30             2026-11-30        2026-12-10      2026-12-11
-//	shot                    beyond worst           beyond worst      beyond worst    beyond worst
-//	buttons                   1009    57             1093    57        1046    57       967    57
-//	text                       469    50              525    50         478    50       427    50
-//	toggles                    708    63              756    62         709    62       666    63
-//	lists                      274    50              305    50         258    50       232    50
-//	layout                     559    50              608    50         561    50       517    50
-//	overlays-menu              826    78              881    78         834    78       784    78
-//	overlays-tooltip           618    50              670    50         623    50       576    50
-//	overlays-dialog            348    48              406    47         373    47       320    48
-//	overlays-panel             453    48              518    47         485    47       425    48
-//	overlays-resizable         277    30              327    30         294    30       249    30
-//	overlays-toasts            599    50              653    50         606    50       557    50
-//	code                       319    50              349    50         302    50       277    50
-//	images                    3159    80             3178    80        3131    80      3117    80
-//	typography                 235    50              265    50         218    50       193    50
-//	theming                    902    63              968    62         921    62       860    63
-//	system                     n/a   n/a              312    50         265    50       235    50
-//	theming-light              925    74              930    73         889    73       881    74
-//	theming-high-contrast      941    63             1004    62         957    62       899    63
-//	typography-2x              431    58              428    59         349    59       351    58
+//	                        Metal, Apple silicon   lavapipe, amd64   lavapipe        Metal           lavapipe        Metal
+//	                        2026-11-30             2026-11-30        2026-12-10      2026-12-11      2026-12-15      2026-12-15
+//	shot                    beyond worst           beyond worst      beyond worst    beyond worst    beyond worst    beyond worst
+//	buttons                   1009    57             1093    57        1046    57       967    57      1516    57       1469    57
+//	text                       469    50              525    50         478    50       427    50       719    45        718    45
+//	toggles                    708    63              756    62         709    62       666    63       916    62        874    63
+//	lists                      274    50              305    50         258    50       232    50       421    45        420    45
+//	layout                     559    50              608    50         561    50       517    50       863    45        885    45
+//	overlays-menu              826    78              881    78         834    78       784    78      1099    78       1100    78
+//	overlays-tooltip           618    50              670    50         623    50       576    50       904    47        915    48
+//	overlays-dialog            348    48              406    47         373    47       320    48       695    47        705    48
+//	overlays-panel             453    48              518    47         485    47       425    48       861    38        869    39
+//	overlays-resizable         277    30              327    30         294    30       249    30       602    29        612    29
+//	overlays-toasts            599    50              653    50         606    50       557    50       861    47        872    48
+//	code                       319    50              349    50         302    50       277    50       459    45        459    45
+//	images                    3159    80             3178    80        3131    80      3117    80      within 3288 (not logged)    3299    80
+//	typography                 235    50              265    50         218    50       193    50       375    45        375    45
+//	theming                    902    63              968    62         921    62       860    63      1235    62       1221    63
+//	system                     n/a   n/a              312    50         265    50       235    50       463    45        463    45
+//	theming-light              925    74              930    73         889    73       881    74      1253    73       1245    74
+//	theming-high-contrast      941    63             1004    62         957    62       899    63      1224    62       1217    63
+//	typography-2x              431    58              428    59         349    59       351    58       573    69        589    69
+//
+// What the design-token look took: border-strong, the outline of every button,
+// field, chip, menu and tooltip, is about twice as far from the surfaces as it
+// was (1438409), so the same rim of a rounded shape differs by about twice as
+// much and more of its pixels pass the noise floor of 2; the selected chips,
+// rows and bar of the nav list add rims of their own. Every count grew, by 5% to
+// 63% of the limit before, and no worst step but typography-2x's did (69 against
+// 59 on both platforms, first at (132,12)); that limit is held until it is
+// approved.
 //
 // The system row was added with the System page (2026-12-02), measured on
 // lavapipe first; Metal measured it on 2026-12-11. The new nav row
@@ -79,6 +91,10 @@ func upTo(measured int, worst uint8) rendertest.Tolerance {
 //     (suite_test.go there): it is covered by its distance here and in the
 //     reference by samples of a flattened outline. In every shot, 218 to 924
 //     pixels on lavapipe (2026-12-10), worst 74.
+//     The first row of the arc of a corner of a large radius (8 at scale 2) may
+//     be a step short of the reference's full coverage with no edge in the golden,
+//     as at the bottom left of the accent bar of a selected row; the class test
+//     accepts that on an arc, by one step over the floor (arcBareLimit).
 //   - The edges of icons, paths drawn into masks, covered by area here and by
 //     eighths there, as in those scenes. Up to 376 pixels, worst 78, but in
 //     images, whose 28 icons take 2614 on Metal and 2604 on lavapipe, worst 80.
@@ -96,25 +112,25 @@ func upTo(measured int, worst uint8) rendertest.Tolerance {
 // written down here and approved by the user. Do not raise the numbers to pass:
 // a new measurement goes into its column and the limit follows it.
 var tolerances = map[string]rendertest.Tolerance{
-	"buttons":               upTo(1046, 57),
-	"text":                  upTo(478, 50),
-	"toggles":               upTo(709, 63),
-	"lists":                 upTo(258, 50),
-	"layout":                upTo(561, 50),
-	"overlays-menu":         upTo(834, 78),
-	"overlays-tooltip":      upTo(623, 50),
-	"overlays-dialog":       upTo(373, 48),
-	"overlays-panel":        upTo(485, 48),
-	"overlays-resizable":    upTo(294, 30),
-	"overlays-toasts":       upTo(606, 50),
-	"code":                  upTo(302, 50),
-	"images":                upTo(3131, 80),
-	"typography":            upTo(218, 50),
-	"theming":               upTo(921, 63),
-	"system":                upTo(265, 50),
-	"theming-light":         upTo(889, 74),
-	"theming-high-contrast": upTo(957, 63),
-	"typography-2x":         upTo(351, 59),
+	"buttons":               upTo(1516, 57),
+	"text":                  upTo(719, 50),
+	"toggles":               upTo(916, 63),
+	"lists":                 upTo(421, 50),
+	"layout":                upTo(885, 50),
+	"overlays-menu":         upTo(1100, 78),
+	"overlays-tooltip":      upTo(915, 50),
+	"overlays-dialog":       upTo(705, 48),
+	"overlays-panel":        upTo(869, 48),
+	"overlays-resizable":    upTo(612, 30),
+	"overlays-toasts":       upTo(872, 50),
+	"code":                  upTo(459, 50),
+	"images":                upTo(3299, 80),
+	"typography":            upTo(375, 50),
+	"theming":               upTo(1235, 63),
+	"system":                upTo(463, 50),
+	"theming-light":         upTo(1253, 74),
+	"theming-high-contrast": upTo(1224, 63),
+	"typography-2x":         upTo(589, 59),
 }
 
 // Open makes the showcase's window, which Run shows, with the wgpu-native at

@@ -50,11 +50,21 @@ const arcReach = 1.5
 // holds: all of them when has is nil. Any class but text asks the pixel to be
 // next to a change of color in the picture and in the golden alike, so that the
 // inside of a shape, and an edge that one of the two has not, may not differ.
+// The arc of a rounded corner (arc) is the one place where the golden may have no
+// edge, see arcBareLimit.
 type allowance struct {
 	class class
 	area  image.Rectangle
 	has   func(at image.Point) bool
+	arc   bool
 }
+
+// arcBareLimit is how far a pixel on the arc of a rounded corner may differ
+// where the golden has no edge. The renderer covers the first row of an arc by
+// distance, a pixel a little short of full, where the reference's corner mask of
+// a large radius covers it fully: next to a shape of one color all round, such as
+// the accent bar of a selected row, that is a step of 3 and no edge in the golden.
+const arcBareLimit = wgpubackend.NoiseFloor + 1
 
 // covered is the box of whole pixels within one of the rectangle from (x0, y0)
 // to (x1, y1), as far as clip lets a call paint.
@@ -102,6 +112,7 @@ func rim(box render.Box, radius, width float64, rounded render.Corners, clip ima
 		centreX, centreY := corner.x+corner.towardX*r, corner.y+corner.towardY*r
 		found = append(found, allowance{
 			class: roundedClass,
+			arc:   true,
 			area: covered(min(corner.x, centreX), min(corner.y, centreY),
 				max(corner.x, centreX), max(corner.y, centreY), clip),
 			has: func(at image.Point) bool {
@@ -235,6 +246,8 @@ func judge(got, want *image.RGBA, ops []rendertest.Op) (strays []image.Point, by
 	for one := range in {
 		in[one] = image.NewAlpha(got.Rect)
 	}
+	// arcs marks the pixels on the arc of a rounded corner.
+	arcs := image.NewAlpha(got.Rect)
 	for _, op := range ops {
 		for _, one := range allowances(op) {
 			area := one.area.Intersect(got.Rect)
@@ -242,6 +255,9 @@ func judge(got, want *image.RGBA, ops []rendertest.Op) (strays []image.Point, by
 				for x := area.Min.X; x < area.Max.X; x++ {
 					if one.has == nil || one.has(image.Pt(x, y)) {
 						in[one.class].SetAlpha(x, y, color.Alpha{A: 255})
+						if one.arc {
+							arcs.SetAlpha(x, y, color.Alpha{A: 255})
+						}
 					}
 				}
 			}
@@ -254,11 +270,15 @@ func judge(got, want *image.RGBA, ops []rendertest.Op) (strays []image.Point, by
 				continue
 			}
 			edge := onEdge(got, x, y) && onEdge(want, x, y)
+			bareArc := apart <= arcBareLimit && arcs.AlphaAt(x, y).A != 0
 			taken := classCount
 			for one := range classCount {
 				may := edge
 				if one == textClass {
 					may = apart <= textNoiseFloor
+				}
+				if one == roundedClass {
+					may = edge || bareArc
 				}
 				if may && in[one].AlphaAt(x, y).A != 0 {
 					taken = one
