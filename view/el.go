@@ -27,15 +27,16 @@
 //	Spacing    Pad PadX PadY PadL PadT PadR PadB   Margin MarginX MarginY MarginL MarginT MarginR MarginB   Gap
 //	Sized      PadOf PadXOf PadYOf PadLOf PadTOf PadROf PadBOf GapOf MarginOf MarginXOf MarginYOf MarginLOf MarginTOf MarginROf MarginBOf   (follow the context's Sizes)
 //	Layout     Row Col Stack Spacer HRule VRule VRuleInset   AlignItems AlignSelf JustifyContent
-//	Look       Bg Border BorderX BorderY BorderL BorderT BorderR BorderB HoverBg BorderInset Shadow Control EdgeT EdgeL EdgeR EdgeB HoverColor Lighten
+//	Look       Bg Border BorderX BorderY BorderL BorderT BorderR BorderB HoverBg BorderInset Shadow Control EdgeT EdgeL EdgeR EdgeB EdgeWidthOf HoverColor Lighten
 //	Text       Text Caption Lines   Color Muted Bold Small Mono FontSource Ellipsis TextCenter
 //	Input      OnChange   (the text inputs, Field and its options, are in package widget)
 //	Events     OnClick OnClickAt OnRightClick OnRightClickIn OnMiddleClick OnDoubleClick OnDragOver   Tooltip KeepInView
 //	Events+    OnSelect SelectHandler DismissHandler ChangeHandler El.Select El.Dismiss El.Changed   Separator SeparatorOf   (Button, Tabs, Menu, Dialog and the rest of the ready-made widgets are in package widget)
 //	Flow       If When For Frag With
-//	Extend     Behavior Base Linear Custom Describer PreUpdater OverDrawer Scroller Focusable Focuser Linear.LayoutIn (El.Inner El.InFlow El.KeepsInView El.Behavior El.Place El.FixedSize El.MaxHeight El.ColorToken El.HoverColorToken)   a component outside this package is an element through these
+//	State      Disabled El.IsDisabled   Focus FocusGroup (state: FocusState)
+//	Extend     Behavior Base Linear Custom Describer PreUpdater OverDrawer Scroller Focusable Focuser Linear.LayoutIn (El.Inner El.InFlow El.KeepsInView El.Behavior El.Place El.FixedSize El.MaxHeight El.ColorToken El.HoverColorToken El.Face)   a component outside this package is an element through these
 //	Layers     ModalLayer DrawBelow DrawFrom   (draw the window under the first modal once, the rest every frame)
-//	Overlay    FloatTR FloatAt FloatAtOf FloatCenter Moved MoveState DragHandle DismissMargin DismissMarginOf RoundT RoundB RoundBL Modal KeepOnOutsideClick OnDismiss FocusScope
+//	Overlay    FloatTR FloatAt FloatAtOf FloatBelow FloatCenter Moved MoveState DragHandle DismissMargin DismissMarginOf RoundT RoundB RoundBL Modal KeepOnOutsideClick OnDismiss FocusScope
 //
 // A side is a letter suffix (PadL, PadT, PadR, PadB) and an axis is X or
 // Y (PadX is left and right).
@@ -90,8 +91,12 @@ type El struct {
 	onDouble             func()
 	onSelect             func(i int)
 
+	disabled bool // set by Disabled
+	inert    bool // disabled, or inside a disabled element; Layout derives it
+
 	edgeTok                                  core.Token // Edges: the color of the outline
 	edgeTop, edgeLeft, edgeRight, edgeBottom bool
+	edgeW                                    int    // Edges: the thickness EdgeWidthOf names; 0 = Sizes.EdgeW
 	control                                  string // the theme control style that shapes and shades this element
 	tip                                      string // tooltip text, shown after the pointer rests on the element
 	reveal                                   bool   // an HScroll keeps this child in view when it becomes the flagged one
@@ -107,6 +112,9 @@ type El struct {
 	roundCtl      string    // set by RoundT, RoundB and RoundBL: the control whose radius the corners take
 	roundCorners  core.Corners
 	focusScope    bool
+	focusState    *FocusState // set by Focus and FocusGroup
+	focusGroup    bool        // set by FocusGroup: the children are its choices
+	current       int         // the index of a group's chosen child
 	modal         bool
 	onDismiss     func()
 	keepOnOutside bool // a modal that swallows an outside click without running onDismiss
@@ -159,7 +167,8 @@ type floatOpts struct {
 	on         bool
 	mode       floatMode
 	top, right int // floatCorner: the distance from the top and right edges
-	x, y       int // floatPoint: the top-left point
+	x, y       int // floatPoint and floatBelow: the top-left point
+	anchorH    int // floatBelow: the height of the anchor above that point
 	moved      *MoveState
 }
 

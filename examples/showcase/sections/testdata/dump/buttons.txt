@@ -14,15 +14,15 @@ scrollB padL=12 padT=12 padR=12 padB=12 gap=12 grow=1 clip=true rect=0,0,844,683
   textB text="Clicked 0 times" fg=muted rect=12,80,820,17
   textB text="SEGMENTED CHIPS" fg=muted small=true rect=12,109,820,15
   flow h=29 gap=6 rect=12,136,820,29
-    flow padL=10 padR=10 minW=80 bg=accent control=primary shrink=true lighten=true onClick=true rect=12,136,80,29
-      textB text="Small" grow=1 fg=accent-text ellipsis=true center=true rect=22,136,60,29
+    flow padL=10 padR=10 minW=80 bg=accent-soft border=accent-line control=button shrink=true lighten=true onClick=true rect=12,136,80,29
+      textB text="Small" grow=1 fg=chip-text ellipsis=true center=true rect=22,136,60,29
     flow padL=10 padR=10 minW=80 bg=sunken control=button shrink=true lighten=true onClick=true rect=98,136,80,29
       textB text="Medium" grow=1 fg=chip-text ellipsis=true center=true rect=108,136,60,29
     flow padL=10 padR=10 minW=80 bg=sunken control=button shrink=true lighten=true onClick=true rect=184,136,80,29
       textB text="Large" grow=1 fg=chip-text ellipsis=true center=true rect=194,136,60,29
   flow h=25 gap=6 rect=12,177,820,25
-    flow w=40 bg=accent control=primary tip=Files lighten=true onClick=true rect=12,177,40,25
-      iconB grow=1 fg=accent-text icon=folder rect=12,177,40,25
+    flow w=40 bg=accent-soft border=accent-line control=button tip=Files lighten=true onClick=true rect=12,177,40,25
+      iconB grow=1 fg=chip-text icon=folder rect=12,177,40,25
     flow w=40 bg=sunken control=button tip=History lighten=true onClick=true rect=58,177,40,25
       iconB grow=1 fg=chip-text icon=history rect=58,177,40,25
     flow w=40 bg=sunken control=button tip=Search lighten=true onClick=true rect=104,177,40,25

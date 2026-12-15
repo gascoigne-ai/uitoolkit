@@ -28,7 +28,23 @@ func (checkB) Update(element *El, ctx *core.Ctx) {
 func (b checkB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 	r := element.Rect()
 	side := ctx.Sizes.Checkbox
-	drawCheckbox(ctx, dst, core.Rect{X: r.X + (r.W-side)/2, Y: r.Y + (r.H-side)/2, W: side, H: side}, b.on, ctx.Hovered(r))
+	box := core.Rect{X: r.X + (r.W-side)/2, Y: r.Y + (r.H-side)/2, W: side, H: side}
+	if element.IsDisabled() {
+		drawDisabledCheckbox(ctx, dst, box, b.on)
+		return
+	}
+	drawCheckbox(ctx, dst, box, b.on, ctx.Hovered(r))
+}
+
+// drawDisabledCheckbox is the box that cannot be changed: a Track fill with a
+// BorderStrong outline, and a Faint check when on.
+func drawDisabledCheckbox(ctx *core.Ctx, dst render.Canvas, box core.Rect, on bool) {
+	track := ctx.Color(core.Track)
+	ctx.FillStyled(dst, box, track, track, ctx.Radius("checkbox"))
+	ctx.OutlineStyled(dst, box, ctx.Color(core.BorderStrong), ctx.Radius("checkbox"))
+	if on {
+		drawIconAt(ctx, dst, "check", box, core.Faint)
+	}
 }
 
 // drawCheckbox draws a box of one small line (ctx.Sizes.Checkbox): an accent
@@ -49,7 +65,9 @@ func drawCheckbox(ctx *core.Ctx, dst render.Canvas, box core.Rect, on, hover boo
 }
 
 // Checkbox is a square that shows an accent fill and a check when on.
-// OnChange runs when it is clicked; the caller flips the value it passes in.
+// OnChange runs when it is clicked; the caller flips the value it passes in. It
+// has no keyboard path: do not give it view.Focus, which would make a Tab stop
+// with a ring where Enter and Space do not run OnChange.
 func Checkbox(on bool, opts ...Option) *El {
 	return Custom(checkB{on: on}, With(nil, opts)...)
 }

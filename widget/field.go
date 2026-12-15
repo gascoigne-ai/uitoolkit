@@ -52,7 +52,10 @@ func (b *fieldB) KeepsTab() bool { return b.onTab != nil }
 
 func (b *fieldB) Update(element *El, ctx *core.Ctx) {
 	f, in, r := b.field, ctx.In, element.Rect()
-	at := func(posX int) int { return ctx.CursorAt(f.Display(), posX-(r.X+b.textInset(ctx.Sizes))+f.ScrollX) }
+	face := element.Face(ctx)
+	at := func(posX int) int {
+		return ctx.CursorAtFace(face, f.Display(), posX-(r.X+b.textInset(ctx.Sizes))+f.ScrollX)
+	}
 	acted := false // this input used the caret, whether or not it moved
 	// Deferred: the cursor to remember is the one after the handlers and the
 	// clamp, and an unfocused field has to be recorded too.
@@ -96,17 +99,18 @@ func (b *fieldB) Update(element *El, ctx *core.Ctx) {
 		b.onTab(in.Shift)
 	}
 	f.Cursor = f.clamp(f.Cursor) // OnChange may have replaced the text
-	f.Reveal(ctx.Width(ctx.F.UI, string([]rune(f.Display())[:f.Cursor])), r.W-2*b.textInset(ctx.Sizes), ctx.Sizes.RevealMargin)
+	f.Reveal(ctx.Width(face, string([]rune(f.Display())[:f.Cursor])), r.W-2*b.textInset(ctx.Sizes), ctx.Sizes.RevealMargin)
 }
 
 func (b *fieldB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 	f, r := b.field, element.Rect()
+	face := element.Face(ctx)
 	dst = ctx.Clip(dst, r)
 	x := r.X + b.textInset(ctx.Sizes) - f.ScrollX
 	if lo, hi, ok := f.Selection(); ok {
 		runes := []rune(f.Display())
-		x0 := x + ctx.Width(ctx.F.UI, string(runes[:lo]))
-		x1 := x + ctx.Width(ctx.F.UI, string(runes[:hi]))
+		x0 := x + ctx.Width(face, string(runes[:lo]))
+		x1 := x + ctx.Width(face, string(runes[:hi]))
 		inset := ctx.Sizes.SelectionInset
 		ctx.Fill(dst, core.Rect{X: x0, Y: r.Y + inset, W: x1 - x0, H: max(r.H-2*inset, 0)}, ctx.Color(core.Selection))
 	}
@@ -114,30 +118,35 @@ func (b *fieldB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 	if b.segments != nil && !f.Masked {
 		segs = b.segments(f.Text)
 	}
+	hint := core.Muted
+	if element.IsDisabled() {
+		segs, hint = []Span{{Text: f.Display(), Style: core.Faint}}, core.Faint
+	}
 	for _, s := range segs {
-		ctx.TextMid(dst, ctx.F.UI, s.Text, x, r, ctx.Color(s.Style))
-		x += ctx.Width(ctx.F.UI, s.Text)
+		ctx.TextMid(dst, face, s.Text, x, r, ctx.Color(s.Style))
+		x += ctx.Width(face, s.Text)
 	}
 	if f.Text == "" {
-		ctx.TextMid(dst, ctx.F.UI, b.placeholder, r.X+b.textInset(ctx.Sizes), r, ctx.Color(core.Muted))
+		ctx.TextMid(dst, face, b.placeholder, r.X+b.textInset(ctx.Sizes), r, ctx.Color(hint))
 	}
 	if f.Focused && ctx.CaretVisible() {
 		shown, cursor := []rune(f.Display()), f.clamp(f.Cursor)
-		cx := r.X + b.textInset(ctx.Sizes) - f.ScrollX + ctx.Width(ctx.F.UI, string(shown[:cursor]))
-		drawCaret(ctx, dst, ctx.F.UI, caretGlyph(shown, cursor), cx, r)
+		cx := r.X + b.textInset(ctx.Sizes) - f.ScrollX + ctx.Width(face, string(shown[:cursor]))
+		drawCaret(ctx, dst, face, caretGlyph(shown, cursor), cx, r)
 	}
 }
 
 // DrawOver is the focus ring, over the field's outline.
 func (b *fieldB) DrawOver(element *El, ctx *core.Ctx, dst render.Canvas) {
 	if b.field.Focused {
-		ctx.OutlineStyled(dst, element.Rect(), ctx.Color(core.AccentLine), ctx.Th.Style(element.ControlName()).Radius)
+		ctx.FocusRing(dst, element.Rect(), ctx.Radius(element.ControlName()))
 	}
 }
 
 // Field is a single-line text input bound to f (Vue's v-model: the
 // widget edits f in place). While focused it restarts the caret blink on
-// typing, caret movement and focus.
+// typing, caret movement and focus. The text options of view choose its face:
+// Mono() sets it in the code face, for a URL or a token.
 func Field(textField *TextField, opts ...Option) *El {
 	return Custom(&fieldB{field: textField}, With([]Item{Control("field")}, opts)...)
 }

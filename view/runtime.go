@@ -15,6 +15,7 @@ import (
 func Layout(ctx *core.Ctx, root Node, width, height int) {
 	ctx.LayoutGen++
 	applySized(root, ctx.Sizes)
+	applyDisabled(root, false)
 	ctx.Laying = true
 	defer func() { ctx.Laying = false }()
 	root.place(ctx, core.Rect{W: width, H: height})
@@ -27,6 +28,7 @@ func Update(ctx *core.Ctx, root Node) {
 	settleFocus(ctx, root)
 	root.update(ctx)
 	cycleFocus(ctx, root)
+	adoptFocus(ctx, collectFocusables(root, nil))
 	if ctx.In.Tab {
 		revealFocused(root)
 	}
@@ -72,6 +74,9 @@ func (e *El) state() Focuser {
 	if focusable, ok := e.Behavior().(Focusable); ok {
 		return focusable.FocusTarget()
 	}
+	if e.focusState != nil { // a nil pointer must not become a non-nil Focuser
+		return e.focusState
+	}
 	return nil
 }
 
@@ -114,16 +119,8 @@ func blurKey(key Focuser) {
 // owner that left the tree.
 func settleFocus(ctx *core.Ctx, root Node) {
 	list := collectFocusables(root, nil)
-	var asked Focuser
-	for _, e := range list {
-		if key := e.focusKey(); e.focused() && key != ctx.FocusOwner {
-			asked = key
-		}
-	}
 	switch {
-	case asked != nil:
-		blurKey(ctx.FocusOwner)
-		ctx.FocusOwner = asked
+	case adoptFocus(ctx, list):
 	case ctx.FocusOwner != nil && !slices.ContainsFunc(list, func(element *El) bool { return element.focusKey() == ctx.FocusOwner && element.focused() }):
 		blurKey(ctx.FocusOwner)
 		ctx.FocusOwner = nil
@@ -135,8 +132,26 @@ func settleFocus(ctx *core.Ctx, root Node) {
 	}
 }
 
+// adoptFocus makes the state that asked for the focus the owner and blurs the
+// one before; it reports whether one asked. Update runs it again after the
+// input, so that Ctx.KeyboardHeld answers for a focus taken during the frame.
+func adoptFocus(ctx *core.Ctx, list []*El) bool {
+	var asked Focuser
+	for _, e := range list {
+		if key := e.focusKey(); e.focused() && key != ctx.FocusOwner {
+			asked = key
+		}
+	}
+	if asked == nil {
+		return false
+	}
+	blurKey(ctx.FocusOwner)
+	ctx.FocusOwner = asked
+	return true
+}
+
 func collectFocusables(element *El, out []*El) []*El {
-	if element.hidden {
+	if element.hidden || element.inert {
 		return out
 	}
 	if element.focusable() {
@@ -232,6 +247,10 @@ func (e *El) update(ctx *core.Ctx) bool {
 	if e.hidden {
 		return false
 	}
+	if e.inert {
+		blurSubtree(e)
+		return e.modal // a disabled overlay still keeps clicks off what is under it
+	}
 	if p, ok := e.b.(PreUpdater); ok {
 		p.PreUpdate(e, ctx)
 	}
@@ -259,6 +278,7 @@ func (e *El) update(ctx *core.Ctx) bool {
 	}
 	e.b.Update(e, ctx)
 	e.dragByHandle(ctx)
+	e.keyboard(ctx)
 	if e.onClick != nil && ctx.In.Hit(e.rect) {
 		ctx.Fired++
 		e.onClick(ctx.In.X, ctx.In.Y)
@@ -319,9 +339,10 @@ func (e *El) drawSelf(ctx *core.Ctx, canvas render.Canvas) {
 		offset := ctx.Sizes.ShadowOffset
 		ctx.FillStyled(canvas, core.Rect{X: r.X + offset, Y: r.Y + offset, W: r.W, H: r.H}, sh, sh, style.Radius)
 	}
-	over := ctx.Hovered(r)
+	pointed := ctx.Hovered(r)
+	over := pointed && !e.inert
 	e.hover = over
-	if over && e.tip != "" {
+	if pointed && e.tip != "" {
 		ctx.TipText = e.tip // children draw later, so the innermost tooltip wins
 	}
 	if e.bg != "" {
@@ -330,6 +351,9 @@ func (e *El) drawSelf(ctx *core.Ctx, canvas render.Canvas) {
 			clr = core.Lighten(clr)
 		}
 		top, bottom := core.GradientFor(clr, style)
+		if e.inert && e.control != "" {
+			top, bottom = ctx.Color(core.Track), ctx.Color(core.Track)
+		}
 		if e.roundCorners != 0 {
 			ctx.FillStyledCorners(canvas, r, top, bottom, ctx.Radius(e.roundCtl), e.roundCorners)
 		} else {
@@ -357,6 +381,7 @@ func (e *El) drawSelf(ctx *core.Ctx, canvas render.Canvas) {
 		ctx.HLine(canvas, r.X, r.Y+r.H-1, r.W, ctx.Color(e.borderB))
 	}
 
+	defer e.muteHover(ctx)()
 	e.b.Draw(e, ctx, canvas)
 }
 
@@ -398,15 +423,20 @@ func (e *El) drawAfter(ctx *core.Ctx, canvas render.Canvas) {
 	if border == "" {
 		border = style.Border
 	}
+	if e.inert && e.border == "" && border != "" {
+		border = core.BorderStrong // a style's accent outline would read as active
+	}
 	if border != "" { // after the children, so striped rows do not paint over it
 		ctx.OutlineStyled(canvas, r, ctx.Color(border), style.Radius)
 	}
 	if o, ok := e.b.(OverDrawer); ok {
+		restore := e.muteHover(ctx)
 		o.DrawOver(e, ctx, canvas)
+		restore()
 	}
 
 	if e.edgeTok != "" { // the open tab's outline: top, left and right, bottom left open unless EdgeB asks
-		col, edge := ctx.Color(e.edgeTok), ctx.Sizes.EdgeW
+		col, edge := ctx.Color(e.edgeTok), e.edgeWidth(ctx)
 		if e.edgeTop {
 			ctx.Fill(canvas, core.Rect{X: r.X, Y: r.Y, W: r.W, H: edge}, col)
 		}
@@ -420,6 +450,7 @@ func (e *El) drawAfter(ctx *core.Ctx, canvas render.Canvas) {
 			ctx.Fill(canvas, core.Rect{X: r.X, Y: r.Y + r.H - edge, W: r.W, H: edge}, col)
 		}
 	}
+	e.drawFocusRing(ctx, canvas, style.Radius) // last, so it lies over a tab's accent edges
 }
 
 // findScope is the last FocusScope element in tree order, the one on top.

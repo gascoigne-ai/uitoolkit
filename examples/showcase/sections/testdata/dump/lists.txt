@@ -1,7 +1,7 @@
 flow grow=1 rect=0,0,844,683
   flow h=41 padT=6 borderB=border rect=0,0,844,41
     hscrollB padL=2 grow=1 onSelect=true clip=true rect=0,6,844,35
-      flow padL=10 padR=10 gap=4 bg=bg edge=accent-line alignItems=5 edgeTop=true edgeLeft=true edgeRight=true onClick=true reveal=true rect=20,6,83,35
+      flow padL=10 padR=10 gap=4 bg=bg edge=accent-line edgeW=3 alignItems=5 edgeTop=true onClick=true reveal=true rect=20,6,83,35
         textB text="Overview" fg=text rect=30,15,63,17
       flow padL=10 padR=10 borderInset=10 gap=4 borderL=border-soft alignItems=5 onClick=true rect=103,6,109,35
         textB text="Parameters" fg=muted rect=113,15,78,17
@@ -31,7 +31,7 @@ flow grow=1 rect=0,0,844,683
         textB text="Certificates" fg=muted rect=1054,15,76,17
   splitB grow=1 rect=0,41,844,642
     scrollB grow=1 bg=sunken clip=true rect=0,41,260,642
-      flow h=29 padL=12 padR=12 gap=8 bg=selected control=row alignItems=2 onClick=true rect=0,41,252,29
+      selectedRowB h=29 padL=12 padR=12 gap=8 bg=accent-soft control=row alignItems=2 onClick=true rect=0,41,252,29
         textB text="Item 1" grow=1 rect=12,47,192,17
         textB text="3 KB" fg=muted small=true rect=212,48,28,15
       flow h=29 padL=12 padR=12 gap=8 control=row hoverBg=hover alignItems=2 onClick=true rect=0,70,252,29
@@ -254,7 +254,7 @@ flow grow=1 rect=0,0,844,683
             textB text="never" grow=1 fg=muted ellipsis=true rect=679,225,145,29
       flow h=41 padT=6 borderB=border rect=273,266,559,41
         flow padL=2 onSelect=true rect=273,272,224,35
-          flow padL=10 padR=10 gap=4 bg=bg edge=accent-line alignItems=5 edgeTop=true edgeLeft=true edgeRight=true onClick=true reveal=true rect=275,272,84,35
+          flow padL=10 padR=10 gap=4 bg=bg edge=accent-line edgeW=3 alignItems=5 edgeTop=true onClick=true reveal=true rect=275,272,84,35
             textB text="Summary" fg=text rect=285,281,64,17
           flow padL=10 padR=10 borderInset=10 gap=4 borderL=border-soft alignItems=5 onClick=true rect=359,272,79,35
             textB text="Activity" fg=muted rect=369,281,48,17

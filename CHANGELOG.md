@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Changed (behavior): the open tab of `Tabs`, `ScrollTabs` and `ActiveTab` is solid: the pane background with a 3 px accent bar on top, without the accent outline down its sides. The focus ring of a control with edges in the accent goes inside only the sides that have one.
+- Added: the size `tabEdgeW` (`core.Sizes.TabEdgeW`, `core.TabEdgeWOf`), the thickness of that bar, and `view.EdgeWidthOf`, which sets the thickness of an element's edge lines; other `EdgeT`, `EdgeL`, `EdgeR` and `EdgeB` lines stay `edgeW` (2) thick. `Dump` prints `edgeW=N` where `EdgeWidthOf` is set.
+- Added: `core.Ctx.KeyboardHeld`: whether a text widget, a focused control or an open `SelectList` has the keyboard, so an app can keep its own plain keys out of the way.
+- Changed (behavior): a focus taken during a frame names `core.Ctx.FocusOwner`, and blurs the owner before it, when `view.Update` returns, not on the next call.
+- Added: `view.FocusGroup`: a tab strip or a row of segment chips is one Tab stop, the arrows select the neighbouring choice through `OnSelect` and Enter or Space clicks the current one. The choices are the children with an `OnClick`. `Dump` prints `current=N`.
+- Added: `view.Focus` with `view.FocusState`: an app can put a button, chip, tab or row in the Tab order, where Enter or Space runs its `OnClick`. Space acts on its press, not on the repeats of a held key, here and on `Select`. The ring goes inside an outline or tab edges in the accent, a pixel apart. `Dump` prints `focus=true`.
+- Changed (behavior): `core.Ctx.NextCaretFlip` returns the zero time when the focus owner has a `HasCaret` method that reports false, as `SelectState` and `FocusState` do.
+- Changed (behavior): a selected `ListRow` (the `Select` list included) has an `accent-soft` fill and a 4 px accent bar on its left edge; before, it had the `selected` fill. Added: the size `rowBarW` (`core.Sizes.RowBarW`, `core.RowBarWOf`). A selected row dumps as `selectedRowB`.
+- Changed (behavior): the selected `SegmentChip` and `SegmentIconChip` have an `accent-soft` fill and an `accent-line` outline; before, they looked like a `PrimaryButton`.
+- Added: `widget.Select` and `widget.SelectList` with `widget.SelectState`: a drop-down with a searchable list that builds only the rows in view, opens above the control where there is no room below and returns the keyboard to the control when it closes; also `view.FloatBelow`; and the size `selectListH` (`core.Sizes.SelectListH`, `core.SelectListHOf`).
+- Added: `view.Disabled()` and `view.El.IsDisabled`: an element and its subtree run no handlers, take no focus and draw inactive (`Track` in place of a background, `Faint` text; a selected segment keeps its accent outline). `Area` and `Code` become inert but keep their colors. `Dump` prints `disabled=true`.
+- Added: a `Field` draws and measures its text in the face its text options choose, so `Mono()` sets it in the code face. Also `view.El.Face` and `core.Ctx.CursorAtFace`.
+- Added: `focusRingW` (`core.Sizes.FocusRingW`, `core.FocusRingWOf`, a theme key under `metrics.sizes`) and `core.Ctx.FocusRing`.
+- Changed (behavior): the focus ring of `Field`, `Area` and `Code` is 2 pixels thick, was 1, and has a one-pixel `accent-text` line inside it, so it also shows on an accent fill.
+- Changed (behavior): the built-in themes draw control outlines (`border-strong`) and `faint` text stronger: outlines reach 3:1 and faint text 4.5:1 on the pane surfaces, up from about 1.5:1 and 3:1. A theme that extends them inherits the new colors.
+- Changed (behavior): `compactH` is at least 24 pixels, so a compact control stays big enough to hit at small text sizes (it was 21 at the smallest; it is now 25 there, which keeps its padding even). `rowH` is at least `compactH` + 2, so at the smallest line a row is 27 pixels, was 25, and the bars built on it grow with it. `iconBtnW` and `wordBtnW` follow `compactH`. A theme that pins `compactH` or `rowH` still wins, and a pinned `compactH` raises an unpinned `rowH` where needed.
 - Fixed: `Code` and `Area` scroll sideways with a touchpad's sideways swipe (`Input.WheelX`), and on macOS with Shift and a mouse wheel, which the system sends as a sideways scroll. They read only the vertical wheel, so long lines were out of reach there.
 - Breaking: package `markup` is removed; write views with `view` and `widget` (the showcase shows every element in Go).
 - Breaking: `core.Ctx.SizesScope` is removed.

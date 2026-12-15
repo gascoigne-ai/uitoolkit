@@ -27,10 +27,12 @@ func TestSizesFollowMetrics(t *testing.T) {
 	}{
 		{"unit 3", func(*testing.T) Metrics { return Metrics{Unit: 3} }, func(want *Sizes) {
 			want.Steps = Steps{Hair: 3, Near: 6, Tight: 9, Loose: 12, Label: 15, Gutter: 18, Dialog: 24}
-			want.TabLead, want.EdgeW, want.CaretW, want.NearGap, want.ShadowOffset = 3, 3, 3, 6, 6
+			want.TabLead, want.EdgeW, want.TabEdgeW, want.CaretW, want.NearGap, want.ShadowOffset = 3, 3, 4, 3, 6, 6
+			want.FocusRingW = 3
 			want.TightGap, want.TabGap, want.RuleInset, want.EdgeGrab = 9, 9, 9, 9
 			want.LooseGap, want.CellPad, want.LabelPad, want.TabSepInset, want.Gutter, want.DialogPad = 12, 12, 15, 15, 18, 24
 			want.Row, want.Compact, want.Slim, want.Label, want.Note = 35, 29, 23, 26, 21
+			want.SelectListH, want.RowBarW = 350, 6
 			want.Toolbar, want.TabBar, want.DialogToolbar, want.DialogTitle = 47, 53, 53, 59
 			want.IconBtnW, want.WordBtnW = 41, 59
 			want.DialogW, want.DialogButtonMinW = 570, 120
@@ -55,6 +57,7 @@ func TestSizesFollowMetrics(t *testing.T) {
 		{"leading 2", func(*testing.T) Metrics { return Metrics{Leading: 2} }, func(want *Sizes) {
 			want.Leading = 2
 			want.Row, want.Compact, want.Slim, want.Label, want.Note = 31, 27, 23, 25, 21
+			want.SelectListH = 310
 			want.Toolbar, want.TabBar, want.DialogToolbar, want.DialogTitle = 39, 43, 43, 47
 			want.IconBtnW, want.WordBtnW = 35, 47
 			want.MonoLinePad = 6
@@ -65,7 +68,7 @@ func TestSizesFollowMetrics(t *testing.T) {
 		}},
 		{"step hair 3", func(*testing.T) Metrics { return Metrics{Steps: Steps{Hair: 3}} }, func(want *Sizes) {
 			want.Steps.Hair = 6
-			want.TabLead, want.EdgeW, want.CaretW = 6, 6, 6
+			want.TabLead, want.EdgeW, want.TabEdgeW, want.CaretW, want.FocusRingW = 6, 6, 9, 6, 6
 			want.DividerGrab, want.SwitchInset, want.SliderPad = 6, 6, 11
 		}},
 		{"step near 3", func(*testing.T) Metrics { return Metrics{Steps: Steps{Near: 3}} }, func(want *Sizes) {
@@ -90,11 +93,17 @@ func TestSizesFollowMetrics(t *testing.T) {
 		{"pinned looseGap moves what reads it", func(t *testing.T) Metrics { return pinned(t, Metrics{}, "looseGap", 10) }, func(want *Sizes) {
 			want.LooseGap, want.MenuShortcutGap, want.DialogTitle = 10, 20, 49
 		}},
+		{"pinned edgeW leaves the tab's bar", func(t *testing.T) Metrics { return pinned(t, Metrics{}, "edgeW", 4) }, func(want *Sizes) {
+			want.EdgeW = 4
+		}},
+		{"pinned tabEdgeW leaves the other edges", func(t *testing.T) Metrics { return pinned(t, Metrics{}, "tabEdgeW", 5) }, func(want *Sizes) {
+			want.TabEdgeW = 5
+		}},
 		{"pinned gutter", func(t *testing.T) Metrics { return pinned(t, Metrics{}, "gutter", 14) }, func(want *Sizes) {
 			want.Gutter, want.WordBtnW = 14, 47
 		}},
 		{"pinned rowH moves the bars", func(t *testing.T) Metrics { return pinned(t, Metrics{}, "rowH", 32) }, func(want *Sizes) {
-			want.Row = 32
+			want.Row, want.SelectListH = 32, 320
 			want.Toolbar, want.TabBar, want.DialogToolbar, want.DialogTitle = 40, 44, 44, 48
 		}},
 		{"pinned tabGap moves the tab bar", func(t *testing.T) Metrics { return pinned(t, Metrics{}, "tabGap", 10) }, func(want *Sizes) {

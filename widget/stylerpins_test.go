@@ -50,9 +50,9 @@ func TestAMessageDialogRendersEachButtonWithItsControl(t *testing.T) {
 	}
 }
 
-func TestADumpOfASegmentedRowShowsTheSelectedChipAsPrimary(t *testing.T) {
+func TestADumpOfASegmentedRowShowsWhichChipIsSelected(t *testing.T) {
 	dump := Dump(Row(SegmentChip("A", true, W(40)), SegmentChip("B", false, W(40))))
-	for _, want := range []string{"control=primary", "control=button", `text="A"`, `text="B"`} {
+	for _, want := range []string{"bg=accent-soft", "bg=sunken", `text="A"`, `text="B"`} {
 		if !contains(dump, want) {
 			t.Errorf("segmented row lacks %q:\n%s", want, dump)
 		}

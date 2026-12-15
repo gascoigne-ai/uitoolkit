@@ -44,8 +44,11 @@ type Sizes struct {
 	// chips), LooseGap for the blocks of a pane stacked in a column and for
 	// rows whose items need more air.
 	TabLead      int // room before the first tab of a strip
-	EdgeW        int // the width of an open tab's outline
+	EdgeW        int // the width of an edge line (view.EdgeT, EdgeL, EdgeR and EdgeB)
+	TabEdgeW     int // the accent bar on top of the open tab
 	CaretW       int // the thickness of a bar or underline caret
+	FocusRingW   int // the thickness of the ring around the focused control
+	RowBarW      int // the accent bar down the left edge of a selected list row
 	NearGap      int
 	ShadowOffset int // how far a shadow is shifted down and right
 	TightGap     int
@@ -71,6 +74,7 @@ type Sizes struct {
 	HScrollArrowW                       int // the arrow at each end of an overflowing HScroll
 
 	MenuMinW, MenuMaxW int // the bounds of a menu, otherwise as wide as its widest row
+	SelectListH        int // the tallest the rows of a Select's list are before they scroll
 	MenuSepH           int // a separator row
 	MenuPad            int // the inset around a menu's rows
 	MenuHintH          int // the extra height of each hint line of a row
@@ -125,6 +129,11 @@ const (
 	baseSmallLine = 15
 )
 
+// minTarget is the least height of a control the pointer has to hit. Compact
+// is the lowest class a click target uses, so its rule does not go under it: at
+// the smallest line the plain formula gives 21. A theme pin still wins.
+const minTarget = 24
+
 // sizeID is a row of sizeRules.
 type sizeID int
 
@@ -163,9 +172,32 @@ func labelStep(steps Steps) int  { return steps.Label }
 func gutterStep(steps Steps) int { return steps.Gutter }
 func dialogStep(steps Steps) int { return steps.Dialog }
 
+// hairAndHalf is a line heavier than a hairline: the bar of an open tab, which
+// must be seen without an outline around the tab.
+func hairAndHalf(_ sizeBase, sizes *Sizes) int { return sizes.Steps.Hair + sizes.Steps.Hair/2 }
+
 // units is the rule of an object's width or height: a number of grid units.
 func units(count int) func(sizeBase, *Sizes) int {
 	return func(base sizeBase, _ *Sizes) int { return count * base.unit }
+}
+
+// hitTarget is derive kept at minTarget or more. It grows a smaller value in
+// steps of two, so the padding above and below the line stays even: 25 where
+// the plain rule gives an odd height.
+func hitTarget(derive func(sizeBase, *Sizes) int) func(sizeBase, *Sizes) int {
+	return func(base sizeBase, sizes *Sizes) int {
+		height := derive(base, sizes)
+		if height >= minTarget {
+			return height
+		}
+		return minTarget + (minTarget-height)%2
+	}
+}
+
+// aboveCompact is derive kept 2 px over Compact or more, a pixel above and
+// below the compact control that sits in the row.
+func aboveCompact(derive func(sizeBase, *Sizes) int) func(sizeBase, *Sizes) int {
+	return func(base sizeBase, sizes *Sizes) int { return max(derive(base, sizes), sizes.Compact+2) }
 }
 
 // linePlus is a height class: a line box plus units grid steps of padding.
@@ -190,7 +222,10 @@ func fixed(pixels int) func(sizeBase, *Sizes) int {
 var sizeRules = [...]sizeRule{
 	{"tabLead", func(sizes *Sizes) *int { return &sizes.TabLead }, step(hairStep), 0, 32},
 	{"edgeW", func(sizes *Sizes) *int { return &sizes.EdgeW }, step(hairStep), 1, 8},
+	{"tabEdgeW", func(sizes *Sizes) *int { return &sizes.TabEdgeW }, hairAndHalf, 1, 8},
 	{"caretW", func(sizes *Sizes) *int { return &sizes.CaretW }, step(hairStep), 1, 8},
+	{"focusRingW", func(sizes *Sizes) *int { return &sizes.FocusRingW }, step(hairStep), 1, 8},
+	{"rowBarW", func(sizes *Sizes) *int { return &sizes.RowBarW }, units(2), 1, 16},
 	{"nearGap", func(sizes *Sizes) *int { return &sizes.NearGap }, step(nearStep), 0, 64},
 	{"shadowOffset", func(sizes *Sizes) *int { return &sizes.ShadowOffset }, step(nearStep), 0, 16},
 	{"tightGap", func(sizes *Sizes) *int { return &sizes.TightGap }, step(tightStep), 0, 64},
@@ -204,8 +239,9 @@ var sizeRules = [...]sizeRule{
 	{"gutter", func(sizes *Sizes) *int { return &sizes.Gutter }, step(gutterStep), 0, 64},
 	{"dialogPad", func(sizes *Sizes) *int { return &sizes.DialogPad }, step(dialogStep), 0, 64},
 
-	{"rowH", func(sizes *Sizes) *int { return &sizes.Row }, linePlus(6), 8, 160},
-	{"compactH", func(sizes *Sizes) *int { return &sizes.Compact }, linePlus(4), 8, 160},
+	// compactH comes before rowH, which stays above it.
+	{"compactH", func(sizes *Sizes) *int { return &sizes.Compact }, hitTarget(linePlus(4)), 8, 160},
+	{"rowH", func(sizes *Sizes) *int { return &sizes.Row }, aboveCompact(linePlus(6)), 8, 160},
 	{"slimH", func(sizes *Sizes) *int { return &sizes.Slim }, linePlus(2), 8, 160},
 	{"labelH", func(sizes *Sizes) *int { return &sizes.Label }, linePlus(3), 8, 160},
 	{"noteH", func(sizes *Sizes) *int { return &sizes.Note },
@@ -240,6 +276,9 @@ var sizeRules = [...]sizeRule{
 
 	{"menuMinW", func(sizes *Sizes) *int { return &sizes.MenuMinW }, units(60), 40, 800},
 	{"menuMaxW", func(sizes *Sizes) *int { return &sizes.MenuMaxW }, units(210), 40, 1600},
+	// Ten rows: enough to scan, and short enough to open below a control.
+	{"selectListH", func(sizes *Sizes) *int { return &sizes.SelectListH },
+		func(_ sizeBase, sizes *Sizes) int { return 10 * sizes.Row }, 40, 2000},
 	{"menuSepH", func(sizes *Sizes) *int { return &sizes.MenuSepH },
 		func(_ sizeBase, sizes *Sizes) int { return 2*sizes.NearGap + 1 }, 1, 64},
 	{"menuPad", func(sizes *Sizes) *int { return &sizes.MenuPad }, step(nearStep), 0, 64},
@@ -342,7 +381,10 @@ func WordBtnOf(sizes Sizes) int          { return sizes.WordBtnW }
 func CheckboxOf(sizes Sizes) int         { return sizes.Checkbox }
 func TabLeadOf(sizes Sizes) int          { return sizes.TabLead }
 func EdgeWOf(sizes Sizes) int            { return sizes.EdgeW }
+func TabEdgeWOf(sizes Sizes) int         { return sizes.TabEdgeW }
 func CaretWOf(sizes Sizes) int           { return sizes.CaretW }
+func FocusRingWOf(sizes Sizes) int       { return sizes.FocusRingW }
+func RowBarWOf(sizes Sizes) int          { return sizes.RowBarW }
 func NearGapOf(sizes Sizes) int          { return sizes.NearGap }
 func ShadowOffsetOf(sizes Sizes) int     { return sizes.ShadowOffset }
 func TightGapOf(sizes Sizes) int         { return sizes.TightGap }
@@ -365,6 +407,7 @@ func ThumbInsetOf(sizes Sizes) int       { return sizes.ThumbInset }
 func HScrollArrowWOf(sizes Sizes) int    { return sizes.HScrollArrowW }
 func MenuMinWOf(sizes Sizes) int         { return sizes.MenuMinW }
 func MenuMaxWOf(sizes Sizes) int         { return sizes.MenuMaxW }
+func SelectListHOf(sizes Sizes) int      { return sizes.SelectListH }
 func MenuSepHOf(sizes Sizes) int         { return sizes.MenuSepH }
 func MenuPadOf(sizes Sizes) int          { return sizes.MenuPad }
 func MenuHintHOf(sizes Sizes) int        { return sizes.MenuHintH }

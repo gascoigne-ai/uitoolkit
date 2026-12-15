@@ -16,7 +16,7 @@ The toolkit draws and lays out. These stay with the app:
 |---|---|---|
 | State | state types (`TextField`, `ScrollState`, `SplitState`, `MoveState`, `ToastStack`, ...) | keeps them in its own structs, so they outlive the per-frame rebuild; saves what should persist |
 | Escape | nothing for menus or dialogs | closes the top layer: the popup menu first, then the dialog |
-| Focus | Tab order inside a `FocusScope`; one focus owner | sets `TextField.Focused` to move focus; wires any other keys |
+| Focus | Tab order inside a `FocusScope`; one focus owner; `ctx.KeyboardHeld()` | sets `TextField.Focused` (or a `FocusState`) to move focus; keeps the `FocusState` of each button or group that takes the keyboard; wires any other keys, the plain ones only while `KeyboardHeld` is false |
 | Caret blink | `Field` and `Area` restart it; `Ctx.CaretVisible`, `RestartCaret` | calls `RestartCaret` when it turns `Caret.Steady` off, and for a caret it draws itself |
 | Shortcuts | `engine.Binding` (parse, match, print), `Input.Pressed` | owns the keymap and what each key does |
 | Window | `render.Host` | title, size, icon (`desktop.SetDockIcon` on macOS), quitting |
@@ -50,12 +50,12 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 
 **Leading** is added to the height classes, the bars built from them, between the wrapped lines of `Paragraph`, and to the rows of `Code` and `Area` (through `monoLinePad`, unless a theme pins it). A single-line `Text` and the checkbox keep the measured line.
 
-**Height classes** are a line plus leading plus padding on both sides, so text sits on whole pixels (with an odd leading or unit, a pixel can be left over):
+**Height classes** are a line plus leading plus padding on both sides, so text sits on whole pixels (with an odd leading or unit a pixel can be left over):
 
 | Name | Role | Rule | Default | Pin range | Use |
 |---|---|---|---|---|---|
-| `rowH` | `RowOf` | line + leading + 6 units | 29 | 8..160 | list and table rows, buttons, fields, form rows |
-| `compactH` | `CompactOf` | line + leading + 4 units | 25 | 8..160 | icon buttons, chips, inline fields, menu rows, sliders |
+| `rowH` | `RowOf` | line + leading + 6 units, at least `compactH` + 2 | 29 | 8..160 | list and table rows, buttons, fields, form rows |
+| `compactH` | `CompactOf` | line + leading + 4 units; below 24 (a click target) it grows to 24 or 25, keeping the padding even | 25 | 8..160 | icon buttons, chips, inline fields, menu rows, sliders |
 | `labelH` | `LabelOf` | line + leading + 3 units | 23 | 8..160 | captions; each line of `Lines` |
 | `slimH` | `SlimOf` | line + leading + 2 units | 21 | 8..160 | pills, the smallest buttons |
 | `noteH` | `NoteOf` | small line + leading + 2 units | 19 | 8..160 | one-line notes (`Note`), small `Lines` |
@@ -65,8 +65,10 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 | Step (default px) | Name | Role | Pin range | Where it goes |
 |---|---|---|---|---|
 | `hair` (2) | `tabLead` | `TabLeadOf` | 0..32 | room before the first tab |
-| | `edgeW` | `EdgeWOf` | 1..8 | open tab outline |
+| | `edgeW` | `EdgeWOf` | 1..8 | an edge line (`EdgeT/L/R/B`) |
+| | `tabEdgeW` | `TabEdgeWOf` | 1..8 | the accent bar of the open tab; the one exception to a role being one step: the step and half of it again (3) |
 | | `caretW` | `CaretWOf` | 1..8 | bar or underline caret |
+| | `focusRingW` | `FocusRingWOf` | 1..8 | focus ring |
 | `near` (4) | `nearGap` | `NearGapOf` | 0..64 | items that read as one: a label and its count |
 | | `shadowOffset` | `ShadowOffsetOf` | 0..16 | how far a shadow is shifted |
 | `tight` (6) | `tightGap` | `TightGapOf` | 0..64 | controls side by side |
@@ -116,6 +118,7 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 | `menuRowPadX` | `MenuRowPadXOf` | `label` step | 10 | 0..64 | side inset of a row |
 | `menuIconW` | `MenuIconWOf` | 7 units | 14 | 0..64 | the icon column |
 | `menuShortcutGap` | `MenuShortcutGapOf` | 2 `looseGap` | 16 | 0..128 | room counted between a label and its shortcut in a menu's width |
+| `selectListH` | `SelectListHOf` | 10 `rowH` | 290 | 40..2000 | the tallest the rows of a `Select` list are before they scroll |
 | `tipPadX` | `TipPadXOf` | `loose` step | 8 | 0..64 | side inset of a tooltip's text |
 | `tipPadY` | `TipPadYOf` | half a `label` step | 5 | 0..64 | its inset above and below |
 | `tipOffset` | `TipOffsetOf` | 8 units | 16 | 0..64 | how far the box is from the pointer |
@@ -147,6 +150,7 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 | `foldColW` | `FoldColWOf` | 9 units | 18 | 0..64 | the column of a `Code` view's fold arrows |
 | `monoTextLead` | `MonoTextLeadOf` | `near` step | 4 | 0..32 | room left of the text in `Code` and `Area` that its clip includes; `Code` also has one before the fold column |
 | `monoLinePad` | `MonoLinePadOf` | 2 units + leading | 4 | 0..32 | what a row of `Code` and `Area` has beyond the measured mono line |
+| `rowBarW` | `RowBarWOf` | 2 units | 4 | 1..16 | the accent bar of a selected `ListRow` |
 | `switchInset` | `SwitchInsetOf` | `hair` step | 2 | 0..16 | how far a switch's knob stays off its track's ends; the track is that much taller than the knob above and below |
 
 **Sizes follow the faces and the theme.** `ctx.Sizes` is `core.SizesFor(line, small, ctx.Th.Metrics)` for the line heights of the faces the context really draws with. `NewCtx`, `SetTheme` and `SetFonts` recompute it; `SetScale` does not, since the scale multiplies at draw time. The UI line is clamped to 13..28 (`MinLine`, `MaxLine`) and the small line to 1..UI line; spacing does not move with the text size. `DefaultSizes()` is the result for lines 17 and 15 with the default knobs.
@@ -160,9 +164,9 @@ Tokens are names; a theme maps them to colors. An unknown token draws in `Text`,
 | Role | Tokens | Use |
 |---|---|---|
 | Surfaces, back to front | `Frame`, `Bg`, `Panel`, `Sunken` | `Frame`: window chrome, bars, tooltips. `Bg`: panes, dialogs, menus, the open tab. `Panel`: table headers, toasts, floating info. `Sunken`: lists, fields, buttons' fill, code. |
-| Row states | `Hover`, `Selected`, `Alt` | the row under the pointer, the chosen row, every second row of a zebra table |
+| Row states | `Hover`, `AccentSoft`, `Selected`, `Alt` | the row under the pointer, the chosen list row, the chosen table or menu row, every second row of a zebra table |
 | Lines | `Border`, `BorderStrong`, `BorderSoft`, `Rule` | `Border`: bars, dividers, `HRule`/`VRule`. `BorderStrong`: control outlines. `BorderSoft`: hairlines between table rows, `Separator`, dialog toolbar line. `Rule`: an unchecked checkbox, the slider's middle tick. |
-| Text | `Text`, `Muted`, `Faint`, `ChipText` | body text; secondary text and icons; the quietest text (decoration only); text on a button or chip |
+| Text | `Text`, `Muted`, `Faint`, `ChipText` | body text; secondary text and icons; the quietest text; text on a button or chip |
 | Accent | `Accent`, `AccentLine`, `AccentText`, `AccentSoft` | primary fill, checkbox, caret; focus ring, open tab, links; text on `Accent`; a pale accent background |
 | Status | `OK`, `Warn`, `Error`, `Info` and `OKSoft`, `WarnSoft`, `ErrorSoft`, `InfoSoft` | status text; their pale backgrounds for pills |
 | Banner | `Hero`, `HeroText`, `HeroMuted` | the flat fallback of the `hero` gradient behind a dialog title; text and icons on it |
@@ -170,7 +174,7 @@ Tokens are names; a theme maps them to colors. An unknown token draws in `Text`,
 | Other | `Shadow`, `Chip`, `Track` | scrim and drop shadows (with alpha), key chips and slider track, the empty part of a switch |
 
 - Text on a banner uses `HeroText` and `HeroMuted`, never `Text` and `Muted`.
-- Put information in `Text` or `Muted`. `Faint` has no contrast floor.
+- Put information in `Text` or `Muted`. `Faint` is the quietest of the three.
 - An app adds its own tokens in a theme file (`"colors": {"status.busy": "#..."}`) and names them as `core.Token("status.busy")`.
 
 ## Typography
@@ -197,13 +201,13 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 | Control | Radius | Outline | Used by |
 |---|---|---|---|
 | `button`, `icon-button` | 4 | `border-strong` | `Button`, `IconButton`, `SegmentChip`, `KeyChips` |
-| `primary` | 4 | `accent-line` | `PrimaryButton`, the chosen `SegmentChip` |
-| `field` | 4 | `border-strong` | `Field` |
+| `primary` | 4 | `accent-line` | `PrimaryButton` |
+| `field` | 4 | `border-strong` | `Field`, `Select` |
 | `tooltip` | 4 | `border-strong` | the tooltip box |
 | `row` | 4 | none | `ListRow`, menu rows, a dialog's close button |
 | `slider` | 4 | none | the slider thumb |
 | `table` | 6 | `border-soft` | `Table`, whose header and last row round to it |
-| `menu` | 8 | `border-strong` | `Menu`, `Dialog` |
+| `menu` | 8 | `border-strong` | `Menu`, `SelectList`, `Dialog` |
 | `scrollbar` | 5 | none | scrollbar thumbs |
 | `checkbox` | 3 | none | `Checkbox` |
 | `hero` | 0 | none; gradient `hero-top` to `hero-bottom` | `DialogTitle` |
@@ -213,7 +217,7 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 - `Switch` and the slider track are pills while corners are soft or round, and square when corners are square.
 - Toasts and tabs take no control, so they stay square under every corner setting.
 - Borders are one-pixel hairlines in a token, drawn `ctx.LineWidth()` device pixels thick (the scale rounded, at least 1). Edges snap to device pixels, so neighbours share an edge.
-- The open tab's outline is the separate `Edge` family, `edgeW` (2 px) thick (`EdgeT`, `EdgeL`, `EdgeR`, `EdgeB`).
+- The separate `Edge` family (`EdgeT`, `EdgeL`, `EdgeR`, `EdgeB`) draws lines `edgeW` (2 px) thick, or of the size `EdgeWidthOf` names. The open tab's top bar is an `EdgeT` of `tabEdgeW` (3 px).
 - Bars are separated by `Border`, never `Rule`.
 - Floating panels (dialogs, menus, toasts) cast a `Shadow` shifted by `shadowOffset` (4), not blurred.
 
@@ -232,13 +236,13 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 |---|---|---|
 | Rest | click targets are outlined, drawn after their children: buttons, fields and menus in `BorderStrong`, tables in `BorderSoft`, primary buttons in `AccentLine` | the control style |
 | Hover | buttons brighten their fill (`Lighten`); rows and menu items fill with `Hover` (`HoverBg`); an unchecked checkbox outline goes from `Rule` to `Muted`; a scrollbar thumb from `Muted` to `Text`; the slider thumb to `AccentLine` | the widget |
-| Selected | `Selected` fill on list, table and menu rows; the open tab as in [Tabs](#widgets-when-to-use-which); the chosen `SegmentChip` as a primary button | the app passes which one |
-| Focus | a focused `Field` draws its outline again in `AccentLine` over the resting one, at line width; a focused `Area` or `Code` gets a square `AccentLine` outline | the widget |
-| Disabled | `MenuItem.Disabled`: `Muted` text, no hover, not pickable. `TableRow.Muted`: `Muted` text. `DisabledSwitch`: the off colors, ignores clicks. | the app; there is no disabled option for buttons |
+| Selected | `AccentSoft` fill and an `Accent` bar, `rowBarW` (4) wide, on the left of a `ListRow`; `Selected` fill on table and menu rows; the open tab as in [Tabs](#widgets-when-to-use-which); the chosen `SegmentChip` with an `AccentSoft` fill and an `AccentLine` outline | the app passes which one |
+| Focus | an `AccentLine` ring, `focusRingW` (2) thick, with a one-pixel `AccentText` line inside it, both just inside the control: over the outline of a focused `Field`, square around a focused `Area` or `Code` (`ctx.FocusRing` draws it). On an `Accent` fill, as on a `PrimaryButton`, the line is what shows. Under `view.Focus` and `view.FocusGroup` a control with an outline or edges in `AccentLine` gets the ring inside them on those sides, a pixel apart, so on the open tab the ring goes under its bar | the widget; the runtime for `view.Focus` |
+| Disabled | `view.Disabled()` on any element, its subtree included: no handlers, no focus, no hover, `Faint` text and icons; a control with a style has its background, where it has one, filled with `Track` and its style outline drawn in `BorderStrong`; an outline the element sets itself stays, so a disabled selected segment keeps its `AccentLine` outline; checkbox, switch and slider drop the accent. A tooltip still shows. `Area` and `Code` become inert but keep their colors. Menu rows use `MenuItem.Disabled`. `TableRow.Muted`: `Muted` text. `DisabledSwitch`: the off colors, ignores clicks. | the app |
 | Dragging | `core.CursorMove` from press to release, never on hover | the widget |
 | Under a modal | no hover and no clicks below the topmost modal | the runtime |
 
-For a button that cannot act now, build a muted `Button` without `OnClick` and say why in its tooltip.
+For a button that cannot act now, add `When(cond, Disabled())` and say why in its tooltip.
 
 ## Widgets: when to use which
 
@@ -260,7 +264,7 @@ A button's `W` is a minimum: the button widens to show its label and cuts it wit
 
 | Widget | Use |
 |---|---|
-| `Field` | one line; give it `Bg(core.Sunken)` and `HOf(core.RowOf)` (`CompactOf` inline). `Placeholder`, `OnEnter`, `OnTab`, `Styled` (colored spans), `TextMenu` (right-click Undo, Redo, Cut, Copy, Paste, Select all). Set `TextField.Masked` for secrets: the field shows bullets and never copies or cuts its text. |
+| `Field` | one line; give it `Bg(core.Sunken)` and `HOf(core.RowOf)` (`CompactOf` inline). `Placeholder`, `OnEnter`, `OnTab`, `Styled` (colored spans), `TextMenu` (right-click Undo, Redo, Cut, Copy, Paste, Select all). `Mono()` sets the text and its placeholder in the code face. Set `TextField.Masked` for secrets: the field shows bullets and never copies or cuts its text. |
 | `Area` | several lines; keeps Tab for indenting, Escape leaves it |
 | `Code` | read-only text with spans, folds, line numbers, selection and search matches |
 | `NotedFields` | the fields of a form that refuses bad input, each with its refusal note |
@@ -273,7 +277,8 @@ A button's `W` is a minimum: the button widens to show its label and cuts it wit
 | `Switch` | a setting that takes effect at once; `DisabledSwitch` when it cannot change now |
 | `Slider` | a number in a range where the effect can be seen while dragging (`OnSlide`), committed on release (`OnSlideEnd`); `SliderMid` puts a value in the middle |
 | `SegmentChip` row | two to about five exclusive choices |
-| `Menu` / `OpenMenu` | a longer list, or actions on something right-clicked |
+| `Menu` / `OpenMenu` | actions, or a short list |
+| `Select` with `SelectList` | one value out of a long list: a field-styled control that opens a searchable list below it, or above it where there is no room below. Keep a `SelectState`, mount `SelectList` in the root `Stack` where the popup menu goes, and call `state.Close` on Escape. Up and Down move, Enter without a modifier picks. Closing, by a pick, `Close` or a click outside, gives the keyboard back to the control. Ctrl and Alt chords do not open it. |
 
 All of them take `OnChange` (or `OnClick`) and leave the value to the app: the app flips its own bool and the next frame shows it.
 
@@ -281,14 +286,14 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 
 | Widget | Use |
 |---|---|
-| `ListRow` | a row of a list; `Selected` when chosen, `Hover` otherwise |
+| `ListRow` | a row of a list; `AccentSoft` with an accent bar when chosen, `Hover` otherwise |
 | `FormRow` | a label in a fixed column and its controls; rows with the same label width line up |
 | `Toolbar` | a bar of controls over a pane: `toolbarH`, `gutter` inset, `Border` under it |
 | `Note` | a one-line message under a control: `core.Error` for a problem, `core.Muted` for a hint |
 | `Table` | rows with columns: uppercase small bold muted header on `Panel`, rows `rowH` on `Sunken`, a `BorderSoft` hairline between rows, the row under the pointer lit, cells padded `cellPad`. Opt-ins: `Zebra`, draggable column dividers (`State`, columns at least `minColumnW`), editable cells, a lead column, a detail under a row, row drag handles. |
 | `KeyChips` | a key combination such as `Ctrl+Shift+Tab`, one chip per key |
 
-**Tabs.** `TabBar` holds `Tabs` (or `ScrollTabs` when the labels may not fit). The bar is `tabBarH` with `tabGap` above the tabs and a `Border` line under the inactive ones; inactive labels are `Muted`. The open tab has the pane color `Bg`, its label in `Text` and a 2 px `AccentLine` outline on top, left and right, open at the bottom so it runs into its pane. `ActiveTab()` gives a hand-built tab the same look. No tab label is bold.
+**Tabs.** For the keyboard give the strip `view.FocusGroup(&state, active)` and `OnSelect`. `TabBar` holds `Tabs` (or `ScrollTabs` when the labels may not fit). The bar is `tabBarH` with `tabGap` above the tabs and a `Border` line under the inactive ones; inactive labels are `Muted`. The open tab is solid: it is filled with the pane color `Bg`, over the strip's line, so it joins its pane; its label is in `Text` and an `AccentLine` bar `tabEdgeW` (3 px) thick lies on its top. It has no outline on its sides. `ActiveTab()` gives a hand-built tab the same look; over a pane of another color, give the tab that `Bg` after it. No tab label is bold.
 
 **Containers.**
 
@@ -320,8 +325,9 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 
 ## Keyboard and focus
 
-- **What takes focus.** Only the text widgets: `Field`, `Area` and `Code`. Buttons, checkboxes, switches, sliders, tabs and table rows have no keyboard path in the toolkit.
+- **What takes focus.** The text widgets (`Field`, `Area`, `Code`), `Select`, which opens on Enter or Space, and any element given `view.Focus(&state)`: a button, a chip, a tab, a row. Keep one `FocusState` for each such control. While it has the focus, Enter or Space runs its `OnClick`, once for each press: a held key does not repeat it, and the Space that opens a `Select` is not typed into its search while held. A tab strip or a row of segment chips takes `view.FocusGroup(&state, current)` instead and is one Tab stop: the arrows select the previous or next choice through `OnSelect`, wrapping, and Enter or Space clicks the current one. The choices are the children with an `OnClick` (give one to the chosen child too); `current` and `OnSelect` count all children. Elements without either, and checkboxes, switches, sliders and table rows, have no keyboard path: `view.Focus` does not operate a `Checkbox` or a `Switch`, since Enter and Space run `OnClick` and they report through `OnChange`.
 - **Moving focus.** A click in a field focuses it; a click elsewhere blurs it. The app moves focus by setting a state's `Focused`; the state that asked last wins, and only one state has focus (`ctx.FocusOwner`).
+- **Who has the keys.** Ask `ctx.KeyboardHeld()` before `view.Update`: it is true while a text widget, a control with focus or an open `SelectList` has the keyboard, and then the app leaves plain keys (letters, Space, Enter, the arrows) to it. The keys a control uses stay in `ctx.In`, so the app cannot tell from the input that they were used.
 - **Tab and Shift+Tab** move focus forward and back in tree order, wrapping, inside the topmost `FocusScope` (every dialog is one). Focus moved by Tab is scrolled into view in any enclosing `Scroll`. Ctrl+Tab does not move focus. An `Area` keeps Tab (indent, Shift+Tab dedent), and so does a `Field` with `OnTab`. There is no other focus order than tree order.
 - **Caret blink.** A focused `Field` or `Area` shows its caret and starts the blink over on typing and editing keys (those that change nothing too), a press in its text, and any move of its cursor, the app's and the `TextMenu`'s included. Focus does it too; when Tab moves the focus, one tick later. `Code` has no caret.
 - **Escape.** A `Field` or `Code` clears its selection and keeps focus; an `Area` gives up focus. Closing menus and dialogs is the app's.
@@ -352,7 +358,7 @@ The window's root is a `Stack`; children later in it are drawn over earlier ones
 
 - At most one popup menu is open; it lives in `ctx.Menu`, so any element can open one. `OpenMenu` replaces an open one.
 - A `Modal` element swallows every click; a click outside runs its `OnDismiss` unless it has `KeepOnOutsideClick` (dialogs do). `DismissMargin(px)` counts clicks near its edge as inside (`DismissMarginOf` takes a size role).
-- `FloatAt(x, y)` places a floating element and keeps it inside its `Stack`; `FloatCenter()` centers it; `FloatTR(top, right)` pins it to the top right.
+- `FloatAt(x, y)` places a floating element and keeps it inside its `Stack`; `FloatBelow(anchor)` hangs it under a rect, or above it where there is no room below; `FloatCenter()` centers it; `FloatTR(top, right)` pins it to the top right.
 - The margins of every child of a `Stack` are kept free between that child and the `Stack`. A child that does not float fills the `Stack` less its margins, whatever its own size, bounds or alignment; float one that should keep its size or position. A floating element with a margin is inset: it is centered, pinned, placed at a point and dragged (`Moved`) within the `Stack` less those margins (a point is measured from that room's top left corner), and is never larger than it.
 - An app that skips drawing while idle keeps drawing while `TooltipState.Waiting()` is true, and when `ctx.CaretReads` moved during the last draw (the caret blinks). `view.ModalLayer`, `DrawBelow` and `DrawFrom` let it keep the part under a modal in an image and redraw only the layers.
 
@@ -421,13 +427,13 @@ A `theming.Catalog` holds the built-in themes (`theming.Builtins()`) and the use
 
 What the toolkit gives:
 
-- **Contrast floors**, checked by tests for both built-in themes: `Text` at least 4.5:1 on `Bg`, `Sunken`, `Frame`, `Alt`, `Selected`, `Selection`, `FindMatch` and `FindActive`; `Muted` at least 3:1 on `Bg`, `Sunken` and `Frame`; `ChipText` and `AccentText` 4.5:1 on their fills; borders, rules, the accent line, icons and row fills have their own floors. Other pairs (text on `Panel`, `Hover` or `Chip`) are not tested. Keep essential text in `Text`.
+- **Contrast floors**, checked by tests for both built-in themes: `Text` at least 4.5:1 on `Bg`, `Sunken`, `Frame`, `Alt`, `Selected`, `Selection`, `FindMatch` and `FindActive`; `Muted` at least 3:1 on `Bg`, `Sunken` and `Frame`; `ChipText` and `AccentText` 4.5:1 on their fills; borders, rules, the accent line, icons and row fills have their own floors; `BorderStrong` (control outlines) at least 3:1 and `Faint` at least 4.5:1 on `Sunken`, `Bg`, `Frame` and `Panel`, and `Faint` at least 4:1 on `Track`, where only a disabled control shows it. Other pairs (text on `Panel`, `Hover` or `Chip`) are not tested. Keep essential text in `Text`.
 - **High contrast** (`Prefs.Contrast = "high"`), as in [Theming pipeline](#theming-pipeline).
 - **Text size** from 10 to 24 px for the UI face, independent of the interface scale; controls grow with it.
 - **A steady caret** (`ctx.Caret.Steady = true`) for users who do not want blinking. The caret is the only animation; toasts appear and go without motion.
 - **Tooltips** on any element (`Tooltip`). The toolkit puts one only on the dialog close button: give every `IconButton` its own.
 
-What it does not give, and an app must not claim: no screen reader support and no accessibility tree; no keyboard path to buttons, checkboxes, switches, sliders, tabs or table rows; no focus order other than tree order; no reduced-motion or system-contrast detection. An app that needs these builds them, or offers keyboard shortcuts for every action.
+What it does not give, and an app must not claim: no screen reader support and no accessibility tree; a keyboard path to buttons, chips, tabs and list rows only where the app adds `view.Focus` or `view.FocusGroup`, and none to checkboxes, switches, sliders or table rows; no focus order other than tree order; no reduced-motion or system-contrast detection. An app that needs these builds them, or offers keyboard shortcuts for every action.
 
 ## Composing a screen
 

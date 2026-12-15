@@ -81,3 +81,25 @@ func (w *widthAsked) Measure(_ *El, _ *core.Ctx, maxW int) (int, int) {
 	w.maxW = maxW
 	return 10, 10
 }
+
+// FloatBelow hangs a panel under its anchor, moves it above when only there is
+// room, and keeps it inside the Stack in any case.
+func TestFloatBelow(t *testing.T) {
+	tests := []struct {
+		name   string
+		anchor core.Rect
+		want   core.Rect
+	}{
+		{"room below", core.Rect{X: 10, Y: 10, W: 20, H: 10}, core.Rect{X: 10, Y: 20, W: 40, H: 30}},
+		{"only above", core.Rect{X: 10, Y: 80, W: 20, H: 10}, core.Rect{X: 10, Y: 50, W: 40, H: 30}},
+		{"neither", core.Rect{X: 10, Y: 20, W: 20, H: 70}, core.Rect{X: 10, Y: 70, W: 40, H: 30}},
+		{"past the right edge", core.Rect{X: 90, Y: 10, W: 20, H: 10}, core.Rect{X: 60, Y: 20, W: 40, H: 30}},
+	}
+	for _, test := range tests {
+		panel := box(FloatBelow(test.anchor), W(40), H(30))
+		Layout(testCtx(t), Stack(panel), 100, 100)
+		if got := panel.Rect(); got != test.want {
+			t.Errorf("%s: %+v, want %+v", test.name, got, test.want)
+		}
+	}
+}

@@ -101,6 +101,7 @@ var dumpedAttributes = []dumpAttribute{
 	textAttribute("hoverBg", func(element *El) string { return string(element.hoverBg) }),
 	textAttribute("hoverColor", func(element *El) string { return string(element.hoverColor) }),
 	textAttribute("edge", func(element *El) string { return string(element.edgeTok) }),
+	numberAttribute("edgeW", func(element *El) int { return element.edgeW }),
 	textAttribute("roundCtl", func(element *El) string { return element.roundCtl }),
 	numberAttribute("roundCorners", func(element *El) int { return int(element.roundCorners) }),
 	numberAttribute("alignItems", func(element *El) int { return int(element.alignItems) }),
@@ -133,6 +134,14 @@ var dumpedAttributes = []dumpAttribute{
 	flagAttribute("clip", func(element *El) bool { return element.clip }),
 	flagAttribute("dragHandle", func(element *El) bool { return element.dragHandle }),
 	flagAttribute("reveal", func(element *El) bool { return element.reveal }),
+	flagAttribute("focus", func(element *El) bool { return element.focusState != nil }),
+	{"current", func(element *El) string {
+		if !element.focusGroup {
+			return ""
+		}
+		return strconv.Itoa(element.current) // 0 is a choice, so it prints
+	}},
+	flagAttribute("disabled", func(element *El) bool { return element.disabled }),
 	flagAttribute("moved", func(element *El) bool { return element.fl.moved != nil }),
 }
 

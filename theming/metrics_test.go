@@ -40,7 +40,7 @@ func TestParseThemeMetrics(t *testing.T) {
 	}{
 		{"unit", `{"unit":3}`, map[string]int{"gutter": 18, "rowH": 35, "dialogW": 570}, 0},
 		{"leading", `{"leading":2}`, map[string]int{"rowH": 31, "checkboxSize": 15}, 2},
-		{"step hair", `{"steps":{"hair":2}}`, map[string]int{"tabLead": 4, "edgeW": 4, "caretW": 4}, 0},
+		{"step hair", `{"steps":{"hair":2}}`, map[string]int{"tabLead": 4, "edgeW": 4, "tabEdgeW": 6, "caretW": 4}, 0},
 		{"step near", `{"steps":{"near":3}}`, map[string]int{"nearGap": 6, "shadowOffset": 6, "toolbarH": 41}, 0},
 		{"step tight", `{"steps":{"tight":4}}`, map[string]int{"tightGap": 8, "edgeGrab": 8, "tabBarH": 45}, 0},
 		{"step loose", `{"steps":{"loose":5}}`, map[string]int{"looseGap": 10, "cellPad": 10}, 0},

@@ -36,10 +36,14 @@ func (b switchB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 	knob := ctx.Sizes.Checkbox
 	pill := func(side int) float64 { return float64(side) / 2 * min(ctx.Th.RadiusScale, 1) }
 	trackColor, knobColor, edge := core.Track, core.Muted, core.BorderStrong
-	if b.on && !b.disabled {
+	disabled := b.disabled || element.IsDisabled()
+	if element.IsDisabled() {
+		knobColor = core.Faint
+	}
+	if b.on && !disabled {
 		trackColor, knobColor, edge = core.Accent, core.AccentText, core.Accent
 	}
-	if !b.disabled && ctx.Hovered(track) && !b.on {
+	if !disabled && ctx.Hovered(track) && !b.on {
 		edge = core.Muted
 	}
 	fill := ctx.Color(trackColor)
@@ -57,8 +61,8 @@ func (b switchB) Draw(element *El, ctx *core.Ctx, dst render.Canvas) {
 // Switch is a toggle: an accent track with the knob at the right when on, a
 // muted track with the knob at the left when off. OnChange runs when it is
 // clicked; the caller flips the value it passes in, as for Checkbox. It has
-// no keyboard focus, like Checkbox: a setting reached from the keyboard is
-// reached through the raw JSON view.
+// no keyboard path, like Checkbox: do not give it view.Focus, which would make
+// a Tab stop with a ring where Enter and Space do not run OnChange.
 func Switch(on bool, opts ...Option) *El {
 	return Custom(switchB{on: on}, With(nil, opts)...)
 }

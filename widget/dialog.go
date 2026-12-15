@@ -142,7 +142,11 @@ func MessageDialog(state *DialogState, items ...Item) *El {
 		Row(HOf(core.RowOf), GapOf(core.LooseGapOf),
 			Spacer(),
 			For(state.Buttons, func(_ int, button DialogButton) Node {
-				return SegmentChip(button.Label, button.Primary, MinWOf(core.DialogButtonMinWOf), OnClick(button.Run))
+				build := Button
+				if button.Primary {
+					build = PrimaryButton
+				}
+				return build(button.Label, MinWOf(core.DialogButtonMinWOf), OnClick(button.Run))
 			}),
 		),
 	)

@@ -33,6 +33,9 @@ func (e *El) chosenFace(ctx *core.Ctx) render.Face {
 }
 
 func (e *El) color(def core.Token) core.Token {
+	if e.inert {
+		return core.Faint
+	}
 	if e.fg != "" {
 		return e.fg
 	}

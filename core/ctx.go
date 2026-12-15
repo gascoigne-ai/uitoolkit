@@ -132,8 +132,8 @@ type Ctx struct {
 	// Clipboard is used by text widgets for copy, cut and paste.
 	Clipboard Clipboard
 
-	// FocusOwner is the one widget state (a *TextField, *TextArea or
-	// *CodeView) that has the keyboard, nil for none. view.Update keeps it:
+	// FocusOwner is the one widget state (a *TextField, *TextArea, *CodeView,
+	// *SelectState or *view.FocusState) that has the keyboard, nil for none. view.Update keeps it:
 	// the app asks for focus by setting a state's Focused, and the owner
 	// is whoever asked last; any other focused state, and one that is no
 	// longer in the tree, is blurred.
@@ -188,6 +188,13 @@ type Ctx struct {
 	// application applies it. It is reset to CursorDefault every frame.
 	Cursor Cursor
 }
+
+// KeyboardHeld reports whether a text widget, a focused control or an open
+// SelectList has the keyboard. Ask before view.Update to learn whether this
+// frame's keys are theirs, and run the app's own plain keys only when they are
+// not; chords are the app's choice. Asking before Update also covers the key
+// that makes a control give the keyboard up, such as the Enter of a field.
+func (c *Ctx) KeyboardHeld() bool { return c.FocusOwner != nil && c.FocusOwner.HasFocus() }
 
 // Cursor is a mouse cursor shape.
 type Cursor = render.Cursor
@@ -247,10 +254,14 @@ func (c *Ctx) CaretVisible() bool {
 
 // NextCaretFlip is when the blinking caret next changes between shown and
 // hidden, for a host that draws only when something changes. It is the zero
-// time when no flip is due: the caret is steady, no widget holds the focus, or
+// time when no flip is due: the caret is steady, no widget holds the focus, the
+// owner's HasCaret method reports false, or
 // the blink has not started (see CaretVisible, whose phases it follows).
 func (c *Ctx) NextCaretFlip() time.Time {
 	if c.Caret.Steady || c.FocusOwner == nil || c.CaretSince.IsZero() {
+		return time.Time{}
+	}
+	if owner, ok := c.FocusOwner.(interface{ HasCaret() bool }); ok && !owner.HasCaret() {
 		return time.Time{}
 	}
 	half := c.Feel().CaretHalfPeriod
@@ -341,6 +352,32 @@ func (c *Ctx) HLine(dst render.Canvas, posX, posY, width int, clr color.RGBA) {
 func (c *Ctx) VLine(dst render.Canvas, posX, posY, height int, clr color.RGBA) {
 	left := c.snap(posX)
 	dst.FillRect(render.Box{X0: left, Y0: c.snap(posY), X1: left + c.LineWidth(), Y1: c.snap(posY + height)}, clr)
+}
+
+// FocusRing marks the focused control just inside rect: a ring in AccentLine,
+// Sizes.FocusRingW thick, and against its inner edge a one-pixel line in
+// AccentText, with rounded corners when radius is set. Two colors, because
+// none shows on every fill: on an Accent fill the line carries the mark, on
+// the others the ring does. Inside rect, so a Clip around the control cannot
+// cut it and it reaches no further than the control draws anyway.
+func (c *Ctx) FocusRing(dst render.Canvas, rect Rect, radius float64) {
+	width, box, corner := max(1, c.snap(c.Sizes.FocusRingW)), c.snapBox(rect), c.dev(float32(radius))
+	c.strokeBox(dst, box, corner, width, c.Color(AccentLine))
+	inner := render.Box{X0: box.X0 + width, Y0: box.Y0 + width, X1: box.X1 - width, Y1: box.Y1 - width}
+	c.strokeBox(dst, inner, max(corner-width, 0), c.LineWidth(), c.Color(AccentText))
+}
+
+// strokeBox strokes box, all sizes in device pixels, rounded when radius is at
+// least one of them.
+func (c *Ctx) strokeBox(dst render.Canvas, box render.Box, radius, width float32, clr color.RGBA) {
+	if radius < 1 {
+		dst.StrokeRect(box, width, clr)
+		return
+	}
+	if c.Stats != nil {
+		c.Stats.RingFills++
+	}
+	dst.StrokeRoundRect(box, radius, width, clr)
 }
 
 // Clip returns canvas limited to r, so drawing outside r is discarded.
@@ -496,13 +533,16 @@ func (c *Ctx) Ellipsize(face render.Face, content string, maxW int) string {
 	return candidate(low)
 }
 
-// CursorAt maps a pixel offset into s to the nearest rune boundary. The
+// CursorAt is CursorAtFace in the interface face.
+func (c *Ctx) CursorAt(content string, posX int) int { return c.CursorAtFace(c.F.UI, content, posX) }
+
+// CursorAtFace maps a pixel offset into s drawn in face to the nearest rune boundary. The
 // width of a prefix grows with its length, so the boundary is found by
 // binary search: measuring every prefix would be quadratic in the length
 // of the text.
-func (c *Ctx) CursorAt(content string, posX int) int {
+func (c *Ctx) CursorAtFace(face render.Face, content string, posX int) int {
 	runes := []rune(content)
-	widthTo := func(count int) int { return c.Width(c.F.UI, string(runes[:count])) }
+	widthTo := func(count int) int { return c.Width(face, string(runes[:count])) }
 	low, high := 0, len(runes) // the first boundary whose width reaches x is in low..high
 	for low < high {
 		middle := (low + high) / 2

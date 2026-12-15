@@ -9,6 +9,7 @@ const (
 	floatCorner floatMode = iota // top right, offset by FloatTR
 	floatPoint                   // top-left at a point, kept inside (FloatAt)
 	floatMiddle                  // centered (FloatCenter)
+	floatBelow                   // under an anchor, or above it (FloatBelow)
 )
 
 // FloatAt takes the element out of its Stack's layout and puts its
@@ -18,6 +19,20 @@ const (
 func FloatAt(posX, posY int) Option {
 	return func(element *El) {
 		element.fl.on, element.fl.mode, element.fl.x, element.fl.y = true, floatPoint, posX, posY
+		element.literal(slotFloatX, slotFloatY)
+	}
+}
+
+// FloatBelow takes the element out of its Stack's layout and hangs it under
+// anchor, a rect inside the Stack, its left edge at the anchor's: a list under
+// the control that opened it. Where there is no room below it goes above the
+// anchor instead, and where there is none there either it is shifted up to stay
+// inside the Stack. Like FloatAt it is shifted left when it would stick out on
+// the right.
+func FloatBelow(anchor core.Rect) Option {
+	return func(element *El) {
+		element.fl.on, element.fl.mode = true, floatBelow
+		element.fl.x, element.fl.y, element.fl.anchorH = anchor.X, anchor.Y+anchor.H, anchor.H
 		element.literal(slotFloatX, slotFloatY)
 	}
 }

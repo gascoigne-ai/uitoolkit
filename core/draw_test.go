@@ -93,3 +93,43 @@ func TestTextDrawsTwoPassesTheSecondAtTheStemBoost(t *testing.T) {
 		t.Errorf("ops = %+v, want %+v", canvas.Ops(), want)
 	}
 }
+
+// The ring of the focused control is two strokes inside it: the accent ring,
+// and against its inner edge a thin line in the accent's text color, so one of
+// the two shows on any fill.
+func TestFocusRingIsAnAccentRingWithAContrastLineInside(t *testing.T) {
+	rect := Rect{X: 3, Y: 5, W: 31, H: 19}
+	clip := image.Rect(0, 0, 100, 100)
+	for _, scale := range []float64{1, 2} {
+		ctx := newTestCtx(t, &otherDevice{font: rendertest.FixedFont{AdvanceEm: 0.5, AscentEm: 0.8, DescentEm: 0.2}})
+		if err := ctx.SetScale(scale); err != nil {
+			t.Fatal(err)
+		}
+		ctx.Th = ctx.Th.With(map[Token]color.RGBA{AccentLine: {1, 0, 0, 255}, AccentText: {0, 1, 0, 255}})
+		size := float32(scale)
+		outer := render.Box{X0: 3 * size, Y0: 5 * size, X1: 34 * size, Y1: 24 * size}
+		inner := render.Box{X0: 5 * size, Y0: 7 * size, X1: 32 * size, Y1: 22 * size}
+		ring, line := ctx.Color(AccentLine), ctx.Color(AccentText)
+		tests := []struct {
+			name   string
+			radius float64
+			want   []rendertest.Op
+		}{
+			{"square", 0, []rendertest.Op{
+				rendertest.StrokeRect{Clip: clip, Box: outer, Width: 2 * size, Color: ring},
+				rendertest.StrokeRect{Clip: clip, Box: inner, Width: size, Color: line},
+			}},
+			{"rounded", 6, []rendertest.Op{
+				rendertest.StrokeRoundRect{Clip: clip, Box: outer, Radius: 6 * size, Width: 2 * size, Color: ring},
+				rendertest.StrokeRoundRect{Clip: clip, Box: inner, Radius: 4 * size, Width: size, Color: line},
+			}},
+		}
+		for _, test := range tests {
+			canvas := rendertest.NewCanvas(100, 100)
+			ctx.FocusRing(canvas, rect, test.radius)
+			if !reflect.DeepEqual(canvas.Ops(), test.want) {
+				t.Errorf("%s at %v: ops = %+v, want %+v", test.name, scale, canvas.Ops(), test.want)
+			}
+		}
+	}
+}

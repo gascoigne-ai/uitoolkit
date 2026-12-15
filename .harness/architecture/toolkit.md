@@ -1051,6 +1051,9 @@ the draw calls are checked against `rendertest.Canvas`.
   only the knobs and the rows above it), so a pin moves what is derived from it, and `Named` and
   `Metrics.Pin` read their names from it. Chosen for the access pattern (a scan per resolve, a name
   lookup only at parse); rejected a map by name, which loses the order. Revisit past 150 rows.
+  A compact control is a click target: `compactH` is at least `minTarget` (24), grown by two so
+  its padding stays even (`hitTarget`), and `rowH` stays 2 over it (`aboveCompact`), which is why
+  `compactH` comes first in the table.
   `Sizes` stays flat although it passed the first trigger of about 80 fields: layout reads it by
   field every frame, it must stay comparable, and a size has one
   flat name in Go and theme files. Rejected nested groups (`Sizes.Menu.MinW`), which
@@ -1190,8 +1193,25 @@ state: no diffing and no reactive system. Elements and options are indexed in th
 - **Cursor.** Widgets ask for a shape in `Ctx.Cursor`, reset every frame and applied by the app.
   `Component.showGrab` asks for `core.CursorMove` while a row, tab or tree row is dragged, unless a
   resize shape was asked for.
+- **Disabled.** `Layout` hands `Disabled` down the subtree (`applyDisabled`), so `Update`, `Draw`
+  and the focus list read one flag per element. A disabled element gets no `Update` or handler,
+  its subtree is blurred and left out of the focus order, and a disabled modal still swallows
+  input. `Draw` mutes hover around its `Behavior` only, so its tooltip still shows. The inactive
+  look of a control style replaces what the style gave, not what the app set: `Track` only in place
+  of a `Bg`, `BorderStrong` only for the style's outline, so an explicit `Border` (a selected
+  segment) stays.
 - **Focus.** Tab cycles inside the topmost `FocusScope`; `revealFocused` scrolls every `Scroll`
-  holding the newly focused field so the field is in view.
+  holding the newly focused field so the field is in view. `Update` names the owner again after the
+  input (`adoptFocus`), so `Ctx.KeyboardHeld` answers for a focus taken during the frame; a `Select`
+  that opens names its search field itself, since the list is not in the tree yet. A control with no state of its own is
+  in the order only when the app gives it a `FocusState` (`view.Focus`); `El.state` returns it, so
+  the focus rules treat it as any other. Its keys act only for the owner settled at the start of
+  the frame, so a handler that moves the focus cannot run a second control with the same key.
+  `view.FocusGroup` makes the choices of a strip one stop: it is an option of the container, not a
+  `Behavior`, so `Tabs`, `ScrollTabs` and a plain `Row` of chips take it alike. Its choices are
+  the children with an `OnClick`, and `current` and `OnSelect` count all children, so a rule or a
+  caption between chips shifts no index a caller computes. Space acts on `Input.Pressed`, not on
+  the typed rune, which the system repeats for a held key.
 
 ### Window work off the frame
 
@@ -1219,12 +1239,18 @@ rules). `examples/showcase` uses the exported API only.
 - **Families stay whole.** An option family (`MinW`, `AlignStart`, `JustifyBetween`, `PadL`...) is
   exported even where the app uses part of it, since a half family breaks rule 1; helpers only the
   toolkit uses are unexported. Borders are one-pixel hairlines in a token; `EdgeT/L/R/B` are the
-  separate two-pixel open-tab outline. The `Round` family is only the corner masks a panel needed
+  separate lines `edgeW` (2) thick, or of the size `view.EdgeWidthOf` names (one width for all
+  edged sides of an element). The open tab's bar is an `EdgeT` of `tabEdgeW`, a row of its own
+  (the hair step and half of it again, `hairAndHalf`), so lines an app draws keep their width.
+  The open tab (`widget.ActiveTab`) is a `Bg` fill and that bar: the fill is drawn after the strip's
+  bottom line and covers it, so the tab joins its pane with no drawing of its own. The `Round` family is only the corner masks a panel needed
   (`RoundT`, `RoundB`, `RoundBL`; see Exceptions).
 - **Mistakes fail loudly.** A component option on the wrong kind of element panics, naming the
   option and the element's control (`behaviorOf`).
 - **Theme pipeline**: in `docs/ui-guidelines.md`, Theming pipeline. `core`'s tests build a small `testTheme`,
-  since `theming` imports `core` and never the reverse.
+  since `theming` imports `core` and never the reverse. What the built-in palettes owe a state is a
+  test in `theming` (`palette_test.go`; `outline_test.go` for control outlines, faint text, selected
+  and disabled segments, selected rows, the open tab's bar and the focus ring).
 - **Dumps pin views.** `view.Dump` prints a laid-out tree with every non-zero attribute (one
   name-and-getter table, `dumpedAttributes`). Pinned dumps keep a view from changing, and tests
   compare two Go trees this way.
@@ -1235,6 +1261,8 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
 
 - Rule 1: `Round` is not a per-side family but the corner masks a panel needed (`RoundT`, `RoundB`,
   `RoundBL`); a mask is added with the panel that needs it, not ahead.
+- Rule 5: `widget.Select` is the drop-down element, while `view.El.Select` runs an element's `OnSelect`
+  handler; the control goes by the name everyone calls it.
 - Rule 7: state types are values (`NewTextField`, `NewTextArea`, `NewMenu`); `OpenMenu` stores a
   pointer to its own copy.
 - Rule 10: `core.Ctx.Menu` is `any`, because `widget` owns `MenuState` and `core` cannot name it;
@@ -1278,6 +1306,24 @@ Each is also said in the doc comment of what breaks the rule; a new exception ad
   (`MaskFills`, `RingFills`) and the real measurements; `BenchmarkDrawStats` in
   `internal/ui/window` reports them. `RoundT`, `RoundB` and `RoundBL` shape both the element's
   background and its hover fill (`HoverBg`).
+- **Focus ring.** `Ctx.FocusRing` is the one call that draws it, for `view` and `widget` alike:
+  `focusRingW` thick in `AccentLine` with a one-pixel `AccentText` line against its inner edge,
+  just inside the control, so no clip cuts it and the draw reach stays as it is. `view` insets it
+  past an outline or tab edges in the ring's color, on the element the ring is on (`El.ringInset`).
+- **Select.** `widget.Select` is the closed control and `widget.SelectList` the overlay the app
+  mounts in the root `Stack`, as with the popup menu. `SelectState` is the focus identity of the
+  control, and only the frame's owner opens it from the keyboard. `Update` writes the control's rect,
+  under which `view.FloatBelow` hangs the list, and scrolls; building the list writes nothing.
+  While open, the list keeps the search field focused, so a click beside it does not give the keys
+  away; `Close` hands them back to the control. A Space that opened the list is not typed into the
+  search by its repeats (`selectOpened.bySpace`, `selectListB.PreUpdate`).
+- **Selection looks.** A selected `ListRow` is a `Custom` behavior (`selectedRowB`), since the bar
+  down its edge is drawn over an `AccentSoft` fill. A selected `SegmentChip` is a `Button` with a
+  `Bg` and a `Border` set on it (`selectedSegment`), never the `primary` style: a view has one
+  primary action.
+- **Field face.** `Field` draws, measures and hit-tests in the face the element's text options
+  choose (`El.Face`, `Ctx.CursorAtFace`), so `Mono()` is the option for code-like text and no new
+  name is added.
 - **Caret blink** is on by default: `Ctx.Caret` (`core.Caret`: a shape, block, bar or
   underline, and `Steady`) is zero for a blinking block. A steady caret is always visible and
   `Ctx.CaretReads` does not move; it moves only while blinking. The blink follows the clock

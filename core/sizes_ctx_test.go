@@ -18,13 +18,13 @@ func TestSizesForTable(t *testing.T) {
 	}{
 		{"default", 17, 15, Sizes{Line: 17, SmallLine: 15, Row: 29, Compact: 25, Slim: 21, Label: 23, Note: 19, Toolbar: 37, TabBar: 41, DialogTitle: 45, DialogToolbar: 41, IconBtnW: 33, WordBtnW: 45, Checkbox: 15}},
 		{"line 16 (the old default)", 16, 14, Sizes{Line: 16, SmallLine: 14, Row: 28, Compact: 24, Slim: 20, Label: 22, Note: 18, Toolbar: 36, TabBar: 40, DialogTitle: 44, DialogToolbar: 40, IconBtnW: 32, WordBtnW: 44, Checkbox: 14}},
-		{"small text", 13, 11, Sizes{Line: 13, SmallLine: 11, Row: 25, Compact: 21, Slim: 17, Label: 19, Note: 15, Toolbar: 33, TabBar: 37, DialogTitle: 41, DialogToolbar: 37, IconBtnW: 29, WordBtnW: 41, Checkbox: 11}},
-		{"line 15", 15, 13, Sizes{Line: 15, SmallLine: 13, Row: 27, Compact: 23, Slim: 19, Label: 21, Note: 17, Toolbar: 35, TabBar: 39, DialogTitle: 43, DialogToolbar: 39, IconBtnW: 31, WordBtnW: 43, Checkbox: 13}},
+		{"small text", 13, 11, Sizes{Line: 13, SmallLine: 11, Row: 27, Compact: 25, Slim: 17, Label: 19, Note: 15, Toolbar: 35, TabBar: 39, DialogTitle: 43, DialogToolbar: 39, IconBtnW: 33, WordBtnW: 45, Checkbox: 11}},
+		{"line 15", 15, 13, Sizes{Line: 15, SmallLine: 13, Row: 27, Compact: 25, Slim: 19, Label: 21, Note: 17, Toolbar: 35, TabBar: 39, DialogTitle: 43, DialogToolbar: 39, IconBtnW: 33, WordBtnW: 45, Checkbox: 13}},
 		{"line 19", 19, 15, Sizes{Line: 19, SmallLine: 15, Row: 31, Compact: 27, Slim: 23, Label: 25, Note: 19, Toolbar: 39, TabBar: 43, DialogTitle: 47, DialogToolbar: 43, IconBtnW: 35, WordBtnW: 47, Checkbox: 15}},
 		{"a large line is not clamped", 27, 25, Sizes{Line: 27, SmallLine: 25, Row: 39, Compact: 35, Slim: 31, Label: 33, Note: 29, Toolbar: 47, TabBar: 51, DialogTitle: 55, DialogToolbar: 51, IconBtnW: 43, WordBtnW: 55, Checkbox: 25}},
 		{"line clamped high", 40, 20, Sizes{Line: 28, SmallLine: 20, Row: 40, Compact: 36, Slim: 32, Label: 34, Note: 24, Toolbar: 48, TabBar: 52, DialogTitle: 56, DialogToolbar: 52, IconBtnW: 44, WordBtnW: 56, Checkbox: 20}},
-		{"line clamped low, small clamped to line", 5, 4, Sizes{Line: 13, SmallLine: 4, Row: 25, Compact: 21, Slim: 17, Label: 19, Note: 8, Toolbar: 33, TabBar: 37, DialogTitle: 41, DialogToolbar: 37, IconBtnW: 29, WordBtnW: 41, Checkbox: 4}},
-		{"small clamped to line", 14, 30, Sizes{Line: 14, SmallLine: 14, Row: 26, Compact: 22, Slim: 18, Label: 20, Note: 18, Toolbar: 34, TabBar: 38, DialogTitle: 42, DialogToolbar: 38, IconBtnW: 30, WordBtnW: 42, Checkbox: 14}},
+		{"line clamped low, small clamped to line", 5, 4, Sizes{Line: 13, SmallLine: 4, Row: 27, Compact: 25, Slim: 17, Label: 19, Note: 8, Toolbar: 35, TabBar: 39, DialogTitle: 43, DialogToolbar: 39, IconBtnW: 33, WordBtnW: 45, Checkbox: 4}},
+		{"small clamped to line", 14, 30, Sizes{Line: 14, SmallLine: 14, Row: 26, Compact: 24, Slim: 18, Label: 20, Note: 18, Toolbar: 34, TabBar: 38, DialogTitle: 42, DialogToolbar: 38, IconBtnW: 32, WordBtnW: 44, Checkbox: 14}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -73,12 +73,12 @@ func TestSizesNamed(t *testing.T) {
 	want := map[string]int{
 		"rowH": 29, "compactH": 25, "slimH": 21, "labelH": 23, "noteH": 19, "toolbarH": 37, "tabBarH": 41,
 		"dialogToolbarH": 41, "dialogTitleH": 45, "iconBtnW": 33, "wordBtnW": 45, "checkboxSize": 15,
-		"tabLead": 2, "edgeW": 2, "nearGap": 4, "shadowOffset": 4, "tightGap": 6, "tabGap": 6,
+		"tabLead": 2, "edgeW": 2, "tabEdgeW": 3, "nearGap": 4, "shadowOffset": 4, "tightGap": 6, "tabGap": 6,
 		"ruleInset": 6, "edgeGrab": 6, "looseGap": 8, "cellPad": 8, "labelPad": 10, "tabSepInset": 10,
 		"gutter": 12, "dialogPad": 16,
-		"caretW": 2, "dialogW": 380, "dialogButtonMinW": 80, "dialogMargin": 40, "dialogMaxH": 560,
+		"caretW": 2, "focusRingW": 2, "dialogW": 380, "dialogButtonMinW": 80, "dialogMargin": 40, "dialogMaxH": 560,
 		"scrollbarW": 8, "minThumbLen": 24, "thumbInset": 1, "hscrollArrowW": 18,
-		"menuMinW": 120, "menuMaxW": 420, "menuSepH": 9, "menuPad": 4, "menuHintH": 16,
+		"menuMinW": 120, "selectListH": 290, "rowBarW": 4, "menuMaxW": 420, "menuSepH": 9, "menuPad": 4, "menuHintH": 16,
 		"menuRowPadX": 10, "menuIconW": 14, "menuShortcutGap": 16,
 		"tipPadX": 8, "tipPadY": 5, "tipOffset": 16,
 		"toastW": 320, "toastH": 36, "toastGap": 6, "toastMargin": 8,
