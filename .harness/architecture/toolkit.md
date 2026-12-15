@@ -1245,6 +1245,17 @@ rules). `examples/showcase` uses the exported API only.
   The open tab (`widget.ActiveTab`) is a `Bg` fill and that bar: the fill is drawn after the strip's
   bottom line and covers it, so the tab joins its pane with no drawing of its own. The `Round` family is only the corner masks a panel needed
   (`RoundT`, `RoundB`, `RoundBL`; see Exceptions).
+- **Underlined tabs.** `widget.Underlined` is a flag of a `Tabs` or `ScrollTabs` strip. The tabs are
+  built before the strip's options run, so `Tabs` runs the options once on a probe element
+  (`tabLookOf`, a `Custom` with a `tabLook` behavior) and reads the flag back; on the real strip, a
+  Row or an HScroll that `behaviorOf` cannot tell from any other element, the same option does
+  nothing. That is the one flag that is a no-op on the wrong element instead of a `behaviorOf`
+  panic (it is not one of the API rules). The open tab of such a strip is a plain Row with an `EdgeB`
+  of `tabEdgeW`: the strip's `BorderB` is drawn before the children, the bar after them, so the bar
+  covers the line under the tab and the line runs on under the others. An inactive tab is a
+  `underlinedTabB` (a `Linear`), which sets its label's colour in `Draw`, `Text` while the pointer is
+  anywhere on the tab and `Muted` otherwise, both ways, since `Text` takes no hover colour. The
+  default look keeps plain Rows, so pinned dumps of it do not change.
 - **Mistakes fail loudly.** A component option on the wrong kind of element panics, naming the
   option and the element's control (`behaviorOf`).
 - **Theme pipeline**: in `docs/ui-guidelines.md`, Theming pipeline. `core`'s tests build a small `testTheme`,

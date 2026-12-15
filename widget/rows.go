@@ -64,7 +64,8 @@ func Toolbar(items ...Item) *El {
 
 // TabBar is the strip that holds Tabs or ScrollTabs (and anything beside
 // them): tabBarH high, TabGap of room above the tabs, a line under the
-// inactive ones.
+// inactive ones, which the open tab covers with its fill or, in an Underlined
+// strip, with its bar.
 func TabBar(items ...Item) *El {
 	return Row(append([]Item{HOf(core.TabBarOf), PadTOf(core.TabGapOf), BorderB(core.Border)}, items...)...)
 }

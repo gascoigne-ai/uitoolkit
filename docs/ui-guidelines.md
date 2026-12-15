@@ -66,7 +66,7 @@ Every shared size is a rule in one table in `core` (`sizes.go`), never a free nu
 |---|---|---|---|---|
 | `hair` (2) | `tabLead` | `TabLeadOf` | 0..32 | room before the first tab |
 | | `edgeW` | `EdgeWOf` | 1..8 | an edge line (`EdgeT/L/R/B`) |
-| | `tabEdgeW` | `TabEdgeWOf` | 1..8 | the accent bar of the open tab; the one exception to a role being one step: the step and half of it again (3) |
+| | `tabEdgeW` | `TabEdgeWOf` | 1..8 | the accent bar of the open tab, on top or (`Underlined`) under it; the one exception to a role being one step: the step and half of it again (3) |
 | | `caretW` | `CaretWOf` | 1..8 | bar or underline caret |
 | | `focusRingW` | `FocusRingWOf` | 1..8 | focus ring |
 | `near` (4) | `nearGap` | `NearGapOf` | 0..64 | items that read as one: a label and its count |
@@ -217,7 +217,7 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 - `Switch` and the slider track are pills while corners are soft or round, and square when corners are square.
 - Toasts and tabs take no control, so they stay square under every corner setting.
 - Borders are one-pixel hairlines in a token, drawn `ctx.LineWidth()` device pixels thick (the scale rounded, at least 1). Edges snap to device pixels, so neighbours share an edge.
-- The separate `Edge` family (`EdgeT`, `EdgeL`, `EdgeR`, `EdgeB`) draws lines `edgeW` (2 px) thick, or of the size `EdgeWidthOf` names. The open tab's top bar is an `EdgeT` of `tabEdgeW` (3 px).
+- The separate `Edge` family (`EdgeT`, `EdgeL`, `EdgeR`, `EdgeB`) draws lines `edgeW` (2 px) thick, or of the size `EdgeWidthOf` names. The open tab's top bar is an `EdgeT` of `tabEdgeW` (3 px); in an `Underlined` strip it is an `EdgeB`.
 - Bars are separated by `Border`, never `Rule`.
 - Floating panels (dialogs, menus, toasts) cast a `Shadow` shifted by `shadowOffset` (4), not blurred.
 
@@ -235,7 +235,7 @@ The built-in themes give these control styles. `Control(name)` on any element ap
 | State | Look | Who does it |
 |---|---|---|
 | Rest | click targets are outlined, drawn after their children: buttons, fields and menus in `BorderStrong`, tables in `BorderSoft`, primary buttons in `AccentLine` | the control style |
-| Hover | buttons brighten their fill (`Lighten`); rows and menu items fill with `Hover` (`HoverBg`); an unchecked checkbox outline goes from `Rule` to `Muted`; a scrollbar thumb from `Muted` to `Text`; the slider thumb to `AccentLine` | the widget |
+| Hover | buttons brighten their fill (`Lighten`); rows and menu items fill with `Hover` (`HoverBg`); an unchecked checkbox outline goes from `Rule` to `Muted`; a scrollbar thumb from `Muted` to `Text`; the slider thumb to `AccentLine`; the label of an inactive tab in an `Underlined` strip from `Muted` to `Text` | the widget |
 | Selected | `AccentSoft` fill and an `Accent` bar, `rowBarW` (4) wide, on the left of a `ListRow`; `Selected` fill on table and menu rows; the open tab as in [Tabs](#widgets-when-to-use-which); the chosen `SegmentChip` with an `AccentSoft` fill and an `AccentLine` outline | the app passes which one |
 | Focus | an `AccentLine` ring, `focusRingW` (2) thick, with a one-pixel `AccentText` line inside it, both just inside the control: over the outline of a focused `Field`, square around a focused `Area` or `Code` (`ctx.FocusRing` draws it). On an `Accent` fill, as on a `PrimaryButton`, the line is what shows. Under `view.Focus` and `view.FocusGroup` a control with an outline or edges in `AccentLine` gets the ring inside them on those sides, a pixel apart, so on the open tab the ring goes under its bar | the widget; the runtime for `view.Focus` |
 | Disabled | `view.Disabled()` on any element, its subtree included: no handlers, no focus, no hover, `Faint` text and icons; a control with a style has its background, where it has one, filled with `Track` and its style outline drawn in `BorderStrong`; an outline the element sets itself stays, so a disabled selected segment keeps its `AccentLine` outline; checkbox, switch and slider drop the accent. A tooltip still shows. `Area` and `Code` become inert but keep their colors. Menu rows use `MenuItem.Disabled`. `TableRow.Muted`: `Muted` text. `DisabledSwitch`: the off colors, ignores clicks. | the app |
@@ -294,6 +294,8 @@ All of them take `OnChange` (or `OnClick`) and leave the value to the app: the a
 | `KeyChips` | a key combination such as `Ctrl+Shift+Tab`, one chip per key |
 
 **Tabs.** For the keyboard give the strip `view.FocusGroup(&state, active)` and `OnSelect`. `TabBar` holds `Tabs` (or `ScrollTabs` when the labels may not fit). The bar is `tabBarH` with `tabGap` above the tabs and a `Border` line under the inactive ones; inactive labels are `Muted`. The open tab is solid: it is filled with the pane color `Bg`, over the strip's line, so it joins its pane; its label is in `Text` and an `AccentLine` bar `tabEdgeW` (3 px) thick lies on its top. It has no outline on its sides. `ActiveTab()` gives a hand-built tab the same look; over a pane of another color, give the tab that `Bg` after it. No tab label is bold.
+
+`Underlined()` on `Tabs` or `ScrollTabs` gives the quiet look: no fill, box or line between the tabs. The open tab's label is in `Text` over an `AccentLine` bar `tabEdgeW` (3 px) thick along its bottom, which covers the strip's `Border` line under it; the line runs on under the other tabs. The other labels are `Muted`, and `Text` anywhere on the tab under the pointer. The height and the `tabGap` above stay, the focus ring goes above the bar, and the default look is unchanged. The open label is not semi-bold: the toolkit has no such face, and `Bold` would widen the tab as it opens.
 
 **Containers.**
 

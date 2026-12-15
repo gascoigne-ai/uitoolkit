@@ -45,7 +45,7 @@ type Sizes struct {
 	// rows whose items need more air.
 	TabLead      int // room before the first tab of a strip
 	EdgeW        int // the width of an edge line (view.EdgeT, EdgeL, EdgeR and EdgeB)
-	TabEdgeW     int // the accent bar on top of the open tab
+	TabEdgeW     int // the accent bar of the open tab: on top, or under it in an Underlined strip
 	CaretW       int // the thickness of a bar or underline caret
 	FocusRingW   int // the thickness of the ring around the focused control
 	RowBarW      int // the accent bar down the left edge of a selected list row
